@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens.
+ * - Brand (teal & palm) diambil langsung dari logo First Resources (public/fr-logo.png).
+ * - Neutral & status mengikuti APP PALETTE di web-hris (lib/config/global_style.dart),
+ *   supaya Web Career dan HRIS terasa satu keluarga.
+ */
+@theme {
+  /* Brand — logo FR */
+  --color-teal-950: #052c31;
+  --color-teal-900: #09444c; /* warna dasar logo */
+  --color-teal-800: #0d5660;
+  --color-teal-700: #136873;
+  --color-teal-200: #b9d5d8;
+  --color-teal-100: #dcebec;
+  --color-teal-50: #eef5f5;
+
+  --color-palm-700: #3f7a24; /* teks/tombol di atas putih (kontras AA) */
+  --color-palm-600: #4a8f2b;
+  --color-palm-500: #5aa735; /* hijau daun logo */
+  --color-palm-100: #e3f1da;
+  --color-palm-50: #f2f8ee;
+
+  /* Neutral — HRIS slate */
+  --color-ink: #0f172a; /* textDark */
+  --color-heading: #1e293b; /* textHeading */
+  --color-body: #334155; /* textBody */
+  --color-secondary: #475569; /* textSecondary */
+  --color-muted: #64748b; /* textMuted */
+  --color-subtle: #94a3b8; /* textSubtle */
+  --color-line-strong: #cbd5e1; /* borderStrong */
+  --color-line: #e2e8f0; /* borderLight */
+  --color-line-soft: #e9eef5; /* borderSoft */
+  --color-surface-muted: #f1f5f9; /* surfaceMuted */
+  --color-surface: #f8fafc; /* surfaceLight */
+  --color-page: #f7f9fc; /* pageBackground */
+
+  /* Status — HRIS */
+  --color-ok: #16a34a;
+  --color-ok-dark: #15803d;
+  --color-ok-soft: #f0fdf4;
+  --color-ok-line: #bbf7d0;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+  --color-warn: #f59e0b;
+  --color-warn-dark: #b45309;
+  --color-warn-soft: #fffbeb;
+  --color-warn-line: #fde68a;
+  --color-info: #2563eb;
+  --color-info-dark: #1d4ed8;
+  --color-info-soft: #eff6ff;
+  --color-info-line: #bfdbfe;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-display), ui-serif, Georgia, serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-page);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-heading);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-palm-100);
+    color: var(--color-teal-950);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-teal-700);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Label kecil berhuruf kapital yang dipakai sebagai penanda section */
+  .eyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .prose-job p,
+  .prose-job li {
+    line-height: 1.7;
+  }
+  .prose-job ul {
+    list-style: none;
+    padding: 0;
+  }
+  .prose-job li {
+    position: relative;
+    padding-left: 1.25rem;
+    margin-block: 0.4rem;
+  }
+  .prose-job li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 0.55rem;
+    height: 1px;
+    background: var(--color-palm-600);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Kontainer halaman: lebar maksimum + jarak kiri-kanan yang sama di semua halaman. */
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: var(--container-6xl);
+  padding-inline: --spacing(4);
+  @variant sm {
+    padding-inline: --spacing(6);
+  }
+}

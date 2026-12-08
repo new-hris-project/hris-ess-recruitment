@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Contoh web.config untuk situs IIS yang meneruskan semua request ke Node (service web-career di 127.0.0.1:3000).
+  Pasang di folder fisik situs IIS yang BERBEDA dari folder aplikasi, supaya IIS tidak pernah menyajikan file aplikasi.
+
+  Prasyarat (sekali, tingkat server): modul URL Rewrite dan Application Request Routing (ARR).
+    1. IIS Manager → server → Application Request Routing Cache → Server Proxy Settings → Enable proxy.
+    2. IIS Manager → server → URL Rewrite → View Server Variables → Add: HTTP_X_FORWARDED_HOST
+       (dan HTTP_X_FORWARDED_PROTO bila situs memakai https). Tanpa ini aturan di bawah menghasilkan HTTP 500.50.
+
+  X-Forwarded-Host membawa alamat publik ke Next.js; tanpa itu Next melihat Host 127.0.0.1:3000 dan menolak
+  Server Actions (login, lamaran, ganti password) dengan "Invalid Server Actions request".
+  HTTPS: pasang sertifikat di binding situs IIS, lalu tambahkan <set name="HTTP_X_FORWARDED_PROTO" value="https" />.
+  Situs masih http: jangan kirim X-Forwarded-Proto: https. Unggah file maksimum aplikasi 21 MB, batas di bawah 25 MB.
+-->
+<configuration>
+  <system.webServer>
+    <rewrite>
+      <rules>
+        <rule name="web-career" stopProcessing="true">
+          <match url="(.*)" />
+          <action type="Rewrite" url="http://127.0.0.1:3000/{R:1}" />
+          <serverVariables>
+            <set name="HTTP_X_FORWARDED_HOST" value="{HTTP_HOST}" />
+          </serverVariables>
+        </rule>
+      </rules>
+    </rewrite>
+    <security>
+      <requestFiltering>
+        <requestLimits maxAllowedContentLength="26214400" />
+      </requestFiltering>
+    </security>
+  </system.webServer>
+</configuration>

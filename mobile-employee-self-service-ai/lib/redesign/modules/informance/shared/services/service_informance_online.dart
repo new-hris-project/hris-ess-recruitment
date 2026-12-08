@@ -1,0 +1,120 @@
+import 'package:dio/dio.dart';
+import 'package:mobile_employee_self_service/redesign/helper/client_api.dart';
+import 'package:mobile_employee_self_service/redesign/helper/parse_helper.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/face_card/model/model_face_card.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/shared/services/service_informance.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/shared/services/service_informance_api.dart';
+
+/// My Task saat Online mode: langsung dari api-ess, tidak dari data di HP. Endpoint sama dengan
+/// Informance `APIController.get*` (dipindah ke api-ess):
+/// IDP `GET idp_target_by_nik`, `idp`, `idp_actual_new`; Talent `GET talent_development_target_by_nik`,
+/// `talent_development`, `talent_development_actual_new`.
+class InformanceOnlineApi {
+  static InformanceOnlineApi instance = InformanceOnlineApi();
+
+  final mapper = InformanceMapper();
+
+  /// Entri per halaman `*_actual_new`; diambil sampai `next_page_url` kosong.
+  static const pageSize = 200;
+  static const maxPages = 20;
+
+  /// Program, target dan entri jenis [kind] yang boleh dilihat user [nik].
+  Future<InformanceDownload> load(ProgramKind kind, String nik) async {
+    // Future.wait meneruskan pesan error pertama apa adanya (record .wait membungkusnya jadi ParallelWaitError).
+    if (kind == ProgramKind.idp) {
+      final r = await Future.wait([
+        getList('/idp_target_by_nik', {'nik': nik}),
+        getList('/idp', const {}),
+        getPages('/idp_actual_new'),
+      ]);
+      return mapper.onlineIdp(targets: r[0], programs: r[1], actuals: r[2]);
+    }
+    final r = await Future.wait([
+      getList('/talent_development_target_by_nik', {'nik': nik}),
+      getList('/talent_development', const {}),
+      getPages('/talent_development_actual_new'),
+    ]);
+    final (mine, led, actuals) = (r[0], r[1], r[2]);
+    // Target mentee yang saya pimpin: satu panggilan per mentee (Informance getTalDevTargetByNIK).
+    final staff = {
+      for (final p in led.whereType<Map>())
+        if (asString(p['nik_staff']) case final s? when s.isNotEmpty && s != nik) s,
+    };
+    final theirs = await Future.wait([for (final s in staff) getList('/talent_development_target_by_nik', {'nik': s})]);
+    return mapper.onlineTalent(targets: [...mine, for (final t in theirs) ...t], programs: led, actuals: actuals);
+  }
+
+  // ---- Face Card (Informance TeamController.getEmpOnline / selectEmployee / getUserPDR / getUserPA / getUserAssesment) ----
+
+  /// Daftar Face Card: `POST sync/employee_new {niks: []}` (Informance getEmpOnline). Diri sendiri dan yang
+  /// `allow_access` false dibuang di InformanceStore.searchEmployees, sama untuk offline dan online.
+  Future<List<InfEmployee>> employees() async {
+    final body = await post('/sync/employee_new', {'niks': []});
+    return mapper.employees(employees: body['data'] is List ? body['data'] as List : const []);
+  }
+
+  /// Face Card satu orang: `employee/{nik}`, `basic_info` (riwayat jabatan, pengalaman, pendidikan), `pdr/{nik}`,
+  /// `pa_point_by_nik/{nik}`, `assessment/{nik}`. Null kalau server tidak mengenal orang ini.
+  Future<InfEmployee?> employee(String nik) async {
+    final r = await Future.wait([
+      get('/employee/$nik', const {}),
+      get('/basic_info', {'nik': nik}),
+      getList('/pdr/$nik', const {}),
+      getList('/pa_point_by_nik/$nik', const {}),
+      getList('/assessment/$nik', const {}),
+    ]);
+    final row = (r[0] as Map)['data'];
+    if (row is! Map || asString(row['nik']) == null) return null;
+    final basic = (r[1] as Map)['data'] is Map ? (r[1] as Map)['data'] as Map : const {};
+    List listOf(dynamic v) => v is List ? v : const [];
+    final people = mapper.employees(
+      employees: [row],
+      jobs: listOf(basic['job_history']),
+      experience: listOf(basic['job_experience']),
+      education: listOf(basic['education']),
+      pdr: r[2] as List,
+      pa: r[3] as List,
+      assessments: r[4] as List,
+    );
+    return people.isEmpty ? null : people.first;
+  }
+
+  /// `data` dari satu GET (amplop `{success, message, data}`).
+  Future<List> getList(String path, Map<String, dynamic> query) async {
+    final data = (await get(path, query))['data'];
+    return data is List ? data : const [];
+  }
+
+  /// Semua halaman endpoint ber-`page` (`next_page_url` null di halaman terakhir).
+  Future<List> getPages(String path) async {
+    final out = [];
+    for (var page = 1; page <= maxPages; page++) {
+      final body = await get(path, {'page': page, 'limit': pageSize});
+      final data = body['data'];
+      if (data is List) out.addAll(data);
+      if (body['next_page_url'] == null || data is! List || data.isEmpty) break;
+    }
+    return out;
+  }
+
+  /// Satu POST JSON; seluruh amplop dikembalikan.
+  Future<Map> post(String path, Map<String, dynamic> body) async {
+    try {
+      final res = await ClientApi().dio.post(path, data: body, options: Options(contentType: 'application/json'));
+      return ApiInformanceApi.envelope(res.data);
+    } on DioException catch (e) {
+      throw InformanceApiException(ClientApi.errorMessage(e));
+    }
+  }
+
+  /// Satu GET; seluruh amplop dikembalikan. Gagal → [InformanceApiException] dengan pesan siap tampil.
+  Future<Map> get(String path, Map<String, dynamic> query) async {
+    try {
+      final res = await ClientApi().dio.get(path, queryParameters: query, options: Options(contentType: 'application/json'));
+      return ApiInformanceApi.envelope(res.data);
+    } on DioException catch (e) {
+      throw InformanceApiException(ClientApi.errorMessage(e));
+    }
+  }
+}

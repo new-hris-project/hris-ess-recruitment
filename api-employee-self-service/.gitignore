@@ -1,0 +1,58 @@
+#/vendor/
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Laravel 4 specific
+bootstrap/compiled.php
+app/storage/
+app/framework/cache/*
+
+# Laravel 5 & Lumen specific
+public/storage
+public/hot
+
+# Laravel 5 & Lumen specific with changed public path
+public_html/storage
+public_html/hot
+
+storage/*.key
+.env
+.env.encrypted
+Homestead.yaml
+Homestead.json
+/.vagrant
+.phpunit.result.cache
+
+
+storage/cv/*
+storage/cv_selected/*
+storage/dokumen_pendukung/*
+storage/foto_kandidat/*
+storage/interview/*
+storage/psikotest/*
+storage/offering/*
+storage/hasil_test/*
+storage/mcu/*
+storage/ptk/*
+storage/idp/*
+storage/idp_target/*
+storage/idp_actual/*
+storage/framework
+
+storage/trainee_request/*
+storage/dokumen_pendukung_trainee/*
+storage/cv_trainee/*
+storage/cv_trainee_selected/*
+storage/psikotest_trainee/*
+storage/interview_trainee/*
+storage/mcu_trainee/*
+
+.htaccess
+# IDE (PhpStorm / VS Code) local settings
+/.idea/
+/.vscode/
+/logs
+
+# macOS
+.DS_Store

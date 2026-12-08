@@ -1,0 +1,694 @@
+# Recruitment API — PhpStorm HTTP Client
+#
+# 1. Start the API:            php artisan serve      (host is in http-client.env.json)
+# 2. Put your login token in:  http/http-client.private.env.json  -> "token" (git-ignored)
+# 3. Pick the "local" environment at the top of the editor, then run the requests top to bottom
+#    (or "Run All"). Response handlers save the generated codes (ACAND..., CAND..., ids) for later requests.
+#
+# User-Agent must contain "postman": otherwise jsonTrue() encrypts the response body.
+# Each run creates new rows in the database. Candidates cannot be deleted through the API (picking is final).
+
+
+###############################################################################
+# MASTERS
+###############################################################################
+
+### Alasan: list active (dropdown)
+GET {{host}}/alasan?aktif=1
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+> {%
+    client.test("200 with seeded reasons", () => client.assert(response.status === 200 && response.body.data.length > 0));
+%}
+
+### Alasan: create
+POST {{host}}/alasan
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode": "T{{$randomInt}}",
+  "nama": "Contoh alasan dari HTTP client"
+}
+
+> {% client.global.set("alasan_kode", response.body.data.kode); %}
+
+### Alasan: update
+PATCH {{host}}/alasan/{{alasan_kode}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama": "Contoh alasan (diubah)",
+  "aktif": false
+}
+
+### Alasan: delete (409 if a talent pool row uses it)
+DELETE {{host}}/alasan/{{alasan_kode}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Hubungan: list active (dropdown)
+GET {{host}}/hubungan?aktif=1
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Interview kriteria: list active (picker)
+GET {{host}}/interview-kriteria?aktif=1
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Interview kriteria: create
+POST {{host}}/interview-kriteria
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "header": "Kompetensi Teknis",
+  "subheader": "Pemecahan masalah",
+  "deskripsi": "Mampu menguraikan masalah dan memilih solusi yang tepat"
+}
+
+> {% client.global.set("kriteria_id", response.body.data.id); %}
+
+
+###############################################################################
+# APPLICANTS
+###############################################################################
+
+### Applicant: create (kode ACAND... is generated)
+POST {{host}}/applied-candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_talent_request": "PTK2026100001",
+  "nama_depan": "Andi",
+  "nama_belakang": "Pratama",
+  "no_hp": "081234567890",
+  "email": "andi.{{$timestamp}}@example.test",
+  "kode_domisili": "{{provinsi}}",
+  "is_fresh_graduate": false,
+  "tahun_pengalaman": 3,
+  "cv_url": "https://example.test/cv/andi.pdf"
+}
+
+> {%
+    client.global.set("acand", response.body.data.kode);
+    client.test("kode starts with ACAND", () => client.assert(response.body.data.kode.startsWith("ACAND")));
+%}
+
+### Applicant: list (filters: status, kode_talent_request, search, per_page)
+GET {{host}}/applied-candidates?status=applied&search=Andi&per_page=10
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Applicant: show
+GET {{host}}/applied-candidates/{{acand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Applicant: pick before shortlisting -> 400 (not shortlisted)
+POST {{host}}/candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_applied_candidate": "{{acand}}"
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### Applicant: mark shortlisted (what the system filter does)
+PATCH {{host}}/applied-candidates/{{acand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "status": "shortlisted"
+}
+
+
+###############################################################################
+# CANDIDATES (HR's pick)
+###############################################################################
+
+### Candidate: HR picks the applicant (copy, kode CAND..., status reviewed_by_hr)
+POST {{host}}/candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_applied_candidate": "{{acand}}"
+}
+
+> {%
+    client.global.set("cand", response.body.data.kode);
+    client.test("status reviewed_by_hr", () => client.assert(response.body.data.status === "reviewed_by_hr"));
+%}
+
+### Candidate: pick the same applicant again -> 400 (already picked)
+POST {{host}}/candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_applied_candidate": "{{acand}}"
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### Candidate: list (filters: status, kode_talent_request, search, per_page)
+GET {{host}}/candidates?status=reviewed_by_hr
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Candidate: show (with details, family, trainings, jobs, references, interviews)
+GET {{host}}/candidates/{{cand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Candidate: skip to confirmed_by_user -> 409 (status only moves forward one step)
+PATCH {{host}}/candidates/{{cand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "status": "confirmed_by_user"
+}
+
+> {% client.test("409", () => client.assert(response.status === 409)); %}
+
+
+###############################################################################
+# CANDIDATE DETAILS (psychotest step)
+###############################################################################
+
+### Detail: create or update (PUT is an upsert)
+PUT {{host}}/candidates/{{cand}}/detail
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "jenis_kelamin": "L",
+  "kewarganegaraan": "{{negara}}",
+  "tanggal_lahir": "1998-04-12",
+  "kode_agama": "{{agama}}",
+  "alamat_saat_ini": "Jl. Contoh No. 1, Jakarta",
+  "no_identitas": "3273000000000001",
+  "tinggi_badan": 172,
+  "berat_badan": 65,
+  "jenjang": "S1",
+  "kode_jurusan_pendidikan": "{{jurusan}}",
+  "tahun_mulai": 2016,
+  "tahun_selesai": 2020,
+  "ipk": 3.45,
+  "gaji_saat_ini": 8000000,
+  "gaji_diharapkan": 10000000,
+  "pernah_melamar": false,
+  "punya_usaha_sampingan": false,
+  "punya_kerabat_di_perusahaan": false,
+  "darurat_nama": "Sari Pratama",
+  "darurat_kode_hubungan": "HB02",
+  "darurat_no_hp": "081200000000"
+}
+
+### Detail: "yes" without explanation -> 400
+PUT {{host}}/candidates/{{cand}}/detail
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "pernah_melamar": true
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### Detail: show
+GET {{host}}/candidates/{{cand}}/detail
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Family: create
+POST {{host}}/candidates/{{cand}}/families
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama": "Sari Pratama",
+  "kode_hubungan": "HB02",
+  "tanggal_lahir": "1970-02-01",
+  "pekerjaan": "Guru"
+}
+
+> {% client.global.set("family_id", response.body.data.id); %}
+
+### Family: list
+GET {{host}}/candidates/{{cand}}/families
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Family: update
+PATCH {{host}}/candidates/{{cand}}/families/{{family_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "pekerjaan": "Kepala Sekolah"
+}
+
+### Family: delete
+DELETE {{host}}/candidates/{{cand}}/families/{{family_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Training: create
+POST {{host}}/candidates/{{cand}}/trainings
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "subjek": "Laravel Advanced",
+  "penyelenggara": "Contoh Academy",
+  "durasi": "3 hari",
+  "periode": "2024"
+}
+
+### Job experience: create
+POST {{host}}/candidates/{{cand}}/job-experiences
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama_perusahaan": "PT Maju Jaya",
+  "periode": "2021-2024",
+  "lokasi_kerja": "Jakarta",
+  "posisi_terakhir": "Staff IT",
+  "posisi_dalam_struktur": "Bawahan Manager IT",
+  "tanggung_jawab": "Maintenance sistem internal",
+  "alasan_keluar": "Mencari tantangan baru"
+}
+
+### Reference: create
+POST {{host}}/candidates/{{cand}}/references
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama": "Rina",
+  "kode_hubungan": "HB09",
+  "no_hp": "081300000000",
+  "perusahaan": "PT Maju Jaya"
+}
+
+
+###############################################################################
+# INTERVIEWS
+###############################################################################
+
+### Candidate: CV sent to the user
+PATCH {{host}}/candidates/{{cand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "status": "waiting_user_review"
+}
+
+### Interview: schedule (needs lokasi or link)
+POST {{host}}/interviews
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_candidate": "{{cand}}",
+  "waktu_mulai": "2026-11-01 09:00:00",
+  "waktu_selesai": "2026-11-01 10:00:00",
+  "lokasi": "Ruang Meeting Lt. 3"
+}
+
+> {% client.global.set("interview_id", response.body.data.id); %}
+
+### Interviewer: add user-side interviewer with a 0-10 scale
+POST {{host}}/interviews/{{interview_id}}/interviewers
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nik": "{{nik_user}}",
+  "peran": "user",
+  "skor_max": 10
+}
+
+### Interviewer: add HR interviewer (default 0-5 scale)
+POST {{host}}/interviews/{{interview_id}}/interviewers
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nik": "{{nik_hr}}",
+  "peran": "hr"
+}
+
+### Interviewer: list
+GET {{host}}/interviews/{{interview_id}}/interviewers
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Score: user picks the criterion and scores 8/10
+POST {{host}}/interviews/{{interview_id}}/scores
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nik": "{{nik_user}}",
+  "kode_kriteria": {{kriteria_id}},
+  "skor": 8,
+  "catatan": "Jelas dan terstruktur"
+}
+
+### Score: HR picks the criterion, score filled later
+POST {{host}}/interviews/{{interview_id}}/scores
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nik": "{{nik_hr}}",
+  "kode_kriteria": {{kriteria_id}}
+}
+
+> {% client.global.set("score_hr", response.body.data.id); %}
+
+### Score: HR fills 6 on a 0-5 scale -> 400
+PATCH {{host}}/interviews/{{interview_id}}/scores/{{score_hr}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "skor": 6
+}
+
+> {% client.test("400", () => client.assert(response.status === 400)); %}
+
+### Score: HR fills 4/5
+PATCH {{host}}/interviews/{{interview_id}}/scores/{{score_hr}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "skor": 4,
+  "catatan": "Cukup baik"
+}
+
+### Score: list (filter by interviewer with ?nik=)
+GET {{host}}/interviews/{{interview_id}}/scores
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Kriteria: change text once scored -> 409 (locked)
+PATCH {{host}}/interview-kriteria/{{kriteria_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "header": "Teks baru"
+}
+
+> {% client.test("409", () => client.assert(response.status === 409)); %}
+
+### Interview: result (HR 80%, user 80%)
+GET {{host}}/interviews/{{interview_id}}/result
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Interviewer: user recommends "lanjut"
+PATCH {{host}}/interviews/{{interview_id}}/interviewers/{{nik_user}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "rekomendasi": "lanjut"
+}
+
+### Interview: mark done -> the candidate becomes confirmed_by_user
+PATCH {{host}}/interviews/{{interview_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "status": "done"
+}
+
+### Candidate: check status is confirmed_by_user
+GET {{host}}/candidates/{{cand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+> {% client.test("confirmed_by_user", () => client.assert(response.body.data.status === "confirmed_by_user")); %}
+
+### Interview: schedule a second session (online)
+POST {{host}}/interviews
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_candidate": "{{cand}}",
+  "waktu_mulai": "2026-11-05 13:00:00",
+  "link": "https://meet.example.test/abc-defg-hij"
+}
+
+> {% client.global.set("interview2_id", response.body.data.id); %}
+
+### Interviewer: add to the second session
+POST {{host}}/interviews/{{interview2_id}}/interviewers
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nik": "{{nik_user}}",
+  "peran": "user",
+  "skor_max": 7
+}
+
+### Interview: reschedule (old row -> rescheduled, new row copies link and interviewers)
+POST {{host}}/interviews/{{interview2_id}}/reschedule
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "waktu_mulai": "2026-11-06 13:00:00"
+}
+
+> {% client.global.set("interview3_id", response.body.data.id); %}
+
+### Interview: list (filters: kode_candidate, kode_talent_request, status, from, to, per_page)
+GET {{host}}/interviews?kode_candidate={{cand}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Interview: cancel the rescheduled session (or "no_show" if the candidate did not come)
+PATCH {{host}}/interviews/{{interview3_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "status": "cancelled"
+}
+
+
+###############################################################################
+# RELEASE, TALENT POOL AND BLACKLIST
+###############################################################################
+
+### Applicant 2: create already shortlisted
+POST {{host}}/applied-candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama_depan": "Citra",
+  "nama_belakang": "Dewi",
+  "no_hp": "081298765432",
+  "email": "citra.{{$timestamp}}@example.test",
+  "kode_domisili": "{{provinsi}}",
+  "status": "shortlisted"
+}
+
+> {%
+    client.global.set("acand2", response.body.data.kode);
+    client.global.set("email2", response.body.data.email);
+%}
+
+### Candidate 2: HR picks
+POST {{host}}/candidates
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_applied_candidate": "{{acand2}}"
+}
+
+> {% client.global.set("cand2", response.body.data.kode); %}
+
+### Candidate 2: not open to the opportunity -> release and blacklist
+POST {{host}}/candidates/{{cand2}}/release
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "kode_alasan": "AL06",
+  "blacklist": true,
+  "nama_jabatan_ptk": "Staff IT",
+  "nama_organisasi_ptk": "IT Department"
+}
+
+> {%
+    client.global.set("pool_id", response.body.data.talent_pool.id);
+    client.test("blacklisted", () => client.assert(response.body.data.talent_pool.blacklisted_at !== null));
+%}
+
+### Talent pool: manual row with the same email (extra spaces are trimmed) -> inherits the blacklist
+POST {{host}}/talent-pools
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "nama_jabatan_ptk": "Staff Admin",
+  "nama_organisasi_ptk": "GA Department",
+  "nama": "Citra Dewi",
+  "email": "  {{email2}}  ",
+  "kode_alasan": "AL01"
+}
+
+> {%
+    client.global.set("pool2_id", response.body.data.id);
+    client.test("inherited blacklist", () => client.assert(response.body.data.blacklisted_at !== null));
+%}
+
+### Talent pool: list blacklisted rows for the email (filters: email, blacklisted, talent_request_id, search)
+GET {{host}}/talent-pools?email={{email2}}&blacklisted=1
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Talent pool: show
+GET {{host}}/talent-pools/{{pool_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Talent pool: update (email cannot change)
+PATCH {{host}}/talent-pools/{{pool2_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+Content-Type: application/json
+User-Agent: PostmanRuntime/7.0
+
+{
+  "no_hp": "081211112222"
+}
+
+### Talent pool: un-blacklist (clears every row with this email)
+DELETE {{host}}/talent-pools/{{pool_id}}/blacklist
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Talent pool: blacklist again (applies to every row with this email)
+POST {{host}}/talent-pools/{{pool_id}}/blacklist
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
+
+### Talent pool: delete the manual row
+DELETE {{host}}/talent-pools/{{pool2_id}}
+Authorization: Bearer {{token}}
+Accept: application/json
+User-Agent: PostmanRuntime/7.0
