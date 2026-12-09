@@ -18,7 +18,7 @@ String tenure(DateTime? from, {DateTime? now}) {
   var months = (n.year - from.year) * 12 + n.month - from.month - (n.day < from.day ? 1 : 0);
   if (months < 0) months = 0;
   final y = months ~/ 12, m = months % 12;
-  return [if (y > 0) '$y yr', if (m > 0 || y == 0) '$m mo'].join(' ');
+  return [if (y > 0) '@value yr'.trWith({'value': '$y'}), if (m > 0 || y == 0) '@value mo'.trWith({'value': '$m'})].join(' ');
 }
 
 /// My Info. General info dari data login; masa kerja, data pribadi, riwayat jabatan dan pendidikan dari server

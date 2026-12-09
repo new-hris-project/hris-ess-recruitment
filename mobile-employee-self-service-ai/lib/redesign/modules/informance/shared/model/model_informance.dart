@@ -6,6 +6,8 @@
 /// menyusul di laporan untuk backend.
 library;
 
+import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
+
 T? jsonOpt<T>(Map j, String k) => j[k] as T?;
 List<String> jsonStrings(dynamic v) => (v as List? ?? []).map((e) => e.toString()).toList();
 List<T> jsonList<T>(dynamic v, T Function(Map<String, dynamic>) f) => (v as List? ?? []).map((e) => f((e as Map).cast<String, dynamic>())).toList();
@@ -18,10 +20,10 @@ Map<String, dynamic> fallbackJson(Set<String> f) => f.isEmpty ? const {} : {'fal
 /// Jumlah bulan penuh dari [from] sampai [to].
 int monthsBetween(DateTime from, DateTime to) => (to.year - from.year) * 12 + to.month - from.month - (to.day < from.day ? 1 : 0);
 
-/// "6 yr 2 mo", "7 mo".
+/// "6 yr 2 mo", "7 mo" (Indonesia: "6 th 2 bln").
 String formatMonths(int months) {
   final y = months ~/ 12, m = months % 12;
-  return [if (y > 0) '$y yr', if (m > 0 || y == 0) '$m mo'].join(' ');
+  return [if (y > 0) '@value yr'.trWith({'value': '$y'}), if (m > 0 || y == 0) '@value mo'.trWith({'value': '$m'})].join(' ');
 }
 
 /// "2024-01" → 1 Jan 2024.

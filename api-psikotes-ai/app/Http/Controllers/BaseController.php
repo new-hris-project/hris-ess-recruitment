@@ -121,6 +121,9 @@ class BaseController extends Controller
 
         //// encrypt return if parameter encrypt = true
         if ($encrypt === true) $content = $this->uencode($content);
+        // the length of what is sent: the encrypted text is longer than the JSON, and a Content-Length of the JSON cut it short
+        // (the response could not be decrypted behind php artisan serve, 09-12-2026)
+        $contentLength = strlen($content);
 
         // Log::info("content:");
         // Log::info($content);

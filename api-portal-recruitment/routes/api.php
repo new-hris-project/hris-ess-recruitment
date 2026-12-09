@@ -341,6 +341,10 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::post('candidates/{candidate}/forms/{jenisForm}/review', [CandidateFormController::class, 'review']);
 		Route::get('candidate-forms', [CandidateFormController::class, 'queue']);
 
+		// the master lists of the candidate forms, for HR (the same as Portal 2's /portal/masters)
+		Route::get('candidate-masters', [\App\Http\Controllers\CandidateMasterController::class, 'masters']);
+		Route::get('candidate-masters/{list}', [\App\Http\Controllers\CandidateMasterController::class, 'search'])->where('list', 'kota|kecamatan|institusi');
+
 		Route::get('candidates/{candidate}/detail', [CandidateDetailController::class, 'show']);
 		Route::put('candidates/{candidate}/detail', [CandidateDetailController::class, 'update']);
 		Route::delete('candidates/{candidate}/detail', [CandidateDetailController::class, 'destroy']);

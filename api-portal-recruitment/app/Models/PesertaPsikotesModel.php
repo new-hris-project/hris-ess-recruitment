@@ -47,6 +47,25 @@ class PesertaPsikotesModel extends ParentModel
 	 * The latest attempt; an account made without one (the old batch / register paths) gets attempt 1 first, from its own
 	 * columns, with the answers it already has.
 	 */
+	/**
+	 * The account still holds a psikotes of the old batch / register paths that is not an attempt yet: a batch, its own tests or
+	 * schedule, or answers without an attempt. An account made by the recruitment process (and whose only attempt was cancelled)
+	 * holds none of these, so no empty attempt 1 is made for it (bug 09-12-2026: Cancel, then Start New made an empty attempt 1).
+	 */
+	public function hasLegacyAttempt(): bool
+	{
+		if (PsikotesSesiModel::where('id_peserta', $this->id)->exists()) return false;
+		if ($this->id_batch_peserta || $this->tanggal_awal || $this->tanggal_akhir) return true;
+		foreach (self::TESTS as $column) {
+			if ($this->{$column}) return true;
+		}
+		foreach ([new TrnPsikotesModel, new TrnPsikotesIsiModel] as $answers) {
+			if (DB::table($answers->getTable())->where('id_peserta', $this->id)->whereNull('id_sesi')->exists()) return true;
+		}
+
+		return false;
+	}
+
 	public function latestAttempt(): PsikotesSesiModel
 	{
 		if ($latest = PsikotesSesiModel::latestOf($this->id)) return $latest;

@@ -247,10 +247,16 @@ class HrisTransfer
 		}
 
 		// tax status: the C&B proposal the offer was submitted with, else what the candidate typed in the C&B form
-		$ptkp = ($proposal instanceof TrnOfferingProposalModel ? $proposal->cnbProposal?->kode_tipe_ptkp : null) ?: $candidate->cnb?->kode_tipe_ptkp;
+		$cnbProposal = $proposal instanceof TrnOfferingProposalModel ? $proposal->cnbProposal : null;
+		$ptkp = $cnbProposal?->kode_tipe_ptkp ?: $candidate->cnb?->kode_tipe_ptkp;
+		// the PPh template by payroll's criteria (company, payroll location, employee type), as the C&B calculation and the old api-hris
+		$pphTemplate = $effective ? PayrollRates::pphTemplate($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $hrisType, $effective) : null;
 		$npwp = $doc['NPWP']['no_npwp'] ?? null;
 		$pph = array_filter([
 			'kode_ptkp' => filled($ptkp) ? $ptkp : null,
+			'id_pph_template' => $pphTemplate?->id,
+			// HRIS keeps the template by its code (the payroll name), the id is the old api-hris key
+			'kode_pph_template' => $pphTemplate?->nama,
 			'tanggal_awal' => $effective,
 			'link_to_payroll' => 'yes',
 			// a WNI uploads the KTP as the NPWP; data saved before the WNI/WNA choice: a 16-digit NPWP that is the NIK
@@ -277,10 +283,15 @@ class HrisTransfer
 		}
 
 		// BPJS: the member number from the card; the NPP and the program come from HRIS's mappings
+		// the BPJS templates the C&B proposal was calculated with; the NPP as payroll mapped it (HRIS maps them itself when missing)
+		$nppTk = PayrollRates::nppTk($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $values['kode_tingkat_jabatan']);
 		$payload['bpjs_tk'] = [array_filter([
+			'kode_npp' => $nppTk['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_tk) ? $cnbProposal->kode_bpjs_tk : null,
 			'nomor_member' => $doc['BPJS_TK']['nomor_kpj'] ?? null, 'tanggal_membership' => $effective,
 		], fn($value) => $value !== null)];
+		$nppKes = PayrollRates::nppKes($values['kode_perusahaan'], $values['kode_tingkat_jabatan']);
 		$payload['bpjs_kes'] = [array_filter([
+			'kode_npp' => $nppKes['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_kes) ? $cnbProposal->kode_bpjs_kes : null,
 			'nomor_member' => $doc['BPJS_KES']['nomor_kartu'] ?? null, 'tanggal_membership' => $effective,
 		], fn($value) => $value !== null) + ['additional_employee' => $tambahan ? 'yes' : 'no', 'additional_family' => $tambahan]];
 		if (count($tambahan) > self::MAX_BPJS_KES_TAMBAHAN) $missing[] = 'additional BPJS Kesehatan: at most ' . self::MAX_BPJS_KES_TAMBAHAN . ' members';
@@ -431,7 +442,13 @@ class HrisTransfer
 	 */
 	public static function send(string $method, string $path, ?array $payload, string $token): array
 	{
-		$client = Http::withToken($token)->acceptJson()->timeout(20)->withUserAgent('api-portal-recruitment');
+		$client = Http::acceptJson()->timeout(20)->withUserAgent('api-portal-recruitment');
+		// HRIS called us for its signed-in user (X-Internal-Key + X-Nik, no bearer): answer back the same way, that user's HRIS rights
+		// apply (the HRIS bridge accepts it, the user 09-12-2026); otherwise the HR user's own bearer, as before
+		$request = request();
+		$client = $token === '' && $request->attributes->get('via_hris') === true
+			? $client->withHeaders(['X-Internal-Key' => (string) config('recruitment.internal_api_key'), 'X-Nik' => (string) $request->attributes->get('nik')])
+			: $client->withToken($token);
 		$url = config('recruitment.hris_api_url') . $path;
 		$response = $method === 'GET' ? $client->get($url) : $client->post($url, $payload);
 

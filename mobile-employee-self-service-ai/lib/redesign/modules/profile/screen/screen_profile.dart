@@ -133,7 +133,7 @@ class ScreenProfile extends StatelessWidget {
         Obx(() => EssMenuRow(
               icon: Icons.notifications_none_rounded,
               title: 'Notifications'.tr,
-              caption: notifications.unread == 0 ? null : '@unread unread'.trWith({'unread': '${notifications.unread}'}),
+              caption: notifications.unread == 0 ? null : '@value unread'.trWith({'value': '${notifications.unread}'}),
               onTap: () => Get.to(() => const ScreenNotification()),
             )),
         Obx(() => EssMenuRow(icon: Icons.text_fields_rounded, title: 'Font size'.tr, caption: _sizeLabels[_sizeIndex], onTap: _fontSize)),

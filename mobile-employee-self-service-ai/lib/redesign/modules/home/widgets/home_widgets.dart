@@ -101,7 +101,9 @@ class _HomeTodayCardState extends State<HomeTodayCard> {
     return h == null || m == null ? null : h * 60 + m;
   }
 
-  static String _duration(int m) => m % 60 == 0 ? '${m ~/ 60}h' : '${m ~/ 60}h ${m % 60}m';
+  static String _duration(int m) => m % 60 == 0
+      ? '@hoursh'.trWith({'hours': '${m ~/ 60}'})
+      : '@hoursh @minutesm'.trWith({'hours': '${m ~/ 60}', 'minutes': '${m % 60}'});
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +263,7 @@ class _HomeTodayCardLoadingState extends State<HomeTodayCardLoading> with Single
               Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 8.sp, children: [
                 _stat('CHECK IN'.tr, '00:00', 'Starts 00:00'.tr),
                 _stat('CHECK OUT'.tr, '00:00', 'Ends 00:00'.tr),
-                _stat('WORKED'.tr, '0h 00m', 'of 0h shift'.tr),
+                _stat('WORKED'.tr, '0h 00m'.tr, 'of 0h shift'.tr),
               ]),
               SizedBox(height: 16.sp),
               // Sama dengan _ShiftBar: titik 14, garis 6, jam di bawahnya.
@@ -460,7 +462,14 @@ class HomeAttendanceCard extends StatelessWidget {
                       Row(children: [
                         Container(width: 10.sp, height: 10.sp, decoration: BoxDecoration(color: p.$3, shape: BoxShape.circle)),
                         SizedBox(width: 6.sp),
-                        Flexible(child: Text(p.$1, style: AppText.label.copyWith(color: appInkSoft), overflow: TextOverflow.ellipsis)),
+                        // Kecilkan sedikit kalau tidak muat ("Terlambat") daripada dipotong jadi "Terlamb…".
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(p.$1, style: AppText.label.copyWith(color: appInkSoft), maxLines: 1),
+                          ),
+                        ),
                       ]),
                       SizedBox(height: 4.sp),
                       Padding(
@@ -620,8 +629,8 @@ class HomeMedicalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = [
-      ('Outpatient'.tr, 'Rawat jalan'.tr, data.rawatJalan),
-      ('Inpatient'.tr, 'Rawat inap'.tr, data.rawatInap),
+      ('Outpatient'.tr, 'Rawat jalan', data.rawatJalan),
+      ('Inpatient'.tr, 'Rawat inap', data.rawatInap),
     ].where((r) => r.$3 != null).toList();
 
     return Container(
@@ -634,8 +643,9 @@ class HomeMedicalCard extends StatelessWidget {
             if (i > 0) ...[SizedBox(height: 12.sp), const Divider(color: appSurfaceMuted, height: 1), SizedBox(height: 12.sp)],
             Row(children: [
               Expanded(
-                child: Text.rich(TextSpan(text: '${rows[i].$1} · ', style: AppText.label.copyWith(color: appInk), children: [
-                  TextSpan(text: rows[i].$2, style: AppText.label),
+                // Bahasa Indonesia: nama terjemahan sama dengan nama aslinya, jadi cukup sekali.
+                child: Text.rich(TextSpan(text: rows[i].$1 == rows[i].$2 ? rows[i].$1 : '${rows[i].$1} · ', style: AppText.label.copyWith(color: appInk), children: [
+                  if (rows[i].$1 != rows[i].$2) TextSpan(text: rows[i].$2, style: AppText.label),
                 ])),
               ),
               Text.rich(TextSpan(

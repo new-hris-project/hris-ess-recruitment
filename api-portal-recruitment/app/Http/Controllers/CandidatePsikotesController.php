@@ -214,8 +214,9 @@ class CandidatePsikotesController extends BaseController
 		$account = CandidatePsikotes::account($candidate);
 		$sesi = DB::transaction(function () use ($candidate, $data, $account, $nik) {
 			if ($account) {
-				// an account without attempts gets its attempt 1 (its old answers) before the new one
-				$account->latestAttempt();
+				// an account of the old paths without attempts gets its attempt 1 (its old answers) before the new one; not an
+				// account whose only attempt was cancelled (that made an empty attempt 1, bug 09-12-2026)
+				if ($account->hasLegacyAttempt()) $account->latestAttempt();
 				$account->update(['token' => null, 'login_chances' => 3]);
 			} else {
 				$account = PesertaPsikotesModel::create([

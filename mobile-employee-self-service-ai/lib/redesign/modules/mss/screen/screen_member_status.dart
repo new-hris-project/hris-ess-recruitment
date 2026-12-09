@@ -170,7 +170,7 @@ class _ScreenMemberStatusState extends State<ScreenMemberStatus> {
             color: appChartLeave,
             figures: [
               ('Taken'.tr, _days(s.leaveTaken), appInk),
-              ('Pending', '${s.leavePending}', appInk),
+              ('Pending'.tr, '${s.leavePending}', appInk),
               ('Next'.tr, s.nextLeave == null ? 'None planned'.tr : DateFormat('d MMM').format(s.nextLeave!), appInk),
             ],
           ),
@@ -178,7 +178,7 @@ class _ScreenMemberStatusState extends State<ScreenMemberStatus> {
             icon: Icons.medical_services_outlined,
             title: 'Medical claims'.tr,
             subtitle: '${widget.day.year} limit ${Format.rupiah(s.medicalLimit)}',
-            badge: s.medicalPending > 0 ? '${s.medicalPending} pending' : null,
+            badge: s.medicalPending > 0 ? '@value pending'.trWith({'value': '${s.medicalPending}'}) : null,
             progress: s.medicalLimit == 0 ? 0 : s.medicalUsed / s.medicalLimit,
             color: appPurple,
             figures: [
@@ -194,7 +194,7 @@ class _ScreenMemberStatusState extends State<ScreenMemberStatus> {
   }
 }
 
-String _days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+String _days(int n) => n == 1 ? '1 day'.tr : '@days days'.trWith({'days': '$n'});
 
 /// Kotak Attendance rate (canvas MemberStatus): pilih bulan, persentase, angka, kalender bertitik, Details.
 class _AttendanceCard extends StatelessWidget {

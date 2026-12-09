@@ -31,11 +31,11 @@ class ScreenHome extends StatelessWidget {
   static String _leaveCaption(DashboardLeave leave) {
     final p = leave.expiringFirst;
     if (p != null) {
-      return (p.remainder == 1 ? '@count day expires @date' : '@count days expire @date')
-          .trWith({'count': '${p.remainder}', 'date': DateFormat('d MMM').format(p.expDate!)});
+      return (p.remainder == 1 ? '@value day expires @date' : '@value days expire @date')
+          .trWith({'value': '${p.remainder}', 'date': DateFormat('d MMM').format(p.expDate!)});
     }
-    if (leave.borrowed > 0) return (leave.borrowed == 1 ? '@count day borrowed' : '@count days borrowed').trWith({'count': '${leave.borrowed}'});
-    return (leave.used == 1 ? '@count day used' : '@count days used').trWith({'count': '${leave.used}'});
+    if (leave.borrowed > 0) return (leave.borrowed == 1 ? '@value day borrowed' : '@value days borrowed').trWith({'value': '${leave.borrowed}'});
+    return (leave.used == 1 ? '@value day used' : '@value days used').trWith({'value': '${leave.used}'});
   }
 
   @override

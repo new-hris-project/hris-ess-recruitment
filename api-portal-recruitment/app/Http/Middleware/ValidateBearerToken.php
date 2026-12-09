@@ -22,6 +22,9 @@ class ValidateBearerToken
             if (!hash_equals($key, (string) $request->header('X-Internal-Key')) || $nik === '' || strlen($nik) > 20) return $this->token_rejected();
             $request->attributes->set('nik', $nik);
             $request->attributes->set('via_hris', true);
+            // the rights of the HRIS user (its menus and buttons in User Group), as keys of this app without hris_web.recruitment.
+            $keys = array_filter(array_map('trim', explode(',', (string) $request->header('X-Hris-Keys'))), fn($k) => preg_match('/^[a-z_]+\.[a-z_]+$/', $k) === 1);
+            $request->attributes->set('hris_keys', array_values($keys));
             return $next($request);
         }
         $token = $request->bearerToken();

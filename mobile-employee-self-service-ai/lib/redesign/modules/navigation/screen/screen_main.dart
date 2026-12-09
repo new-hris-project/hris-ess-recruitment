@@ -40,16 +40,34 @@ class _ScreenMainState extends State<ScreenMain> {
   void initState() {
     super.initState();
     // Tab dibuka dari tempat lain (bottom nav, shortcut di Home): geser ke halaman itu.
-    _follow = ever<int>(controller.index, (i) {
-      if (!_pages.hasClients || _pages.page?.round() == i) return;
-      // Tab bersebelahan digeser; yang jauh langsung lompat supaya tidak melewati tab di tengah.
-      if ((_pages.page! - i).abs() > 1.5) {
-        _pages.jumpToPage(i);
-      } else {
-        _pages.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
-      }
-    });
+    _follow = ever<int>(controller.index, _goTo);
     WidgetsBinding.instance.addPostFrameCallback((_) => ServicePush.openPending());
+  }
+
+  void _goTo(int i) {
+    if (!_pages.hasClients || _pages.page == i.toDouble()) return;
+    // Tab bersebelahan digeser; yang jauh langsung lompat supaya tidak melewati tab di tengah.
+    if ((_pages.page! - i).abs() > 1.5) {
+      _pages.jumpToPage(i);
+    } else {
+      _pages.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+    }
+  }
+
+  /// Tap di bottom nav. Tab yang sama tidak mengubah [ControllerMain.index], jadi halaman digeser di sini juga:
+  /// kalau geseran sebelumnya terpotong (layar digulir saat pindah tab), tap ulang tetap membawa ke halaman itu.
+  void _onTap(int i) {
+    controller.open(i);
+    _goTo(i);
+  }
+
+  /// Geseran halaman berhenti: samakan tab yang disorot dengan halaman yang benar-benar tampil.
+  bool _onScrollEnd(ScrollEndNotification n) {
+    if (n.depth == 0 && _pages.hasClients) {
+      final p = _pages.page!.round();
+      if (p != controller.index.value) controller.open(p);
+    }
+    return false;
   }
 
   @override
@@ -66,19 +84,22 @@ class _ScreenMainState extends State<ScreenMain> {
     return Scaffold(
       backgroundColor: appWhite,
       extendBody: true,
-      body: PageView(
-        controller: _pages,
-        onPageChanged: controller.open,
-        children: [
-          _KeepAlive(child: ScreenHome()),
-          _KeepAlive(child: ScreenMyTask()),
-          _KeepAlive(child: ScreenMss()),
-          _KeepAlive(child: ScreenProfile()),
-        ],
+      body: NotificationListener<ScrollEndNotification>(
+        onNotification: _onScrollEnd,
+        child: PageView(
+          controller: _pages,
+          onPageChanged: controller.open,
+          children: [
+            _KeepAlive(child: ScreenHome()),
+            _KeepAlive(child: ScreenMyTask()),
+            _KeepAlive(child: ScreenMss()),
+            _KeepAlive(child: ScreenProfile()),
+          ],
+        ),
       ),
       bottomNavigationBar: Obx(() => EssBottomNav(
             currentIndex: controller.index.value,
-            onTap: controller.open,
+            onTap: _onTap,
             items: [
               EssNavItem(icon: Icons.home_rounded, label: 'Home'.tr),
               EssNavItem(icon: Icons.assignment_turned_in_outlined, label: 'My Task', badge: store.mentoringEntries(ProgramKind.idp).where((e) => !e.reviewed).length + store.mentoringEntries(ProgramKind.talent).where((e) => !e.reviewed).length),

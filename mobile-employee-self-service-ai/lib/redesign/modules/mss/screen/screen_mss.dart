@@ -77,7 +77,7 @@ class ScreenMss extends StatelessWidget {
                 Text('My Team'.tr, style: AppText.display.copyWith(fontSize: 28.sp, fontWeight: FontWeight.w400)),
                 Text(
                   [
-                    (members.length == 1 ? '@count member' : '@count members').trWith({'count': '${members.length}'}),
+                    members.length == 1 ? '1 member'.tr : '@value members'.trWith({'value': '${members.length}'}),
                     if ((Session.user?.namaOrganisasi ?? '').isNotEmpty) Session.user!.namaOrganisasi!,
                   ].join(' · '),
                   style: AppText.label.copyWith(color: appOnDarkFaint),
@@ -252,8 +252,12 @@ class ScreenApproval extends StatelessWidget {
   /// Chip yang dipilih di halaman Approvals; null = semua jenis.
   final ApprovalGroup? group;
 
-  /// Urutan yang dilewati satu per satu: sama dengan daftar Approvals (dan chip-nya), jadi "x of N" cocok dengan angkanya.
-  List<PendingApproval> get _queue => ControllerApprovals.to.items.where((i) => group == null || i.group == group).toList();
+  /// Urutan yang dilewati satu per satu: sama dengan daftar Approvals (dikelompokkan per jenis, dan chip-nya),
+  /// jadi "x of N" cocok dengan posisinya di daftar dan "berikutnya" adalah item di bawahnya.
+  List<PendingApproval> get _queue => [
+        for (final e in ControllerApprovals.to.groups.entries)
+          if (group == null || e.key == group) ...e.value,
+      ];
 
   int _indexIn(List<PendingApproval> q) => q.indexWhere((i) => i.mss != null && i.mss!.id == item.id && i.mss!.type == item.type);
 

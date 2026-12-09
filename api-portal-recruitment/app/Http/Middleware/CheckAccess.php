@@ -18,8 +18,15 @@ class CheckAccess
 	public function handle(Request $request, Closure $next, string ...$needed)
 	{
 		$mode = (string) config('access.mode');
-		// a call of HRIS 3200 (ValidateBearerToken): HRIS has checked the menu rights of its user
-		if ($mode === 'off' || $request->isMethod('OPTIONS') || $request->attributes->get('via_hris') === true) return $next($request);
+		if ($request->isMethod('OPTIONS')) return $next($request);
+		// a call of HRIS 3200 (ValidateBearerToken): the keys HRIS sends for its user (menus and buttons in User Group)
+		if ($request->attributes->get('via_hris') === true) {
+			$mine = array_map(fn($k) => 'hris_web.recruitment.' . $k, (array) $request->attributes->get('hris_keys', []));
+			if (array_intersect($needed, $mine)) return $next($request);
+
+			return response()->json(['success' => false, 'data' => [], 'message' => 'You have no access to this.'], 403);
+		}
+		if ($mode === 'off') return $next($request);
 
 		$nik = $this->nik($request);
 		$route = $request->method() . ' ' . $request->path();

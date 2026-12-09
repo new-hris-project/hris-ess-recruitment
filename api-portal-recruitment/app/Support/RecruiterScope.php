@@ -94,9 +94,10 @@ class RecruiterScope
 	/** Does the caller hold hris_web.recruitment.<featureAction> (e.g. `recruitment_process.post_any`)? Same modes and fail-closed rule as seesAll. */
 	private function holds(Request $request, string $featureAction): bool
 	{
+		// a call of HRIS 3200: the rights of its user (menus and buttons in User Group) come as keys from HRIS (the user, 08-12-2026),
+		// whatever the access mode of the bearer-token callers is
+		if ($request->attributes->get('via_hris') === true) return in_array($featureAction, (array) $request->attributes->get('hris_keys', []), true);
 		if (config('access.mode') !== 'enforce') return true;
-		// a call of HRIS 3200: HRIS has checked the right on its menu (User Group), so the caller sees what that menu shows
-		if ($request->attributes->get('via_hris') === true) return true;
 
 		$nik = $request->attributes->get('nik');
 		if ($nik === null || $nik === '') return false;

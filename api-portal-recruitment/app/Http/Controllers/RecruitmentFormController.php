@@ -91,7 +91,7 @@ class RecruitmentFormController extends BaseController
 		}
 
 		$nik = $this->nik($request);
-		DB::transaction(function () use ($form, $data, $jenis, $nik) {
+		DB::transaction(function () use ($form, $data, $jenis, $isCnb, $nik) {
 			$form->update([
 				...array_intersect_key($data, array_flip(['nama', 'deskripsi', 'urutan', 'aktif'])),
 				...(array_key_exists('tahapan_diizinkan', $data) ? ['tahapan_diizinkan' => $this->steps($data, $jenis)] : []),
