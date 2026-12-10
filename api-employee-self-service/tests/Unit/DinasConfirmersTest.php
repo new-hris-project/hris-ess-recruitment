@@ -46,12 +46,14 @@ class DinasConfirmersTest extends TestCase
         $this->assertSame(['A'], $service->confirmers($trip));
     }
 
-    public function test_candidate_trip_is_never_confirmed_through_this_check(): void
+    // Since 09-12-2026 the requester of a candidate trip answers OM's offer, as on an employee trip.
+    public function test_candidate_trip_is_confirmed_by_its_requester(): void
     {
         $service = new DinasBookingRoundService();
         $trip = $this->trip(null, 'A', 1);
 
-        $this->assertFalse($service->may_confirm($trip, 'A'));
+        $this->assertTrue($service->may_confirm($trip, 'A'));
+        $this->assertFalse($service->may_confirm($trip, 'B'));
         $this->assertSame(['A'], $service->confirmers($trip));
     }
 }

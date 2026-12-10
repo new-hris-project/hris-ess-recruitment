@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\InterviewRecommendation;
+use App\Models\MstInterviewKriteriaModel;
 use App\Models\MstInterviewTemplateModel;
 use App\Models\TrnInterviewInterviewerModel;
 use App\Models\TrnInterviewModel;
@@ -127,6 +128,8 @@ class PublicInterviewFormController extends BaseController
 					'header' => $score->kriteria?->header,
 					'subheader' => $score->kriteria?->subheader,
 					'deskripsi' => $score->kriteria?->deskripsi,
+					// may stay unscored ("Leadership (apabila memiliki subordinate)", 10-12-2026)
+					'opsional' => (bool) $score->kriteria?->opsional,
 					'skor' => $score->skor,
 					'catatan' => $score->catatan,
 				])->values(),
@@ -197,8 +200,9 @@ class PublicInterviewFormController extends BaseController
 		$validator = validator($input, [
 			'scores' => ['required', 'array', 'size:' . $rows->count()],
 			'scores.*.id' => ['required', 'integer', 'distinct', Rule::in($rows->keys()->all())],
-			'scores.*.skor' => ['required', 'integer', 'between:' . $filler->skor_min . ',' . $filler->skor_max],
-			'scores.*.catatan' => ['required', 'string', "min:$min", 'max:5000'],
+			// an optional criterion may stay unscored and without a note (checked below, 10-12-2026)
+			'scores.*.skor' => ['nullable', 'integer', 'between:' . $filler->skor_min . ',' . $filler->skor_max],
+			'scores.*.catatan' => ['nullable', 'string', 'max:5000'],
 			'rekomendasi' => ['required', Rule::enum(InterviewRecommendation::class)],
 			'catatan_rekomendasi' => ['nullable', 'string', 'max:5000'],
 		], [
@@ -210,11 +214,19 @@ class PublicInterviewFormController extends BaseController
 			'scores.*.catatan.min' => "Catatan evaluasi setiap kriteria minimal $min karakter.",
 			'rekomendasi.required' => 'Pilih rekomendasi.',
 		]);
-		// a note of spaces only does not count
-		$validator->after(function ($validator) use ($input, $min) {
+		// every required criterion scored; a scored criterion needs a note of at least $min characters (spaces only do not count)
+		$optional = MstInterviewKriteriaModel::optionalIds();
+		$validator->after(function ($validator) use ($input, $min, $rows, $optional) {
 			foreach ((array) ($input['scores'] ?? []) as $i => $score) {
-				if (is_array($score) && is_string($score['catatan'] ?? null) && mb_strlen(trim($score['catatan'])) < $min
-					&& !$validator->errors()->has("scores.$i.catatan")) {
+				if (!is_array($score) || $validator->errors()->has("scores.$i.skor") || $validator->errors()->has("scores.$i.id")) continue;
+				$row = $rows[$score['id'] ?? null] ?? null;
+				if (($score['skor'] ?? null) === null) {
+					if (!$row || !in_array($row->kode_kriteria, $optional)) {
+						$validator->errors()->add("scores.$i.skor", 'Semua kriteria wajib diberi skor.');
+					}
+					continue;
+				}
+				if (mb_strlen(trim((string) ($score['catatan'] ?? ''))) < $min && !$validator->errors()->has("scores.$i.catatan")) {
 					$validator->errors()->add("scores.$i.catatan", "Catatan evaluasi setiap kriteria minimal $min karakter.");
 				}
 			}
@@ -225,6 +237,7 @@ class PublicInterviewFormController extends BaseController
 		// the rules' recommendation for the weighted average of what was sent (a score without a weight counts 1)
 		$weight = 0.0; $sum = 0.0;
 		foreach ($data['scores'] as $score) {
+			if (($score['skor'] ?? null) === null) continue;
 			$bobot = (float) ($rows[$score['id']]->bobot ?? 1);
 			$weight += $bobot;
 			$sum += $bobot * $score['skor'];
@@ -245,7 +258,8 @@ class PublicInterviewFormController extends BaseController
 	public static function saveReport(TrnInterviewInterviewerModel $filler, \Illuminate\Support\Collection $rows, array $data, string $nik): void
 	{
 		foreach ($data['scores'] as $score) {
-			$rows[$score['id']]->update(['skor' => $score['skor'], 'catatan' => trim($score['catatan']), 'updated_by' => $nik]);
+			$note = trim((string) ($score['catatan'] ?? ''));
+			$rows[$score['id']]->update(['skor' => $score['skor'] ?? null, 'catatan' => $note === '' ? null : $note, 'updated_by' => $nik]);
 		}
 		$note = trim((string) ($data['catatan_rekomendasi'] ?? ''));
 		$filler->update(['rekomendasi' => $data['rekomendasi'], 'catatan_rekomendasi' => $note === '' ? null : $note, 'updated_by' => $nik]);

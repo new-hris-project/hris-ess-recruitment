@@ -54,10 +54,10 @@ class OfferingLetter
 		];
 	}
 
-	/** Default probation months for a Permanent employee: `bulan` of employee type PRB (PROBATION), else 3. */
+	/** Default probation months for a Permanent employee: `bulan` of employee type PBT (PROBATION), else 3. */
 	public static function defaultProbation(): int
 	{
-		$months = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan')->where('kode', 'PRB')->value('bulan');
+		$months = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan')->where('kode', \App\Models\TrnOnboardingModel::PROBATION)->value('bulan');
 
 		return $months !== null ? (int) $months : 3;
 	}

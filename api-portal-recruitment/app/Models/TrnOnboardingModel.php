@@ -102,10 +102,13 @@ class TrnOnboardingModel extends ParentModel
 		return $this->status === OnboardingStatus::Draft;
 	}
 
-	/** Permanent (PMN) and probation (PRB) employees get a PKWTT; every other employee type is a PKWT (the user's call, 2026-11-26). */
+	/** The employee type of a probation in hr_master.mst_tipe_karyawan (PBT = PROBATION; the code PRB is not in the master). */
+	public const PROBATION = 'PBT';
+
+	/** Permanent (PMN) and probation (PBT) employees get a PKWTT; every other employee type is a PKWT (the user's call, 2026-11-26). */
 	public static function isFixedTerm(string $kodeTipeKaryawan): bool
 	{
-		return !in_array($kodeTipeKaryawan, ['PMN', 'PRB'], true);
+		return !in_array($kodeTipeKaryawan, ['PMN', self::PROBATION], true);
 	}
 
 	/** Last day of a PKWT: the start date plus the contract months, minus a day. Null for a PKWTT or when something is missing. */

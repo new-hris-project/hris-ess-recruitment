@@ -104,10 +104,12 @@ export function scoringSummary(config: ScoringConfig, draft: ScoringDraft) {
   const differs = draft.rekomendasi != null && suggested != null && draft.rekomendasi !== suggested;
   const minNote = Math.max(1, config.min_karakter_catatan);
   const minCriterionNote = Math.max(1, config.min_catatan_kriteria);
-  const shortNotes = config.kriteria.filter((k) => textLength(draft.notes[k.id]) < minCriterionNote).length;
+  // kriteria opsional yang tidak diberi skor tidak butuh catatan
+  const shortNotes = config.kriteria.filter((k) => (!k.opsional || draft.scores[k.id] != null) && textLength(draft.notes[k.id]) < minCriterionNote).length;
+  const unscored = config.kriteria.filter((k) => !k.opsional && draft.scores[k.id] == null).length;
   const recNoteShort = differs && textLength(draft.catatan) < minNote;
   const missing = [
-    filled.length < config.kriteria.length && `${config.kriteria.length - filled.length} kriteria belum diberi skor`,
+    unscored > 0 && `${unscored} kriteria belum diberi skor`,
     shortNotes > 0 && `${shortNotes} catatan kriteria kurang dari ${minCriterionNote} karakter`,
     draft.rekomendasi == null && "rekomendasi belum dipilih",
     recNoteShort && `catatan minimal ${minNote} karakter`,

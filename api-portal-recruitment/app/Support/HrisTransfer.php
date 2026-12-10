@@ -63,9 +63,9 @@ class HrisTransfer
 		// the start date payroll typed at onboarding (never before the join date), else the join date
 		$start = $onboarding->startDate();
 		$type = $proposal?->kode_tipe_karyawan;
-		// a Permanent employee with a probation (the offer letter, or typed on an onboarding without offering) joins as PRB
+		// a Permanent employee with a probation (the offer letter, or typed on an onboarding without offering) joins as probation (PBT)
 		$probation = $type === 'PMN' ? (int) ($proposal?->masa_percobaan_bulan ?? 0) : 0;
-		$hrisType = $probation > 0 ? 'PRB' : $type;
+		$hrisType = $probation > 0 ? TrnOnboardingModel::PROBATION : $type;
 		// the data the candidate keeps with each approved document: it wins over the profile
 		$doc = self::documentData($candidate);
 		$ktp = $doc['KTP'] ?? [];

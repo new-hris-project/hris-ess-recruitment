@@ -252,7 +252,7 @@ class OnboardingController extends BaseController
 	}
 
 	/**
-	 * POST /onboardings/pkwtt {onboarding_ids?: [int]} — gives the contract letter to the accepted candidates (PKWTT for PMN / PRB, PKWT
+	 * POST /onboardings/pkwtt {onboarding_ids?: [int]} — gives the contract letter to the accepted candidates (PKWTT for PMN / PBT, PKWT
 	 * for the other employee types since 2026-11-26), one by one: the letter (a
 	 * generated number), then the close of the candidate's PTK, then the send to api-hris (spec 2026-11-21-onboarding-bulk-pkwtt-design).
 	 * No ids = every posted onboarding, at most `recruitment.pkwtt_bulk_max` (`remaining` says how many are left); more ids than that is
@@ -681,7 +681,7 @@ class OnboardingController extends BaseController
 	}
 
 	/**
-	 * GET /onboardings/{id}/letter/pdf — the contract letter as a PDF: PKWTT for PMN / PRB, PKWT for the other types (HR's templates,
+	 * GET /onboardings/{id}/letter/pdf — the contract letter as a PDF: PKWTT for PMN / PBT, PKWT for the other types (HR's templates,
 	 * App\Support\ContractLetter). Made from the current data with the number given at Generate; 404 before that.
 	 */
 	public function letterPdf(TrnOnboardingModel $onboarding)

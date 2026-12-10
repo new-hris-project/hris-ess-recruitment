@@ -77,7 +77,8 @@ class TrnInterviewModel extends ParentModel
 	}
 
 	/**
-	 * Whether the form filler of this side submitted their interview form: a recommendation chosen and every criterion scored.
+	 * Whether the form filler of this side submitted their interview form: a recommendation chosen and every criterion scored
+	 * (optional criteria may stay empty).
 	 * False when the side has no form filler.
 	 */
 	public function formComplete(InterviewerRole $role): bool
@@ -85,7 +86,9 @@ class TrnInterviewModel extends ParentModel
 		$filler = $this->interviewers()->where('peran', $role->value)->where('pengisi_form', true)->first();
 		if (!$filler || $filler->rekomendasi === null) return false;
 
-		return !$this->scores()->where('nik', $filler->nik)->whereNull('skor')->exists();
+		// Optional criteria ("apabila memiliki subordinate") may stay unscored.
+		return !$this->scores()->where('nik', $filler->nik)->whereNull('skor')
+			->whereNotIn('kode_kriteria', MstInterviewKriteriaModel::optionalIds())->exists();
 	}
 
 	/** NIKs of the invited users (the user side) of this session. */

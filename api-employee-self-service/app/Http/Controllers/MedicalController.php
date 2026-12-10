@@ -21,6 +21,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class MedicalController extends BaseController
@@ -358,6 +359,8 @@ class MedicalController extends BaseController
 
         } catch (Exception $e) {
             DB::rollBack();
+            // Until 10-12-2026 the error was dropped without a trace; keep the cause for support.
+            Log::error('create_medical failed: ' . $e->getMessage(), ['nik' => $nik ?? null, 'exception' => $e]);
             $res["message"] = __('domain.something_wrong_uploading_medical_8bc9bc');
             $this->jsonFalse($res);
         }

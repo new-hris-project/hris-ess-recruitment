@@ -30,7 +30,7 @@ class OnboardingRequest extends ApiRequest
 			'kode_perusahaan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_perusahaan', 'kode')->where('aktif', 1)],
 			'kode_lokasi' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_lokasi', 'kode')->where('aktif', 1)],
 			'nik_atasan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_biodata', 'nik')],
-			// probation of a Permanent employee without an offering (with one it comes from the offer letter): > 0 = PRB in HRIS
+			// probation of a Permanent employee without an offering (with one it comes from the offer letter): > 0 = PBT in HRIS
 			'masa_percobaan_bulan' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:24'],
 			// what payroll types for the HRIS draft; the start date is checked against the join date by the controller
 			'tanggal_mulai' => ['sometimes', 'nullable', 'date_format:Y-m-d'],

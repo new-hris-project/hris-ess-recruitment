@@ -83,11 +83,9 @@ class LoginController extends BaseController
                 $this->jsonFalse($res);
             }
 
-            if (str_contains($input['app_name'], 'mobile') && isset($input['notification_id'])) {
-                $token = Crypt::encryptString($input['notification_id']);
-            } else {
-                $token = Str::random(60);
-            }
+            // personal_access_token.token is varchar(100): an encrypted notification_id is longer and was cut,
+            // so the bearer token of a mobile login never matched. Device ids live in personal_access_token_details.
+            $token = Str::random(60);
 
             if (!isset($token)) {
                 $res["message"] = "Failed generate token";

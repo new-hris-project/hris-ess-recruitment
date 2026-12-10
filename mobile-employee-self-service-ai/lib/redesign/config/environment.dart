@@ -21,5 +21,5 @@ class Environment {
   static const bool allowBadCertificate = !kReleaseMode && bool.fromEnvironment('ALLOW_BAD_CERT');
 
   /// Versi yang ditampilkan di Splash, Login dan Profile. Samakan dengan `version` di pubspec.yaml.
-  static const String appVersion = '1.0.1';
+  static const String appVersion = '1.0.2';
 }

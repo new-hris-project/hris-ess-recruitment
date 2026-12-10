@@ -9,7 +9,7 @@ use Illuminate\Http\Response;
 /**
  * The contract letter of an onboarding as a PDF (UAT 2026-11-26), made from the letter content (OnboardingController::letterContent)
  * each time it is downloaded, with the number given once at Generate. HR's templates, word for word:
- * - PKWTT ("New Emp - 23. PKWTT - Trainee to Permanent"): Permanent (PMN) and Probation (PRB) employees, view letters.pkwtt;
+ * - PKWTT ("New Emp - 23. PKWTT - Trainee to Permanent"): Permanent (PMN) and Probation (PBT) employees, view letters.pkwtt;
  * - PKWT ("02. PKWT"): every other employee type, view letters.pkwt.
  * The fields keep the template's merge-field names («No_SPK», «Nama_Emp», ...). The place on the signature line is the city of the
  * work location, not the location's name.

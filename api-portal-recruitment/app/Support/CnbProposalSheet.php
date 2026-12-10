@@ -412,10 +412,35 @@ class CnbProposalSheet
 	}
 
 	/** The active job levels for the header: [{kode, nama}]. */
-	public static function jobLevels(): array
+	public static function jobLevels(?string $kodePosisi = null): array
 	{
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('aktif', 1)->orderBy('kode')
+		$levels = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('aktif', 1)->orderBy('kode')
 			->get(['kode', 'nama'])->map(fn($row) => ['kode' => $row->kode, 'nama' => $row->nama])->all();
+		$range = self::positionLevelRange($kodePosisi);
+
+		return $range === null ? $levels : array_values(array_filter($levels, fn($l) => in_array($l['kode'], $range, true)));
+	}
+
+	/**
+	 * The job levels the position allows (mst_posisi kode_tingkat_jabatan_awal..akhir over the active levels in natural order),
+	 * the same range HRIS New Employee checks when onboarding passes (user decision 10-12-2026: limit the pick so a wrong level
+	 * is not found only at Pass). Null when the position is unknown or has no range.
+	 */
+	public static function positionLevelRange(?string $kodePosisi): ?array
+	{
+		if (!$kodePosisi) return null;
+		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
+		$pos = DB::table($hrMaster . 'mst_posisi')->where('kode', $kodePosisi)->first(['kode_tingkat_jabatan_awal', 'kode_tingkat_jabatan_akhir']);
+		$first = trim((string) ($pos?->kode_tingkat_jabatan_awal ?? ''));
+		if ($first === '') return null;
+		$last = trim((string) ($pos->kode_tingkat_jabatan_akhir ?? '')) ?: $first;
+		$codes = DB::table($hrMaster . 'mst_tingkat_jabatan')->where('aktif', 1)->pluck('kode')->all();
+		usort($codes, 'strnatcasecmp');
+		$a = array_search($first, $codes, true);
+		$z = array_search($last, $codes, true);
+		if ($a === false || $z === false) return null;
+
+		return array_slice($codes, min($a, $z), abs($z - $a) + 1);
 	}
 
 	/**

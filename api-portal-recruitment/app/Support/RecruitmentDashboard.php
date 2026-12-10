@@ -167,7 +167,7 @@ class RecruitmentDashboard
 	}
 
 	/**
-	 * Probation pass rate of the employees who came from recruitment: the NIKs of posted onboardings, whose PRB ended in the period
+	 * Probation pass rate of the employees who came from recruitment: the NIKs of posted onboardings, whose probation (PBT) ended in the period
 	 * (end) and became PMN after it (passed). Null while no onboarding has a NIK: the NIK comes back from HRIS once the Pass sends
 	 * the candidate there (not built yet).
 	 */
@@ -182,7 +182,7 @@ class RecruitmentDashboard
 
 		$riwayat = resolve('db_prefix') . resolve('db_hr_transaksi') . 'trn_riwayat_tipe_karyawan';
 		$today = now(resolve('app_timezone'))->toDateString();
-		$ended = DB::table("$riwayat as p")->whereIn('p.nik', $niks)->where('p.kode_tipe_karyawan', 'PRB')
+		$ended = DB::table("$riwayat as p")->whereIn('p.nik', $niks)->where('p.kode_tipe_karyawan', \App\Models\TrnOnboardingModel::PROBATION)
 			->whereBetween('p.tanggal_akhir', [$this->from, min($this->to, $today)])
 			->select(['p.nik', 'p.tanggal_awal'])
 			->selectRaw("EXISTS (SELECT 1 FROM $riwayat n WHERE n.nik = p.nik AND n.kode_tipe_karyawan = 'PMN' AND n.tanggal_awal > p.tanggal_awal) AS lulus")

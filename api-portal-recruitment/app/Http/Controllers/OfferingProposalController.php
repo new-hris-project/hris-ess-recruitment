@@ -62,6 +62,7 @@ class OfferingProposalController extends BaseController
 
 		$data = $request->validated();
 		$base = $latest ? Arr::only($latest->getAttributes(), TrnOfferingProposalModel::FIELDS) : $offering->suggestion();
+		if ($response = $this->levelOutsideRange([...$base, ...$data])) return $response;
 		$allowances = $data['allowances']
 			?? ($latest ? $latest->allowances->map(fn($row) => Arr::only($row->getAttributes(), ['jenis', 'nama', 'jumlah']))->all() : []);
 
@@ -91,6 +92,7 @@ class OfferingProposalController extends BaseController
 		if ($response = $this->guard($offeringProposal, $nik, 'cnb', [OfferingProposalStatus::Draft])) return $response;
 
 		$data = $request->validated();
+		if ($response = $this->levelOutsideRange([...Arr::only($offeringProposal->getAttributes(), TrnOfferingProposalModel::FIELDS), ...$data])) return $response;
 		DB::transaction(function () use ($offeringProposal, $data, $nik) {
 			$offeringProposal->update([
 				...Arr::only($data, TrnOfferingProposalModel::FIELDS),
@@ -101,6 +103,20 @@ class OfferingProposalController extends BaseController
 		});
 
 		return $this->jsonTrue(['data' => $this->present($offeringProposal), 'message' => 'Draft updated.']);
+	}
+
+	/**
+	 * 422 when the grade is outside the position's job level range (mst_posisi awal..akhir), the check HRIS New Employee makes at
+	 * Pass Onboarding (user decision 10-12-2026: catch it when the offer is written). Null when fine or either is empty.
+	 */
+	private function levelOutsideRange(array $values)
+	{
+		$level = $values['kode_tingkat_jabatan'] ?? null;
+		$range = CnbProposalSheet::positionLevelRange($values['kode_posisi'] ?? null);
+		if (!$level || $range === null || in_array($level, $range, true)) return null;
+
+		return $this->jsonFalse(['message' => "Grade $level is outside the job level range of position {$values['kode_posisi']}: " . implode(', ', $range) . '.',
+			'data' => ['field' => 'kode_tingkat_jabatan']], 422);
 	}
 
 	/** DELETE /offering-proposals/{p} — a draft made by mistake (C&B). */

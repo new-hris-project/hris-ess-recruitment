@@ -125,6 +125,7 @@ class PublicInterviewReviewController extends BaseController
 					'header' => $score->kriteria?->header,
 					'subheader' => $score->kriteria?->subheader,
 					'deskripsi' => $score->kriteria?->deskripsi,
+					'opsional' => (bool) $score->kriteria?->opsional,
 					'skor' => $score->skor,
 					'catatan' => $score->catatan,
 				])->values()

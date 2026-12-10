@@ -21,6 +21,8 @@ export type InterviewFormCriterion = {
   header: string | null;
   subheader: string | null;
   deskripsi: string | null;
+  /** Boleh tidak diberi skor, mis. "Leadership (apabila memiliki subordinate)" (10-12-2026). */
+  opsional?: boolean;
   skor: number | null;
   catatan: string | null;
 };

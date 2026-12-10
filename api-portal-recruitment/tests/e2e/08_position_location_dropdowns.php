@@ -141,7 +141,7 @@ check('lists exactly the four kinds of hire a vacancy may have: contract, mahasi
 check('each has kode, nama and bulan (a whole number)', array_filter($types, fn($x) => array_keys($x) !== ['kode', 'nama', 'bulan'] || !is_int($x['bulan'])) === []);
 check('PMN is PERMANENT (0 months), CON is CONTRACT (12), MHS is shown as Magang (6), TRN is TRAINEE (6)', ($types['PMN']['nama'] ?? '') === 'PERMANENT' && ($types['PMN']['bulan'] ?? -1) === 0 && ($types['CON']['nama'] ?? '') === 'CONTRACT' && ($types['CON']['bulan'] ?? -1) === 12
 	&& ($types['MHS']['nama'] ?? '') === 'Magang' && ($types['MHS']['bulan'] ?? -1) === 6 && ($types['TRN']['nama'] ?? '') === 'TRAINEE');
-check('the other values of the master (probation, acting, advisor, director, expat) are not offered', array_intersect(array_keys($types), ['PRB', 'ACT', 'ADV', 'DIR', 'EXP']) === []);
+check('the other values of the master (probation, acting, advisor, director, expat) are not offered', array_intersect(array_keys($types), ['PBT', 'ACT', 'ADV', 'DIR', 'EXP']) === []);
 $r = call('GET', '/tipe-karyawan/dropdown?search=perm'); check('search by name', array_column($items($r), 'kode') === ['PMN'], $r);
 $r = call('GET', '/tipe-karyawan/dropdown?search=prob'); check('searching for a value that is not allowed finds nothing', $items($r) === [], $r);
 
