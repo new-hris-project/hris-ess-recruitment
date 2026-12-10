@@ -14,9 +14,24 @@ use Illuminate\Support\Facades\DB;
  */
 class OfferingRoles
 {
+	/**
+	 * A call of HRIS 3200: the roles are set in HRIS User Group, not by a slot of the structure (the user, 10-12-2026). C&B = the Edit
+	 * button of C&B Proposal, VP HR = the Approve button of C&B Approval; HRIS sends the user's rights as keys (X-Hris-Keys).
+	 */
+	private static function viaHris(): bool
+	{
+		return request()->attributes->get('via_hris') === true;
+	}
+
+	private static function hrisHolds(string $key): bool
+	{
+		return in_array($key, (array) request()->attributes->get('hris_keys', []), true);
+	}
+
 	/** Current members of the C&B/Payroll department may draft, edit and submit versions and record the call. */
 	public static function isCnb(?string $nik): bool
 	{
+		if (self::viaHris()) return $nik !== null && self::hrisHolds('recruitment_cnb_proposal.create');
 		$soId = config('recruitment.cnb_so_id');
 		if (!$soId) return true;
 
@@ -26,6 +41,7 @@ class OfferingRoles
 	/** The current VP HR may approve, revise or reject a version. */
 	public static function isVpHr(?string $nik): bool
 	{
+		if (self::viaHris()) return $nik !== null && self::hrisHolds('recruitment_cnb_approval.approve');
 		$soDetailId = self::vpHrSlot();
 		if (!$soDetailId) return true;
 
@@ -81,6 +97,8 @@ class OfferingRoles
 	/** True when the NIK currently holds a slot of the recruitment tree. */
 	public static function isRecruiter(string $nik): bool
 	{
+		// HRIS checks the recruiter before it forwards the call: a user whose group opens Recruitment Process (HRIS recruitment-recruiters)
+		if (self::viaHris()) return $nik !== '';
 		return self::recruiterHolders()->where('t.nik', $nik)->exists();
 	}
 

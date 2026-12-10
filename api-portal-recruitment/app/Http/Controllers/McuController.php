@@ -194,6 +194,12 @@ class McuController extends BaseController
 			], 422);
 		}
 
+		// the signer chosen in HRIS (User Group "Recruitment Manager"), kept with the letter the first time (the user, 10-12-2026)
+		$signer = trim((string) $request->input('nik_penandatangan'));
+		if ($signer !== '' && $mcu->nik_penandatangan === null && strlen($signer) <= 20) {
+			$mcu->update(['nik_penandatangan' => $signer, 'updated_by' => $this->nik($request)]);
+		}
+
 		if ($candidate->nomor_mcu === null) {
 			$nik = $this->nik($request);
 			DB::transaction(function () use ($mcu, $candidate, $nik) {

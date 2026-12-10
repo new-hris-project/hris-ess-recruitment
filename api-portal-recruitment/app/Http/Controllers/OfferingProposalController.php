@@ -62,7 +62,7 @@ class OfferingProposalController extends BaseController
 
 		$data = $request->validated();
 		$base = $latest ? Arr::only($latest->getAttributes(), TrnOfferingProposalModel::FIELDS) : $offering->suggestion();
-		if ($response = $this->levelOutsideRange([...$base, ...$data])) return $response;
+		if ($response = $this->levelOutsideRange([...$base, ...$data], $offering->candidate)) return $response;
 		$allowances = $data['allowances']
 			?? ($latest ? $latest->allowances->map(fn($row) => Arr::only($row->getAttributes(), ['jenis', 'nama', 'jumlah']))->all() : []);
 
@@ -92,7 +92,7 @@ class OfferingProposalController extends BaseController
 		if ($response = $this->guard($offeringProposal, $nik, 'cnb', [OfferingProposalStatus::Draft])) return $response;
 
 		$data = $request->validated();
-		if ($response = $this->levelOutsideRange([...Arr::only($offeringProposal->getAttributes(), TrnOfferingProposalModel::FIELDS), ...$data])) return $response;
+		if ($response = $this->levelOutsideRange([...Arr::only($offeringProposal->getAttributes(), TrnOfferingProposalModel::FIELDS), ...$data], $offeringProposal->offering->candidate)) return $response;
 		DB::transaction(function () use ($offeringProposal, $data, $nik) {
 			$offeringProposal->update([
 				...Arr::only($data, TrnOfferingProposalModel::FIELDS),
@@ -106,17 +106,17 @@ class OfferingProposalController extends BaseController
 	}
 
 	/**
-	 * 422 when the grade is outside the position's job level range (mst_posisi awal..akhir), the check HRIS New Employee makes at
-	 * Pass Onboarding (user decision 10-12-2026: catch it when the offer is written). Null when fine or either is empty.
+	 * 422 when the grade is outside the PTK's level group or the position's job level range (CnbProposalSheet::allowedLevels;
+	 * user decision 10-12-2026: catch it when the offer is written, not at Pass Onboarding). Null when fine or no rule applies.
 	 */
-	private function levelOutsideRange(array $values)
+	private function levelOutsideRange(array $values, TrnCandidateModel $candidate)
 	{
 		$level = $values['kode_tingkat_jabatan'] ?? null;
-		$range = CnbProposalSheet::positionLevelRange($values['kode_posisi'] ?? null);
+		$range = CnbProposalSheet::allowedLevels($values['kode_posisi'] ?? null, CnbProposalSheet::ptkLevelGroup($candidate));
 		if (!$level || $range === null || in_array($level, $range, true)) return null;
 
-		return $this->jsonFalse(['message' => "Grade $level is outside the job level range of position {$values['kode_posisi']}: " . implode(', ', $range) . '.',
-			'data' => ['field' => 'kode_tingkat_jabatan']], 422);
+		return $this->jsonFalse(['message' => "Grade $level does not fit the PTK level group and the range of position " . ($values['kode_posisi'] ?? '-') . ': '
+			. ($range ? implode(', ', $range) : 'no level fits, check the master data') . '.', 'data' => ['field' => 'kode_tingkat_jabatan']], 422);
 	}
 
 	/** DELETE /offering-proposals/{p} — a draft made by mistake (C&B). */

@@ -188,8 +188,8 @@ class CnbProposalController extends BaseController
 			// the rest of the header picked on the offering page, and the BPJS types its mappings give
 			...self::headerOptions($candidate),
 			'lokasi_payroll' => PayrollRates::payrollLocations($company),
-			// only the levels of the PTK's position (10-12-2026)
-			'tingkat_jabatan' => CnbProposalSheet::jobLevels($ptk['posisi']['kode'] ?? null),
+			// only the levels of the PTK's level group and position range (10-12-2026)
+			'tingkat_jabatan' => CnbProposalSheet::jobLevels($ptk['posisi']['kode'] ?? null, CnbProposalSheet::ptkLevelGroup($candidate)),
 			'ptk' => $ptk,
 			'templates' => PayrollRates::companyTemplates($company),
 			'bpjs_tk' => $template ? PayrollRates::bpjsTkTypes($template) : [],
@@ -347,10 +347,11 @@ class CnbProposalController extends BaseController
 			return $this->jsonFalse(['message' => "Payroll location {$data['kode_lokasi_payroll']} is not a location of company {$data['kode_perusahaan']}.", 'data' => ['field' => 'kode_lokasi_payroll']], 422);
 		}
 		$posisi = CnbProposalSheet::ptkInfo($candidate)['posisi'] ?? null;
-		$range = CnbProposalSheet::positionLevelRange($posisi['kode'] ?? null);
+		$range = CnbProposalSheet::allowedLevels($posisi['kode'] ?? null, CnbProposalSheet::ptkLevelGroup($candidate));
 		if ($range !== null && !in_array($data['kode_tingkat_jabatan'], $range, true)) {
-			return $this->jsonFalse(['message' => "Job level {$data['kode_tingkat_jabatan']} is outside the range of position " . ($posisi['nama'] ?? $posisi['kode'])
-				. ': ' . implode(', ', $range) . '.', 'data' => ['field' => 'kode_tingkat_jabatan']], 422);
+			return $this->jsonFalse(['message' => "Job level {$data['kode_tingkat_jabatan']} does not fit the PTK level group and the range of position "
+				. ($posisi['nama'] ?? $posisi['kode'] ?? '-') . ': ' . ($range ? implode(', ', $range) : 'no level fits, check the master data') . '.',
+				'data' => ['field' => 'kode_tingkat_jabatan']], 422);
 		}
 		if (!PayrollRates::templateBelongsToCompany($data['kode_perusahaan'], $data['kode_template_gaji'])) {
 			return $this->jsonFalse(['message' => "Salary template {$data['kode_template_gaji']} is not a template of company {$data['kode_perusahaan']}.", 'data' => ['field' => 'kode_template_gaji']], 422);

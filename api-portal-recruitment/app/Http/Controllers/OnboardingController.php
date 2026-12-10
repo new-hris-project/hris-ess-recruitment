@@ -286,7 +286,7 @@ class OnboardingController extends BaseController
 			$ptk = $onboarding->candidate->kode_talent_request;
 			if ($ptk !== null && !array_key_exists($ptk, $recruiters)) $recruiters[$ptk] = TalentRequest::recruiterOf($ptk);
 
-			return $this->pkwttRow($onboarding, $user, $token, $scope->passesOnboarding($request) || $scope->mayActAsRecruiter($request, $ptk !== null ? $recruiters[$ptk] : null));
+			return $this->pkwttRow($onboarding, $user, $token, $scope->passesOnboarding($request) || $scope->mayActAsRecruiter($request, $ptk !== null ? $recruiters[$ptk] : null), $request->validated('nik_penandatangan'));
 		});
 		if ($ids !== null) {
 			foreach (array_diff($ids, $rows->pluck('onboarding_id')->all()) as $missing) {
@@ -302,7 +302,7 @@ class OnboardingController extends BaseController
 	}
 
 	/** One row of the bulk PKWTT: the three steps in order, each its own piece of work. */
-	private function pkwttRow(TrnOnboardingModel $onboarding, ?string $user, string $token, bool $mayAct): array
+	private function pkwttRow(TrnOnboardingModel $onboarding, ?string $user, string $token, bool $mayAct, ?string $signer = null): array
 	{
 		$row = ['onboarding_id' => $onboarding->id, 'kode_candidate' => $onboarding->kode_candidate, 'result' => 'skipped', 'reason' => null,
 			'steps' => ['letter' => null, 'ptk' => null, 'hris' => null]];
@@ -320,7 +320,7 @@ class OnboardingController extends BaseController
 			} elseif ($missing = OnboardingFinalizer::letterMissing($onboarding)) {
 				return [...$row, 'result' => 'failed', 'reason' => 'letter_incomplete', 'steps' => [...$row['steps'], 'letter' => 'failed'], 'missing' => $missing];
 			} else {
-				OnboardingFinalizer::issueLetter($onboarding, null, $user);
+				OnboardingFinalizer::issueLetter($onboarding, null, $user, $signer);
 				$onboarding->refresh();
 				$row['steps']['letter'] = 'done';
 			}
@@ -667,7 +667,7 @@ class OnboardingController extends BaseController
 		if ($reason = $this->finished($onboarding->candidate)) return $this->jsonFalse($reason, 409);
 		if ($missing = OnboardingFinalizer::letterMissing($onboarding)) return $this->incomplete('The letter needs more data.', $missing);
 
-		OnboardingFinalizer::issueLetter($onboarding, $request->validated('nomor_spk'), $this->nik($request));
+		OnboardingFinalizer::issueLetter($onboarding, $request->validated('nomor_spk'), $this->nik($request), $request->validated('nik_penandatangan'));
 
 		return $this->jsonTrue(['data' => $this->letterContent($onboarding->refresh()), 'message' => 'Contract letter issued successfully.']);
 	}
@@ -721,7 +721,8 @@ class OnboardingController extends BaseController
 
 		// the signer is the current holder of the VP HR slot (looked up by its position, see OfferingRoles::vpHrSlot)
 		$slot = OfferingRoles::vpHrSlot();
-		$signerNik = $slot ? (OfferingRoles::holdersOf($slot)[0] ?? null) : null;
+		// the signer chosen in HRIS is kept with the letter (the user, 10-12-2026); a letter without one keeps the old rule
+		$signerNik = $onboarding->nik_penandatangan ?: ($slot ? (OfferingRoles::holdersOf($slot)[0] ?? null) : null);
 		$signer = $signerNik ? DB::table($prefix . 'mst_biodata')->where('nik', $signerNik)->value('nama') : null;
 
 		$superior = $proposal?->nik_atasan ? DB::table($prefix . 'mst_biodata')->where('nik', $proposal->nik_atasan)->first(['nik', 'nama']) : null;

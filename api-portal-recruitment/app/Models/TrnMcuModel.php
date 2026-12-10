@@ -17,7 +17,7 @@ class TrnMcuModel extends ParentModel
 {
 	protected $fillable = [
 		'kode_candidate', 'id_mcu_sebelumnya', 'kode_lab', 'tanggal', 'alamat', 'hasil', 'catatan', 'report_url',
-		'recorded_at', 'created_by', 'updated_by',
+		'recorded_at', 'created_by', 'updated_by', 'nik_penandatangan',
 	];
 
 	protected $hidden = ['report_url'];

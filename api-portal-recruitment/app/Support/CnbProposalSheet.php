@@ -412,20 +412,48 @@ class CnbProposalSheet
 	}
 
 	/** The active job levels for the header: [{kode, nama}]. */
-	public static function jobLevels(?string $kodePosisi = null): array
+	public static function jobLevels(?string $kodePosisi = null, ?string $grup = null): array
 	{
 		$levels = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('aktif', 1)->orderBy('kode')
 			->get(['kode', 'nama'])->map(fn($row) => ['kode' => $row->kode, 'nama' => $row->nama])->all();
-		$range = self::positionLevelRange($kodePosisi);
+		$allowed = self::allowedLevels($kodePosisi, $grup);
 
-		return $range === null ? $levels : array_values(array_filter($levels, fn($l) => in_array($l['kode'], $range, true)));
+		return $allowed === null ? $levels : array_values(array_filter($levels, fn($l) => in_array($l['kode'], $allowed, true)));
 	}
 
 	/**
-	 * The job levels the position allows (mst_posisi kode_tingkat_jabatan_awal..akhir over the active levels in natural order),
-	 * the same range HRIS New Employee checks when onboarding passes (user decision 10-12-2026: limit the pick so a wrong level
-	 * is not found only at Pass). Null when the position is unknown or has no range.
+	 * The job levels a candidate may get (user decision 10-12-2026): in the job level group of the PTK's structure slot
+	 * (mst_struktur_organisasi_detail.kode_group_tingkat_jabatan, e.g. C -> C1..C5) AND in the position's range
+	 * (mst_posisi kode_tingkat_jabatan_awal..akhir, the range HRIS New Employee checks at Pass Onboarding). A rule without data is
+	 * skipped; null when neither applies (every level).
 	 */
+	public static function allowedLevels(?string $kodePosisi, ?string $grup): ?array
+	{
+		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
+		$codes = DB::table($hrMaster . 'mst_tingkat_jabatan')->where('aktif', 1)->get(['kode', 'kode_grup_tingkat_jabatan']);
+		$allowed = null;
+		if ($grup) {
+			$allowed = $codes->where('kode_grup_tingkat_jabatan', $grup)->pluck('kode')->all();
+		}
+		$range = self::positionLevelRange($kodePosisi);
+		if ($range !== null) {
+			$allowed = $allowed === null ? $range : array_values(array_intersect($allowed, $range));
+		}
+
+		return $allowed;
+	}
+
+	/** Job level group of the candidate's PTK structure slot, or null. */
+	public static function ptkLevelGroup(TrnCandidateModel $candidate): ?string
+	{
+		if (!$candidate->kode_talent_request) return null;
+		$slot = DB::table(TalentRequest::table())->where('kode', $candidate->kode_talent_request)->value('id_struktur_organisasi_detail');
+
+		return $slot ? (DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_struktur_organisasi_detail')->where('id', $slot)
+			->value('kode_group_tingkat_jabatan') ?: null) : null;
+	}
+
+	/** The position's job level range (mst_posisi awal..akhir over the active levels in natural order), or null when it has none. */
 	public static function positionLevelRange(?string $kodePosisi): ?array
 	{
 		if (!$kodePosisi) return null;

@@ -18,6 +18,7 @@ class TrnOnboardingModel extends ParentModel
 		'nomor_surat', 'tanggal_surat', 'revisi_surat', 'hris_draft_id', 'transferred_at', 'created_by', 'updated_by',
 		'kode_tipe_karyawan', 'durasi_kontrak_bulan', 'kode_posisi', 'kode_tingkat_jabatan', 'kode_perusahaan', 'kode_lokasi', 'nik_atasan',
 		'masa_percobaan_bulan', 'tanggal_mulai', 'spt_process', 'spt13', 'spt18', 'cost_submitted_at', 'cost_submitted_by',
+		'nik_penandatangan',
 	];
 
 	/** The terms of employment typed on an onboarding that has no offering (also what PATCH and POST accept). */

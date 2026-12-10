@@ -45,12 +45,12 @@ class OnboardingFinalizer
 	 * Issues the letter, or issues it again (the number is kept unless a new one is sent, the date is renewed and the revision goes
 	 * up). A first issue without a number gets a generated one (ContractLetterNumber); the single endpoint always sends one.
 	 */
-	public static function issueLetter(TrnOnboardingModel $onboarding, ?string $number, ?string $user): void
+	public static function issueLetter(TrnOnboardingModel $onboarding, ?string $number, ?string $user, ?string $signer = null): void
 	{
 		// two letters made at once can draw the same number: the unique key refuses the second, which draws again
 		for ($attempt = 1; ; $attempt++) {
 			try {
-				DB::transaction(fn() => self::writeLetter($onboarding, $number, $user));
+				DB::transaction(fn() => self::writeLetter($onboarding, $number, $user, $signer));
 
 				return;
 			} catch (UniqueConstraintViolationException $e) {
@@ -59,10 +59,12 @@ class OnboardingFinalizer
 		}
 	}
 
-	private static function writeLetter(TrnOnboardingModel $onboarding, ?string $number, ?string $user): void
+	private static function writeLetter(TrnOnboardingModel $onboarding, ?string $number, ?string $user, ?string $signer = null): void
 	{
 		$locked = TrnOnboardingModel::whereKey($onboarding->id)->lockForUpdate()->firstOrFail();
 		$now = now(resolve('app_timezone'));
+		// a (re)issue may change the signer; without one the letter keeps the signer it has
+		if ($signer !== null && trim($signer) !== '') $locked->nik_penandatangan = trim($signer);
 
 		if ($locked->nomor_surat === null) {
 			$locked->update(['nomor_surat' => $number ?? ContractLetterNumber::next($locked, (int) $now->year), 'tanggal_surat' => $now->toDateString(), 'revisi_surat' => 0, 'updated_by' => $user]);

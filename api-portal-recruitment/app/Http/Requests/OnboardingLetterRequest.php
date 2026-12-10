@@ -20,6 +20,8 @@ class OnboardingLetterRequest extends ApiRequest
 		return [
 			'nomor_spk' => [$first ? 'required' : 'sometimes', 'string', 'max:30',
 				Rule::unique('talent_recruitment.trn_onboarding', 'nomor_surat')->ignore($onboarding?->id)],
+			// the signer chosen in HRIS (User Group "VP HR"); kept with the letter (the user, 10-12-2026)
+			'nik_penandatangan' => ['nullable', 'string', 'max:20'],
 		];
 	}
 }

@@ -93,7 +93,8 @@ class McuLetter
 		$recruiter = $nikRecruiter ? DB::table($hrMaster . 'mst_biodata')->where('nik', $nikRecruiter)->first(['nik', 'email_kantor', 'nik_superior_01']) : null;
 		// the signer: the Recruitment Manager (holder of recruitment_manager_so_detail_id, UAT 2026-11-30), else the recruiter's superior
 		$managerSlot = (int) config('recruitment.recruitment_manager_so_detail_id');
-		$nikSigner = ($managerSlot ? (OfferingRoles::holdersOf($managerSlot)[0] ?? null) : null) ?? $recruiter?->nik_superior_01;
+		// the signer chosen in HRIS is kept with the letter (the user, 10-12-2026); a letter without one keeps the old rule
+		$nikSigner = $mcu->nik_penandatangan ?: (($managerSlot ? (OfferingRoles::holdersOf($managerSlot)[0] ?? null) : null) ?? $recruiter?->nik_superior_01);
 		$superior = $nikSigner ? [
 			'nama' => DB::table($hrMaster . 'mst_biodata')->where('nik', $nikSigner)->value('nama'),
 			'jabatan' => self::activePosition($nikSigner),

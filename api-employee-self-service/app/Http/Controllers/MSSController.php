@@ -667,6 +667,8 @@ class MSSController extends BaseController
 		if (!$node) {
 			return $this->jsonFalse(__('domain.this_position_is_not_vacant_or_not_in_your_structure_6b9ac7'), 422);
 		}
+		// the slot must leave a job level for the C&B (level group of the slot x range of the position, 10-12-2026)
+		if ($problem = \App\Support\SlotLevelFit::problem($id_so_detail)) return $this->jsonFalse($problem, 422);
 		// Each empty seat can have one pending PTK
 		$free = array_values(array_filter($node->slots, fn($s) => $s['pending_talent_request'] === null));
 		if (!$free) {
@@ -724,6 +726,7 @@ class MSSController extends BaseController
 		if (!$posisi) {
 			return $this->jsonFalse(__('domain.pick_the_intern_position_from_the_positions_below_you_in_the_structure_inter_c3e23c'), 422);
 		}
+		if ($problem = \App\Support\SlotLevelFit::problem((int)$posisi['id_struktur_organisasi_detail'])) return $this->jsonFalse($problem, 422);
 
 		$fields = collect($request->validated())->except(['bahasa', 'id_posisi_magang'])->all();
 		$fields = [

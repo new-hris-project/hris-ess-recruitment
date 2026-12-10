@@ -14,6 +14,8 @@ class OnboardingPkwttRequest extends ApiRequest
 	{
 		return [
 			'onboarding_ids' => ['sometimes', 'array'],
+			// the signer of every letter made in this call, chosen in HRIS (the user, 10-12-2026)
+			'nik_penandatangan' => ['nullable', 'string', 'max:20'],
 			'onboarding_ids.*' => ['integer', 'distinct'],
 		];
 	}

@@ -197,6 +197,8 @@ class TalentRequestController extends BaseController
 		$info = OrgSlots::find([$slot])->get($slot);
 		$today = now(resolve('app_timezone'))->toDateString();
 		if (!$info || ($info->end_date !== null && $info->end_date < $today)) return $this->jsonFalse('The slot does not exist or has ended.', 422);
+		// the slot must leave a job level for the C&B (level group of the slot x range of the position, 10-12-2026)
+		if ($problem = \App\Support\SlotLevelFit::problem($slot)) return $this->jsonFalse(['message' => $problem, 'data' => ['field' => 'id_struktur_organisasi_detail']], 422);
 
 		if (!$replacement) {
 			$held = count(OrgChain::holdersOf([$slot]));
