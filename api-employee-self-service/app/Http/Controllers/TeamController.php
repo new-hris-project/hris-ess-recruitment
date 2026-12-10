@@ -27,13 +27,7 @@ class TeamController extends BaseController
             IF(bio.tanggal_lahir IS NULL OR bio.tanggal_lahir = '0000-00-00', '', bio.tanggal_lahir) AS `tgl_lahir`,
             IF(bio.tanggal_resign IS NULL OR bio.tanggal_resign = '0000-00-00', '', bio.tanggal_resign) AS `tgl_resign`,
             IF(bio.tanggal_bergabung IS NULL OR bio.tanggal_bergabung = '0000-00-00', '', bio.tanggal_bergabung) AS `tgl_bergabung`,
-            COALESCE(NULLIF(TRIM((
-                SELECT d.alias FROM {$hr_trn}trn_struktur_organisasi so
-                JOIN {$hr_mst}mst_struktur_organisasi_detail d ON d.id = so.id_so_detail
-                WHERE so.nik = bio.nik AND d.id_trn_posisi = tp.id
-                AND so.start_date <= CURDATE() AND (so.end_date IS NULL OR so.end_date > CURDATE())
-                ORDER BY so.start_date DESC, so.id DESC LIMIT 1
-            )), ''), mp.nama) AS `nama_jabatan`,
+            mp.nama AS `nama_jabatan`,
             td.kode_lokasi AS `kode_lokasi`,
             lok.nama AS `nama_lokasi`,
             rtj.kode_tingkat_jabatan,

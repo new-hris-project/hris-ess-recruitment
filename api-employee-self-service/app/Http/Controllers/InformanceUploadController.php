@@ -393,13 +393,7 @@ class InformanceUploadController extends BaseController
 	{
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
-		$row = DB::selectOne("SELECT bio.nama, COALESCE(NULLIF(TRIM((
-                SELECT d.alias FROM {$hr_trn}trn_struktur_organisasi so
-                JOIN {$hr_mst}mst_struktur_organisasi_detail d ON d.id = so.id_so_detail
-                WHERE so.nik = bio.nik AND d.id_trn_posisi = tp.id
-                AND so.start_date <= CURDATE() AND (so.end_date IS NULL OR so.end_date > CURDATE())
-                ORDER BY so.start_date DESC, so.id DESC LIMIT 1
-            )), ''), mp.nama) AS jabatan
+		$row = DB::selectOne("SELECT bio.nama, mp.nama AS jabatan
             FROM {$hr_mst}mst_biodata bio
             LEFT JOIN {$hr_trn}trn_riwayat_posisi rp ON rp.id = (
                 SELECT x.id FROM {$hr_trn}trn_riwayat_posisi x

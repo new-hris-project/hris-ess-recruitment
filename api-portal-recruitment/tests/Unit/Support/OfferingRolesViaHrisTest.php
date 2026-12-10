@@ -6,7 +6,10 @@ use App\Support\OfferingRoles;
 use Illuminate\Http\Request;
 use Tests\TestCase;
 
-/** A call of HRIS 3200: C&B, VP HR and the recruiter come from HRIS User Group (the user, 10-12-2026), not from a slot of the structure. */
+/**
+ * A call of HRIS 3200: C&B and VP HR come from HRIS User Group (the user, 10-12-2026), not from a slot of the structure.
+ * The recruiter of a PTK stays a holder of the recruitment tree of the structure (the list of Assign Recruiter, as the old app).
+ */
 class OfferingRolesViaHrisTest extends TestCase
 {
 	private function hris(array $keys): void
@@ -27,12 +30,5 @@ class OfferingRolesViaHrisTest extends TestCase
 		$this->hris(['recruitment_cnb_approval.approve']);
 		$this->assertFalse(OfferingRoles::isCnb('E1'));
 		$this->assertTrue(OfferingRoles::isVpHr('E1'));
-	}
-
-	public function test_hris_checks_the_recruiter_itself(): void
-	{
-		$this->hris([]);
-		$this->assertTrue(OfferingRoles::isRecruiter('E9'));
-		$this->assertFalse(OfferingRoles::isRecruiter(''));
 	}
 }

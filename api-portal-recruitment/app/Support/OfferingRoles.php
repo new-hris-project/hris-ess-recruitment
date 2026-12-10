@@ -97,8 +97,8 @@ class OfferingRoles
 	/** True when the NIK currently holds a slot of the recruitment tree. */
 	public static function isRecruiter(string $nik): bool
 	{
-		// HRIS checks the recruiter before it forwards the call: a user whose group opens Recruitment Process (HRIS recruitment-recruiters)
-		if (self::viaHris()) return $nik !== '';
+		// the recruiter of a PTK is a holder of the recruitment tree of the organisation structure, also through HRIS (the user,
+		// 10-12-2026: the list of Assign Recruiter comes from the structure, as the old app)
 		return self::recruiterHolders()->where('t.nik', $nik)->exists();
 	}
 

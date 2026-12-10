@@ -64,6 +64,11 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
   // Penawaran kerja baru bisa dibuka setelah payroll mengirim offer letter (sebelumnya kandidat cukup mengisi form C&B)
   const offerSent = findStep(process, "offering") ? !!(await getOffering())?.letter?.letter_uploaded_at : false;
   const interview = latestInterview(me.interviews);
+  // sesi interview tidak pernah ditutup HR (sama seperti app lama): setelah tahap Interview lolos/gagal, tampilkan hasil tahapnya,
+  // bukan "Terjadwal", dan jangan tawarkan tambah ke kalender
+  const interviewStep = findStep(process, "interview");
+  const interviewOver = interviewStep?.progress === "passed" || interviewStep?.progress === "failed";
+  const interviewOpen = !interviewOver && (interview?.status === "scheduled" || interview?.status === "rescheduled");
   const job = me.lowongan;
 
   return (
@@ -156,7 +161,7 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
 
           {findStep(process, "interview") && (
             <Panel id="interview">
-              <PanelHeader eyebrow={interview ? p.interviewStatus[interview.status] : undefined} title={p.interview} />
+              <PanelHeader eyebrow={interviewOver ? t.portal.step.progress[interviewStep!.progress] : interview ? p.interviewStatus[interview.status] : undefined} title={p.interview} />
               {interview?.waktu_mulai ? (
                 <div className="space-y-3 px-5 py-4 text-sm">
                   <p className="font-serif text-xl font-semibold text-heading">{f.dayDate(wib(interview.waktu_mulai))}</p>
@@ -173,7 +178,7 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
                       <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" /> {interview.lokasi}
                     </p>
                   ) : null}
-                  {(interview.status === "scheduled" || interview.status === "rescheduled") && (
+                  {interviewOpen && (
                     <a href={`/portal/interviews/${interview.id}/calendar`} className="inline-flex items-center gap-2 font-semibold text-teal-900 hover:underline" download>
                       <CalendarPlus aria-hidden className="size-4" /> {p.addToCalendar}
                     </a>

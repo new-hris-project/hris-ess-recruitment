@@ -35,7 +35,7 @@ class TransactionNotificationService
 	const LABELS_EN = ['cuti' => 'Leave', 'izin' => 'Permit', 'medical' => 'Medical Claim', 'attendance' => 'Attendance'];
 
 	/**
-	 * Position (mst_posisi.nama) of Office Management: its current holders in trn_struktur_organisasi are emailed when a
+	 * The "Send Email" action of Medical Claim (role, not the organization structure): its holders are emailed when a
 	 * medical claim is approved by the superior, or canceled after that.
 	 */
 	const OM_EMAIL_KEY = 'hris_web.ess.ess_medical_claim.send_email';

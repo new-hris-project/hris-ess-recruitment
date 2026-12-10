@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 /** The position an employee holds today, from the job history (hr_transaksi.trn_riwayat_posisi). */
 class EmployeePosition
 {
-	/** The alias of the structure node held today, else mst_posisi.nama; null when the employee has no position today. */
+	/** mst_posisi.nama of the position held today (not the alias of a structure node: the user, 10-12-2026); null when none. */
 	public static function of(?string $nik): ?string
 	{
 		if ($nik === null || $nik === '') return null;
@@ -24,13 +24,7 @@ class EmployeePosition
 			->where('r.tanggal_awal', '<=', $today)
 			->where(fn($q) => $q->whereNull('r.tanggal_akhir')->orWhere('r.tanggal_akhir', '>=', $today))
 			->orderByDesc('r.tanggal_awal')
-			->selectRaw("COALESCE(NULLIF(TRIM((
-				SELECT d.alias FROM {$hrTrn}trn_struktur_organisasi so
-				JOIN {$hrMaster}mst_struktur_organisasi_detail d ON d.id = so.id_so_detail
-				WHERE so.nik = r.nik AND d.id_trn_posisi = p.id
-				AND so.start_date <= ? AND (so.end_date IS NULL OR so.end_date > ?)
-				ORDER BY so.start_date DESC, so.id DESC LIMIT 1
-			)), ''), mp.nama) AS nama", [$today, $today])->value('nama');
+			->selectRaw("mp.nama AS nama", [$today, $today])->value('nama');
 	}
 
 	/**
