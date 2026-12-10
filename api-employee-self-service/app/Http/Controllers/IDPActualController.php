@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\TrnIDPResource;
-use App\Models\Roles00IDPModel;
 use App\Models\TrnIDPActualFileModel;
 use App\Models\TrnIDPActualModel;
 use App\Models\TrnIDPModel;
@@ -131,7 +130,7 @@ class IDPActualController extends BaseController
 
 	public function is_roles_00(string $nik): bool
 	{
-		return Roles00IDPModel::where('nik', $nik)->exists();
+		return app(\App\Services\ViewAllRoles::class)->idp((string) $nik);
 	}
 
 	/**
@@ -167,7 +166,7 @@ class IDPActualController extends BaseController
 		$token = $request->bearerToken();
 		$user_nik = $this->getNik($token);
 
-		$roles_00 = Roles00IDPModel::where('nik', $user_nik)->first();
+		$roles_00 = app(\App\Services\ViewAllRoles::class)->idp((string) $user_nik);
 
 		$builder = $this->idp_builder($user_nik, $roles_00);
 
@@ -513,8 +512,10 @@ class IDPActualController extends BaseController
 					$query->with('developmentType');
 					$query->with(['idpActuals' => function ($query) {
 						$query->with([
+							// Nama pembuat review dibaca dari relasi ini (tabel talent_development tidak menyimpan
+							// creator_name); tanpa ini sync mengirim nama kosong untuk user biasa.
 							'idpActualReviews' => function ($query) {
-								$query->orderBy('created_at', 'DESC');
+								$query->with('created_nik')->orderBy('created_at', 'DESC');
 							},
 							'created_nik'
 						]);

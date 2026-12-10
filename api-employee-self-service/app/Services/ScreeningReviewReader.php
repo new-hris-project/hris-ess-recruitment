@@ -61,7 +61,7 @@ class ScreeningReviewReader
 		return [
 			'r.id', 'r.status', 'r.kode_candidate', 'r.kode_talent_request', 'r.created_at', 'r.diputuskan_by', 'r.diputuskan_at',
 			'rv.peran', 'rv.level', 'rv.keputusan', 'c.nama_depan', 'c.nama_belakang', 'c.status_rekrutmen',
-			DB::raw("COALESCE(NULLIF(TRIM(d.alias), ''), mp.nama) as posisi_nama"), 'md.nama as department_nama', 'l.nama as lokasi_nama',
+			'mp.nama as posisi_nama', 'md.nama as department_nama', 'l.nama as lokasi_nama',
 		];
 	}
 

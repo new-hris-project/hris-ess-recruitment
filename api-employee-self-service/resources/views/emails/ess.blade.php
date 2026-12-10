@@ -15,8 +15,10 @@
                 {{-- Header --}}
                 <tr>
                     <td align="center" style="background-color:#0E4B4B; padding:24px 24px 20px;">
+                        @if (is_file(storage_path('logo/logo.png')))
                         <img src="{{ $message->embed(storage_path('logo/logo.png')) }}" alt="First Resources Ltd"
                              width="80" style="display:block; width:80px; height:auto; border:0;">
+                        @endif
                     </td>
                 </tr>
                 <tr>

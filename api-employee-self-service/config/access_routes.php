@@ -167,6 +167,9 @@ return [
     'GET team_activity' => 'ess_mobile.team.team.view',
     'GET team_member_attendance' => 'ess_mobile.team.team.view',
     'GET team_member_summary' => 'ess_mobile.team.team.view',
+    // HRIS decides whom the employee may see (Facecard menu: everyone; otherwise the own team)
+    'GET face_card' => null,
+    'GET face_card/{nik}' => null,
     'GET basic_info' => 'ess_mobile.team.team.view',
     'GET pdr/{nik}' => 'ess_mobile.team.team.view',
     'GET pa_point_by_nik/{nik}' => 'ess_mobile.team.team.view',

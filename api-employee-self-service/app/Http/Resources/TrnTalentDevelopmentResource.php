@@ -31,7 +31,7 @@ class TrnTalentDevelopmentResource extends JsonResource
 			"jabatan_staff" => (string)($this->staff_job->nama_jabatan ?? ""),
 			"nama_staff" => (string)($this->staff_job->nama ?? ""),
 			"deskripsi" => (string)$this->deskripsi ? $this->deskripsi : "",
-			"penilaian" => $this->penilaian->map(function ($item) {
+			"penilaian" => (\App\Models\TrnPenilaianModel::available() ? $this->penilaian : collect())->map(function ($item) {
 				return [
 					"id" => (string)$item->id,
 					"talent_development_id" => $item->talent_development_id,

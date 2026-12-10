@@ -3,11 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
-import 'package:mobile_employee_self_service/redesign/helper/file_service.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/controller/controller_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/widgets/development_widgets.dart';
-import 'package:mobile_employee_self_service/redesign/modules/informance/face_card/controller/controller_face_card.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/face_card/screen/screen_face_card.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/offline_data/model/model_offline.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/shared/controller/informance_online.dart';
@@ -127,7 +125,7 @@ class ScreenMyTask extends StatelessWidget {
       return [
         EmptyView(
             title: kind == ProgramKind.idp ? 'No IDP for you yet'.tr : 'You are not in a Talent batch'.tr,
-            message: 'Programs from HR show here after the next download.'.tr,
+            message: _store.needsDownload ? 'Programs from HR show here after the next download.'.tr : 'Programs from HR show here once HR adds you.'.tr,
             icon: Icons.school_outlined)
       ];
     }
@@ -210,12 +208,12 @@ class ScreenMyTask extends StatelessWidget {
             caption: [
               '@done of @tsCount targets done'.trWith({'done': '$done', 'tsCount': '${ts.length}'}),
               if (review > 0) '@review entr@value to review'.trWith({'review': '$review', 'value': review == 1 ? 'y' : 'ies'}),
-              if (p.ratings.isNotEmpty) '${p.ratings.length} rating${p.ratings.length == 1 ? '' : 's'}',
+              if (ratingsEnabled && p.ratings.isNotEmpty) '${p.ratings.length} rating${p.ratings.length == 1 ? '' : 's'}',
             ].join(' · '),
             onTap: () => Get.to(() => ScreenMenteeReview(programId: p.id)),
             actions: [
-              EssButton(label: 'Lihat KPI'.tr, variant: EssButtonVariant.secondary, size: EssButtonSize.small, onPressed: () => openPersonKpi(p.menteeNik)),
-              EssButton(label: 'Lihat nilai'.tr, size: EssButtonSize.small, onPressed: () => openTalentRatings(p.id)),
+              EssButton(label: 'Face Card'.tr, variant: EssButtonVariant.secondary, size: EssButtonSize.small, onPressed: () => openPersonFaceCard(p.menteeNik)),
+              if (ratingsEnabled) EssButton(label: 'Lihat nilai'.tr, size: EssButtonSize.small, onPressed: () => openTalentRatings(p.id)),
             ],
           );
         }),
@@ -234,13 +232,17 @@ class _TaskRow extends StatelessWidget {
     final status = _taskStatus(target);
     final p = _store.program(target.programId);
     final forOthers = p != null && p.menteeNik != _store.me;
-    final (pillFg, pillBg) = status == null
+    // Warna dari keadaan entri, bukan dari teks status (teks itu diterjemahkan).
+    final e = _store.currentEntry(target, author: _store.me);
+    final (pillFg, pillBg) = e == null
         ? (appTextMuted, appSurfaceMuted)
-        : status.startsWith('Saved')
+        : _store.isPending(e.id)
             ? (appBlue, appBlueSoft)
-            : status.startsWith('Reviewed')
-                ? (appSuccess, appSuccessSoft)
-                : (appWarning, appWarningSoft);
+            : !e.reviewed
+                ? (appWarning, appWarningSoft)
+                : isGoodQuality(e.quality)
+                    ? (appSuccess, appSuccessSoft)
+                    : (appDanger, appDangerSoft);
     return InkWell(
       onTap: () => Get.to(() => ScreenTaskDetail(targetId: target.id)),
       child: Container(

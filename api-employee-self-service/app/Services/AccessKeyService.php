@@ -11,8 +11,11 @@ use Throwable;
 
 /**
  * Access keys from api-users-new. keys(): the caller's own keys (GET /api/access/me with the caller's token), cached per NIK
- * under the same cache key as the CheckAccess middleware (every application's keys, so hris_web keys too). holders(): the NIKs holding a "send email" key (GET
- * /api/access/holders with the shared service token), which also works from cron jobs. See docs/access-check.md.
+ * under the same cache key as the CheckAccess middleware (every application's keys, so hris_web keys too). holders(): the NIKs
+ * holding a "send email" key, which also works from cron jobs and email links. With HRIS (HRIS_ESS_URL set) HRIS answers
+ * (GET {HRIS_ESS_URL}/role-holders with HRIS_ESS_SERVICE_KEY): the roles live in HRIS User Group (the user, 10-12-2026).
+ * Before, it asked api-users-new /api/access/holders, which this api-users-new does not have, so OM emails reached nobody.
+ * Without HRIS it still asks api-users-new.
  */
 class AccessKeyService
 {
@@ -81,22 +84,25 @@ class AccessKeyService
         $down = 'access_holders_down:' . $key;
         if (Cache::has($down)) return [];
 
-        $token = (string) config('services.users_api.service_token');
-        if ($token === '') {
-            Log::warning("access holders: ACCESS_SERVICE_TOKEN is not set, nobody gets $key");
+        $hris = (string) config('services.hris_ess.url');
+        [$who, $secret, $setting, $url, $header] = $hris !== ''
+            ? ['HRIS', (string) config('services.hris_ess.service_key'), 'HRIS_ESS_SERVICE_KEY', $hris . '/role-holders', 'X-Service-Key']
+            : ['users API', (string) config('services.users_api.service_token'), 'ACCESS_SERVICE_TOKEN',
+                config('services.users_api.url') . '/api/access/holders', 'X-Service-Token'];
+        if ($secret === '') {
+            Log::warning("access holders: $setting is not set, nobody gets $key");
             return [];
         }
         try {
-            $response = Http::acceptJson()->timeout(5)->withHeaders(['X-Service-Token' => $token])
-                ->get(config('services.users_api.url') . '/api/access/holders', ['key' => $key]);
+            $response = Http::acceptJson()->timeout(5)->withHeaders([$header => $secret])->get($url, ['key' => $key]);
         } catch (Throwable $e) {
-            Log::warning("access holders: users API unreachable for $key: " . $e->getMessage());
+            Log::warning("access holders: $who unreachable for $key: " . $e->getMessage());
             Cache::put($down, true, self::DOWN_SECONDS);
             return [];
         }
         $niks = $response->json('data.niks');
         if (!$response->ok() || !is_array($niks)) {
-            Log::warning("access holders: users API answered HTTP {$response->status()} for $key");
+            Log::warning("access holders: $who answered HTTP {$response->status()} for $key");
             Cache::put($down, true, self::DOWN_SECONDS);
             return [];
         }

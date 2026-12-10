@@ -185,7 +185,13 @@ class InformanceStore extends GetxController {
   final downloaded = <String>[].obs;
   final lastDownload = Rxn<DateTime>();
   final lastUpload = Rxn<DateTime>();
-  final onlineMode = false.obs;
+  /// Bawaan menyala (pengguna 10-12-2026): My Task IDP/Talent langsung dari server tanpa Download.
+  /// Mati hanya kalau user sendiri mematikannya di Profile.
+  final onlineMode = true.obs;
+
+  /// Data IDP/Talent baru ada setelah Download: hanya benar di Offline mode yang belum pernah mengunduh.
+  /// Dipakai pesan kosong agar tidak menyuruh Download di Online mode atau setelah unduhan.
+  bool get needsDownload => !onlineMode.value && lastDownload.value == null;
 
   /// Antrean upload yang tidak bisa dibaca versi ini (dari versi lama, mis. catatan PDR/memo/inspeksi).
   /// Tidak dibuang diam-diam: tetap di HP sampai user menghapusnya di layar Upload.
@@ -280,7 +286,7 @@ class InformanceStore extends GetxController {
     downloaded.value = _readStrings('downloaded');
     lastDownload.value = _date('last_download');
     lastUpload.value = _date('last_upload');
-    onlineMode.value = kv.get('online_mode') == true;
+    onlineMode.value = kv.get('online_mode') != false;
   }
 
   /// Tulis ulang seluruh jenis data (setelah download). Foto hanya ditulis kalau berubah, karena paling besar.

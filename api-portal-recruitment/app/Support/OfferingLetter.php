@@ -176,7 +176,7 @@ class OfferingLetter
 
 		$main = [
 			['Join Date', [$version->tanggal_bergabung ? Carbon::parse($version->tanggal_bergabung)->locale('en')->translatedFormat('d F Y') : '-']],
-			['Position Title', [OfferingRoles::aliasOfSlot($ptkSlot ? (int) $ptkSlot : null, $version->kode_posisi) ?? $name('mst_posisi', $version->kode_posisi) ?? '-']],
+			['Position Title', [$name('mst_posisi', $version->kode_posisi) ?? '-']],
 			['Grade', [$version->kode_tingkat_jabatan ?? '-']],
 			['Employment Status', [self::employmentStatus($tipe?->nama, $tipeKode, $tipeKode === 'PMN' ? $probation : null, $months)]],
 			['Location of Employment', [trim(($location ?? '-') . ($poh ? " - (PoH: $poh)" : ''))]],

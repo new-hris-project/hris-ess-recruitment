@@ -9,6 +9,7 @@ import 'package:mobile_employee_self_service/redesign/modules/informance/face_ca
 import 'package:mobile_employee_self_service/redesign/modules/informance/offline_data/model/model_offline.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/shared/controller/informance_store.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/shared/services/service_informance.dart';
+import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 
 /// Gagal memuat data Informance dari server; [message] siap ditampilkan.
 class InformanceApiException implements Exception {
@@ -19,57 +20,47 @@ class InformanceApiException implements Exception {
   String toString() => message;
 }
 
-/// Informance dari api-ess: POST /sync/* (dokumentasi: api-employee-self-service/docs/api/sync).
-/// Paket dan isi request mengikuti Informance `SyncronizeController` + `APIController.sync*`:
-/// Reload mati = kirim ID yang sudah ada di HP, server hanya mengirim yang belum ada (Employees, Education,
-/// Job experience, PDR, PA). Job history dan Assessment selalu penuh (server tidak memakai ID-nya).
-/// IDP dan Talent selalu penuh, karena InformanceStore mengganti program per jenis.
+/// Data offline dari api-ess. Paket Face Card dari HRIS lewat `GET face_card?part=…` (Facecard HRIS, bukan database
+/// informance; pengguna 10-12-2026), selalu penuh: HRIS yang menentukan siapa saja yang boleh dilihat.
+/// IDP dan Talent tetap `POST /sync/*`, selalu penuh, karena InformanceStore mengganti program per jenis.
 class ApiInformanceApi implements InformanceApi {
   final mapper = InformanceMapper();
 
   static final _json = Options(contentType: 'application/json');
 
-  /// Endpoint, nama daftar ID di body, kunci ID baris, dan apakah server memakai daftar ID itu (paket Face Card).
-  /// Daftar ID selalu dikirim (validasi server: `id` present|array), tapi untuk Job history dan Assessment
-  /// selalu kosong, karena server mengabaikannya dan selalu mengirim semuanya.
-  static const _faceCardCalls = <SyncPart, (String path, String body, String key, bool incremental)>{
-    SyncPart.employees: ('/sync/employee_new', 'niks', 'nik', true),
-    SyncPart.jobHistory: ('/sync/jobHistory_new', 'id', 'id', false),
-    SyncPart.pdr: ('/sync/pdr_new', 'id', 'id', true),
-    SyncPart.assessment: ('/sync/assessment_new', 'id', 'id', false),
-    SyncPart.experience: ('/sync/jobExperience_new', 'id', 'id', true),
-    SyncPart.education: ('/sync/education_new', 'id', 'id', true),
-    SyncPart.pa: ('/sync/pa_point', 'id', 'id', true),
+  /// Paket Face Card → `part` di `GET face_card`, dan kunci ukuran di `GET face_card?part=sizes`.
+  static const faceCardParts = <SyncPart, String>{
+    SyncPart.employees: 'employees',
+    SyncPart.jobHistory: 'job_history',
+    SyncPart.pdr: 'pdr',
+    SyncPart.experience: 'experience',
+    SyncPart.education: 'education',
+    SyncPart.pa: 'pa',
   };
-
-  /// ID baris [part] yang sudah ada di HP; kosong saat [reload] atau paket yang selalu penuh.
-  static List<String> _have(SyncPart part, {required bool reload}) {
-    final call = _faceCardCalls[part];
-    if (reload || call == null || !call.$4) return const [];
-    return [for (final r in InformanceStore.to.rows(part)) if (asString(r[call.$3]) != null) asString(r[call.$3])!];
-  }
-
-  /// Body request paket Face Card [part], mis. Job history `{"id": []}`.
-  static Map<String, dynamic> requestBody(SyncPart part, {required bool reload}) => {_faceCardCalls[part]!.$2: _have(part, reload: reload)};
 
   @override
   Future<Map<SyncPart, SyncSize>> sizes({required bool reload}) async {
-    List<String> have(SyncPart p) => _have(p, reload: reload);
-    // id_talent_development wajib dikirim: tanpa itu server tidak menghitung ukuran Talent Development (selalu 0).
-    final data = await _post('/sync/getSyncDataSize_new', {
-      'id_employee': have(SyncPart.employees),
-      'id_job_history': [],
-      'id_education': have(SyncPart.education),
-      'id_experience': have(SyncPart.experience),
-      'id_pdr': have(SyncPart.pdr),
-      'id_assessment': [],
-      'id_pa_point': have(SyncPart.pa),
-      'id_idp': [],
-      'id_talent_development': [],
-      'id_notes': [],
-      'id_knowledge': [],
-    });
-    return InformanceMapper.sizes(data is Map ? data : const {});
+    final card = await _get('/face_card', {'part': 'sizes'});
+    // IDP, Talent dan foto: ukuran dari server lama. Kalau gagal, ukurannya 0 dan paket itu melaporkan error saat diunduh.
+    dynamic old;
+    try {
+      old = await _post('/sync/getSyncDataSize_new', {
+        'id_employee': [],
+        'id_job_history': [],
+        'id_education': [],
+        'id_experience': [],
+        'id_pdr': [],
+        'id_assessment': [],
+        'id_pa_point': [],
+        'id_idp': [],
+        'id_talent_development': [],
+        'id_notes': [],
+        'id_knowledge': [],
+      });
+    } on InformanceApiException {
+      old = null;
+    }
+    return InformanceMapper.sizes(card is Map ? card : const {}, old is Map ? old : const {});
   }
 
   @override
@@ -78,18 +69,12 @@ class ApiInformanceApi implements InformanceApi {
       case SyncPart.employees:
       case SyncPart.jobHistory:
       case SyncPart.pdr:
-      case SyncPart.assessment:
       case SyncPart.experience:
       case SyncPart.education:
       case SyncPart.pa:
-        final (path, _, key, _) = _faceCardCalls[part]!;
-        final have = _have(part, reload: reload);
-        final fresh = [for (final r in _list(await _post(path, requestBody(part, reload: reload)))) if (r is Map) Map<String, dynamic>.from(r)];
-        // Baris baru ditambahkan ke yang sudah ada; baris dengan ID yang sama diganti versi server.
-        final ids = {for (final r in fresh) asString(r[key])};
-        final kept = have.isEmpty ? const <Map>[] : InformanceStore.to.rows(part).where((r) => !ids.contains(asString(r[key])));
+        final rows = [for (final r in _list(await _get('/face_card', {'part': faceCardParts[part]}))) if (r is Map) Map<String, dynamic>.from(r)];
         onProgress?.call(1);
-        return faceCard(part, [...kept, ...fresh]);
+        return faceCard(part, rows);
       case SyncPart.idp:
         final data = _list(await _post('/sync/idp_new', {'id': [], 'id_target': [], 'id_actual': [], 'id_actual_review': []}));
         onProgress?.call(1);
@@ -146,7 +131,6 @@ class ApiInformanceApi implements InformanceApi {
       experience: of(SyncPart.experience),
       pa: of(SyncPart.pa),
       pdr: of(SyncPart.pdr),
-      assessments: of(SyncPart.assessment),
     );
     return InformanceDownload(
       rows: {part: rows},
@@ -195,6 +179,16 @@ class ApiInformanceApi implements InformanceApi {
     return null;
   }
 
+  /// Satu GET; mengembalikan `data` dari amplop `{success, message, data}`.
+  Future<dynamic> _get(String path, Map<String, dynamic> query) async {
+    try {
+      final res = await ClientApi().dio.get(path, queryParameters: query, options: _json);
+      return parseEnvelope(res.data);
+    } on DioException catch (e) {
+      throw InformanceApiException(ClientApi.errorMessage(e));
+    }
+  }
+
   /// Amplop `{success, message, data}`; mengembalikan `data`.
   Future<dynamic> _post(String path, Map<String, dynamic> body) async {
     try {
@@ -231,27 +225,22 @@ class ApiInformanceApi implements InformanceApi {
 class InformanceMapper {
   // ---- ukuran ----
 
-  /// `getSyncDataSize_new`: byte per modul ("2" = `[]`, tidak ada data); jumlah foto untuk paket foto.
-  static Map<SyncPart, SyncSize> sizes(Map data) {
-    int b(String k) {
+  /// Ukuran paket: Face Card dari `face_card?part=sizes` ([card], byte JSON per part; "2" = `[]`), IDP, Talent dan foto
+  /// dari `getSyncDataSize_new` ([old]: byte per modul, jumlah foto untuk paket foto).
+  static Map<SyncPart, SyncSize> sizes(Map card, Map old) {
+    int b(Map data, String k) {
       final v = asInt(data[k]) ?? 0;
       return v <= 2 ? 0 : v;
     }
 
     // Ukuran foto actual tidak dikirim, hanya jumlahnya: perkiraan 200 KB per foto.
     const perPhoto = 200 * 1024;
-    final idpPhotos = asInt(data['idp_images_count']) ?? 0, talentPhotos = asInt(data['talent_development_images_count']) ?? 0;
+    final idpPhotos = asInt(old['idp_images_count']) ?? 0, talentPhotos = asInt(old['talent_development_images_count']) ?? 0;
     return {
-      SyncPart.employees: SyncSize(b('employee')),
-      SyncPart.jobHistory: SyncSize(b('job_history')),
-      SyncPart.pdr: SyncSize(b('pdr')),
-      SyncPart.assessment: SyncSize(b('assessment')),
-      SyncPart.experience: SyncSize(b('experience')),
-      SyncPart.education: SyncSize(b('education')),
-      SyncPart.pa: SyncSize(b('pa_point')),
-      SyncPart.idp: SyncSize(b('idp')),
-      SyncPart.talent: SyncSize(b('talent_development')),
-      SyncPart.employeePhotos: SyncSize(asInt(data['employee_photo']) ?? 0),
+      for (final e in ApiInformanceApi.faceCardParts.entries) e.key: SyncSize(b(card, e.value)),
+      SyncPart.idp: SyncSize(b(old, 'idp')),
+      SyncPart.talent: SyncSize(b(old, 'talent_development')),
+      SyncPart.employeePhotos: SyncSize(asInt(old['employee_photo']) ?? 0),
       SyncPart.idpImages: SyncSize(idpPhotos * perPhoto, idpPhotos),
       SyncPart.talentImages: SyncSize(talentPhotos * perPhoto, talentPhotos),
     };
@@ -266,7 +255,6 @@ class InformanceMapper {
     List experience = const [],
     List pa = const [],
     List pdr = const [],
-    List assessments = const [],
   }) {
     Map<String, List<Map>> byNik(List rows, [String key = 'nik']) {
       final out = <String, List<Map>>{};
@@ -277,7 +265,7 @@ class InformanceMapper {
       return out;
     }
 
-    final jobsOf = byNik(jobs), eduOf = byNik(education), expOf = byNik(experience), paOf = byNik(pa), pdrOf = byNik(pdr, 'nik_staff'), assOf = byNik(assessments);
+    final jobsOf = byNik(jobs), eduOf = byNik(education), expOf = byNik(experience), paOf = byNik(pa), pdrOf = byNik(pdr, 'nik_staff');
     return [
       for (final r in employees.whereType<Map>())
         if (asString(r['nik']) != null)
@@ -293,6 +281,13 @@ class InformanceMapper {
               locationName: location,
               age: _age(asString(r['tgl_lahir'])),
               joined: _month(r['tgl_bergabung']),
+              // Facecard HRIS (GET face_card): data pribadi
+              joinDate: _text(r['tgl_bergabung']),
+              birthPlace: _text(r['tempat_lahir']),
+              birthDate: _text(r['tgl_lahir']),
+              level: [_text(r['kode_tingkat_jabatan']), _text(r['nama_tingkat_jabatan'])].whereType<String>().toSet().join(' - ').ifEmpty(null),
+              employmentType: _text(r['nama_tipe_karyawan']) ?? _text(r['kode_tipe_karyawan']),
+              ptkp: _text(r['ptkp']),
               pa: {
                 for (final p in paOf[nik] ?? const <Map>[])
                   if (_text(p['year']) != null && _text(p['performance']) != null) _text(p['year'])!: _text(p['performance'])!,
@@ -301,7 +296,6 @@ class InformanceMapper {
                 for (final p in pdrOf[nik] ?? const <Map>[])
                   InfPdr(year: _text(p['year']) ?? '-', predikat: _text(p['predikat']), strength: _text(p['kelebihan']), weakness: _text(p['kelemahan']), recommendation: _text(p['saran'])),
               ],
-              assessments: [for (final a in assOf[nik] ?? const <Map>[]) _assessment(a)],
               jobs: _jobs(jobsOf[nik] ?? const [], position: position, location: location),
               education: [
                 for (final h in eduOf[nik] ?? const <Map>[])
@@ -321,8 +315,8 @@ class InformanceMapper {
     ];
   }
 
-  /// `jobHistory_new` hanya mengirim periode dan kode (tanpa nama jabatan, perusahaan, lokasi).
-  /// Periode berjalan memakai jabatan dan lokasi sekarang dari `employee_new`; periode lama memakai kode tingkat jabatan.
+  /// Riwayat jabatan Facecard HRIS (`face_card` part job_history): nama jabatan, golongan, tipe karyawan per periode.
+  /// Tanpa nama jabatan, periode berjalan memakai jabatan dan lokasi sekarang; periode lama memakai kode tingkat jabatan.
   List<InfHistory> _jobs(List<Map> rows, {String? position, String? location}) {
     final sorted = [...rows]..sort((a, b) => (asString(b['tgl_awal']) ?? '').compareTo(asString(a['tgl_awal']) ?? ''));
     return [
@@ -331,9 +325,9 @@ class InformanceMapper {
           final to = _month(r['tgl_akhir']);
           final current = to == null;
           return InfHistory(
-            title: (current ? position : null) ?? _text(r['kode_tingkat_jabatan']) ?? '-',
+            title: _text(r['nama_jabatan']) ?? (current ? position : null) ?? _text(r['kode_tingkat_jabatan']) ?? '-',
             place: current ? location : null,
-            status: _text(r['kode_tipe_karyawan']),
+            status: [if (_text(r['kode_tingkat_jabatan']) case final g?) 'Gol @value'.trWith({'value': g}), _text(r['kode_tipe_karyawan'])].whereType<String>().join(' · ').ifEmpty(null),
             from: _month(r['tgl_awal']),
             to: to,
           );
@@ -341,8 +335,6 @@ class InformanceMapper {
     ];
   }
 
-  /// `assessment_new` mengirim `details[]` (kode grup/detail), belum dipetakan ke 4 nilai di layar: hanya tahun dan ringkasan.
-  InfAssessment _assessment(Map a) => InfAssessment(year: _text(a['tahun']), summary: _text(a['summary']));
 
   // ---- IDP ----
 
@@ -448,7 +440,7 @@ class InformanceMapper {
 
   // ---- entri & review ----
 
-  /// Review tidak membawa NIK pembuat; tanpa `creator_name` nama ditulis "-" (tanpa contoh dummy).
+  /// Review membawa `creator_nik` + `creator_name`; tanpa `creator_name` nama ditulis "-" (tanpa contoh dummy).
   InfEntry? _entry(Map a, {required String targetId, required String programId, dynamic text, dynamic reviews, required Map<String?, String?> names, dynamic photos}) {
     final id = asString(a['id']);
     if (id == null) return null;
@@ -466,9 +458,10 @@ class InformanceMapper {
       comments: [
         for (final r in _maps(reviews))
           InfComment(
-            authorNik: '',
+            // api-ess mengirim `creator_nik` sejak 10-12-2026; data lama tanpa NIK tetap kosong.
+            authorNik: asString(r['creator_nik']) ?? '',
             authorName: _text(r['creator_name']) ?? '-',
-            quality: _text(r['review']),
+            quality: normalizeQuality(r['review']),
             text: _text(r['people_comment']) ?? '',
             time: _dateTime(r['created_at'], or: date),
           ),
@@ -593,17 +586,20 @@ class InformanceMapper {
       id: id,
       targetId: target,
       programId: program,
-      authorNik: asString(a['creator_nik']) ?? '',
+      // api-ess mengirim pembuat entri sebagai `created_by` (bukan `creator_nik`).
+      authorNik: asString(a['creator_nik']) ?? asString(a['created_by']) ?? '',
       authorName: _text(a['creator_name']) ?? '-',
       date: date,
       text: _text(text) ?? '',
+      photoUrls: [for (final u in a['photo_urls'] is List ? a['photo_urls'] as List : const []) if (u is String && u.isNotEmpty) u],
       comments: [
         // Server mengirim review terbaru dulu; di layar urut dari yang lama.
         for (final r in _maps(reviews).toList().reversed)
           InfComment(
-            authorNik: '',
+            // Online: api-ess mengirim NIK pembuat review (`creator_nik`); sync offline tidak.
+            authorNik: asString(r['creator_nik']) ?? '',
             authorName: _text(r['creator_name']) ?? '-',
-            quality: _text(r['review']),
+            quality: normalizeQuality(r['review']),
             text: _text(r['people_comment']) ?? '',
             time: _dateTime(r['created_at'], or: date),
           ),

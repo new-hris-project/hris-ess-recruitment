@@ -20,6 +20,9 @@ enum TargetPeriod {
   String get group => _group.tr;
 }
 
+/// Penilaian bintang Talent Development ditiadakan dulu (pengguna 10-12-2026); UI penilaian disembunyikan.
+const ratingsEnabled = false;
+
 /// Satu penilaian Talent (Informance Penilaian): bintang 1–5 + deskripsi dari satu orang. Semua penilaian disimpan.
 class InfRating {
   InfRating({required this.id, required this.authorNik, required this.authorName, this.authorPosition, required this.date, required this.stars, this.note, this.dummy = false});
@@ -223,6 +226,23 @@ class InfTarget {
 /// Kualitas (Kualitas IDP / Kualitas Talent Development).
 const qualityOptions = ['Sangat memuaskan', 'Memuaskan', 'Kurang memuaskan', 'Sangat tidak memuaskan'];
 
+/// Kualitas dari server (api-ess menyimpan "Sangat Memuaskan", huruf besar) ke pilihan [qualityOptions].
+/// "Empty" / kosong = komentar tanpa kualitas (pemilik entri), jadi null.
+String? normalizeQuality(Object? value) {
+  final v = value?.toString().trim() ?? '';
+  if (v.isEmpty || v.toLowerCase() == 'empty') return null;
+  for (final q in qualityOptions) {
+    if (q.toLowerCase() == v.toLowerCase()) return q;
+  }
+  return v;
+}
+
+/// "Sangat memuaskan" / "Memuaskan" = hasil baik (hijau); dua pilihan lain = merah.
+bool isGoodQuality(String? value) {
+  final v = normalizeQuality(value)?.toLowerCase();
+  return v == qualityOptions[0].toLowerCase() || v == qualityOptions[1].toLowerCase();
+}
+
 /// Komentar pada entri. Di Informance komentar dan review satu form: selain pemilik entri wajib memilih
 /// kualitas, komentarnya opsional. Pemilik entri boleh berkomentar tanpa kualitas.
 class InfComment {
@@ -240,7 +260,7 @@ class InfComment {
   factory InfComment.fromJson(Map<String, dynamic> j) => InfComment(
       authorNik: j['author_nik'],
       authorName: j['author_name'],
-      quality: j['quality'],
+      quality: normalizeQuality(j['quality']),
       text: j['text'] ?? '',
       time: DateTime.parse(j['time']),
       dummyAuthor: j['dummy_author'] == true);
@@ -265,6 +285,7 @@ class InfEntry {
     required this.date,
     required this.text,
     this.photos = const [],
+    this.photoUrls = const [],
     this.comments = const [],
   });
 
@@ -276,6 +297,12 @@ class InfEntry {
   final DateTime date;
   final String text;
   final List<String> photos;
+
+  /// Online mode: alamat foto di api-ess (`photo_urls`), diunduh saat ditampilkan. Kosong untuk data offline.
+  final List<String> photoUrls;
+
+  /// Ada foto, base64 (offline) atau alamat (online).
+  bool get hasPhotos => photos.isNotEmpty || photoUrls.isNotEmpty;
 
   /// Komentar dan review, terlama dulu.
   final List<InfComment> comments;
@@ -301,6 +328,7 @@ class InfEntry {
       date: DateTime.parse(j['date']),
       text: j['text'],
       photos: jsonStrings(j['photos']),
+      photoUrls: jsonStrings(j['photo_urls']),
       comments: comments,
     );
   }
@@ -314,6 +342,7 @@ class InfEntry {
         'date': date.toIso8601String(),
         'text': text,
         'photos': photos,
+        if (photoUrls.isNotEmpty) 'photo_urls': photoUrls,
         'comments': [for (final c in comments) c.toJson()],
       };
 

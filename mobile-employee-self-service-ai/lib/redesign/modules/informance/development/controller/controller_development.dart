@@ -111,6 +111,16 @@ class ControllerLogEntry extends GetxController {
   final errors = <String, String>{}.obs;
 
   @override
+  void onInit() {
+    super.onInit();
+    // Galat "isi" hilang begitu isinya sudah benar, tidak menunggu Save berikutnya (sama seperti foto).
+    text.addListener(() {
+      final t = text.text.trim();
+      if (errors.containsKey('text') && t.isNotEmpty && t.length <= maxText) errors.remove('text');
+    });
+  }
+
+  @override
   void onClose() {
     text.dispose();
     super.onClose();

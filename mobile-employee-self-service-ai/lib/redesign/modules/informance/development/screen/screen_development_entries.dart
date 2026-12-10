@@ -15,7 +15,15 @@ class _EntryCard extends StatelessWidget {
     final t = _store.target(entry.targetId);
     final p = _store.program(entry.programId);
     final mine = entry.authorNik == _store.me;
-    final role = p == null ? '' : (p.mentorNik == _store.me ? 'you are Mentor'.tr : (_store.isPicOf(p) ? 'you are PIC'.tr : ''));
+    // Peran saya pada target entri ini; mentee pemilik program tidak diberi label
+    // (ia bisa tercatat sebagai PIC target lain di programnya sendiri).
+    final role = p == null || p.menteeNik == _store.me
+        ? ''
+        : p.mentorNik == _store.me
+            ? 'you are Mentor'.tr
+            : (t?.picNik == _store.me || p.picNik == _store.me)
+                ? 'you are PIC'.tr
+                : '';
     final review = entry.latestReview;
     return EssCard(
       onTap: feed ? () => Get.to(() => ScreenTalentPost(entryId: entry.id)) : null,
@@ -34,9 +42,9 @@ class _EntryCard extends StatelessWidget {
         if (showTarget && t != null) Text('${feed ? '' : '${p?.title ?? ''} · '}${t.title}', style: AppText.label.copyWith(color: appInkSoft)),
         SizedBox(height: 4.sp),
         Text(entry.text, style: AppText.body, maxLines: feed ? 4 : null, overflow: feed ? TextOverflow.ellipsis : null),
-        if (entry.photos.isNotEmpty) ...[
+        if (entry.hasPhotos) ...[
           SizedBox(height: 8.sp),
-          EssPhotoGrid(images: entry.photos, onOpen: (i) => FileService.openBase64(entry.photos, index: i)),
+          InfEntryPhotos(entry),
         ],
         SizedBox(height: 8.sp),
         Wrap(spacing: 8.sp, runSpacing: 6.sp, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -166,7 +174,7 @@ class ScreenTaskDetail extends StatelessWidget {
               : status ?? (t.period == TargetPeriod.daily ? 'Not logged today · log before end of day'.tr : 'Not logged @value yet'.trWith({'value': t.period.group.toLowerCase()})),
         ),
         bottomBar: mine && current == null
-            ? EssBottomBar(children: [EssButton(label: 'Log @value'.trWith({'value': "${t.period == TargetPeriod.daily ? 'today\'s ' : ''}progress}"}), onPressed: () => openLogEntry(t))])
+            ? EssBottomBar(children: [EssButton(label: t.period == TargetPeriod.daily ? "Log today's progress".tr : 'Log progress'.tr, onPressed: () => openLogEntry(t))])
             : null,
         children: [
           EssSectionLabel('Target'.tr),
@@ -241,7 +249,12 @@ class ScreenLogEntry extends StatelessWidget {
           
           bright: true,
           leading: EssHeaderLeading.close,
-          eyebrow: '${p?.kind == ProgramKind.talent ? 'Talent' : 'IDP'} · ${t.period.label} · ${t.competency ?? ''}'.toUpperCase(),
+          // Tanpa kompetensi tidak ada pemisah "·" yang menggantung di akhir.
+          eyebrow: [p?.kind == ProgramKind.talent ? 'Talent'.tr : 'IDP', t.period.label, t.competency]
+              .whereType<String>()
+              .where((x) => x.trim().isNotEmpty)
+              .join(' · ')
+              .toUpperCase(),
           title: 'Log progress'.tr,
           subtitle: t.title,
         ),

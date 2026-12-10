@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
-import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
-import 'package:mobile_employee_self_service/redesign/modules/informance/development/screen/screen_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/face_card/controller/controller_face_card.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/face_card/model/model_face_card.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/offline_data/model/model_offline.dart';
@@ -89,8 +87,8 @@ class ScreenFaceCardSearch extends StatelessWidget {
   }
 }
 
-/// Face Card satu karyawan (canvas FaceCard, FaceCardNotes (PDR), FaceCardPA, FaceCardKpi, FaceCardAssessment, FaceCardIdp).
-/// Hanya dibaca. Tab berupa chip seperti My Info.
+/// Face Card satu karyawan: isi sama dengan Facecard HRIS (data pribadi, pendidikan, PA, PDR, riwayat jabatan,
+/// pengalaman kerja; pengguna 10-12-2026). Hanya dibaca. Tab berupa chip seperti My Info.
 class ScreenFaceCard extends StatelessWidget {
   const ScreenFaceCard({super.key, required this.nik});
 
@@ -163,9 +161,6 @@ class ScreenFaceCard extends StatelessWidget {
           ...switch (c.tab.value) {
             1 => _pdr(e),
             2 => _pa(e),
-            3 => _kpi(),
-            4 => _assessment(e),
-            5 => _idp(c, e),
             _ => _basic(e),
           },
         ],
@@ -176,18 +171,37 @@ class ScreenFaceCard extends StatelessWidget {
   static Widget _empty(String what) => EmptyView(
       title: 'No data yet'.tr, message: InformanceStore.to.onlineMode.value ? 'No @what for this person yet.'.trWith({'what': what}) : 'No @what for this person on this phone.'.trWith({'what': what}), icon: Icons.inbox_outlined);
 
-  // ---- Basic Info: career path, job experience, education ----
+  // ---- Basic Info: data pribadi, pendidikan, career path, pengalaman kerja (urutan Facecard HRIS) ----
+
+  static String _day(String? iso) {
+    final d = DateTime.tryParse(iso ?? '');
+    return d == null ? '' : DateFormat('dd-MM-y').format(d);
+  }
 
   List<Widget> _basic(InfEmployee e) => [
+        EssSectionLabel('Employee personal data'.tr),
+        EssCard(
+          child: Column(children: [
+            for (final (label, value) in [
+              ('Employee ID', e.nik),
+              ('Join date', _day(e.joinDate)),
+              ('Job title', e.position ?? ''),
+              ('Job level', e.level ?? ''),
+              ('Employment type', e.employmentType ?? ''),
+              ('Location', e.locationName ?? ''),
+              ('Birth place & date', [e.birthPlace, _day(e.birthDate)].whereType<String>().where((x) => x.isNotEmpty).join(', ')),
+              if (e.ptkp != null) ('PTKP status', e.ptkp!),
+            ])
+              EssKeyValue(label: label, value: value.isEmpty ? '-' : value, labelWidth: 120),
+          ]),
+        ),
+        EssSectionLabel('Education'.tr),
+        if (e.education.isEmpty) Text('-', style: AppText.caption) else for (final h in e.education) _HistoryRow(h, icon: Icons.school_outlined),
         EssSectionLabel('Job history'.tr, trailing: Text('${e.jobs.length} position${e.jobs.length == 1 ? '' : 's'}', style: AppText.caption)),
         if (e.jobs.isEmpty) Text(InformanceStore.to.onlineMode.value ? 'No job history yet.'.tr : 'No job history on this phone.'.tr, style: AppText.caption) else _CareerPath(jobs: e.jobs),
         if (e.experience.isNotEmpty) ...[
           EssSectionLabel('Job experience'.tr),
           for (final h in e.experience) _HistoryRow(h, icon: Icons.work_outline_rounded, experience: true),
-        ],
-        if (e.education.isNotEmpty) ...[
-          EssSectionLabel('Education'.tr),
-          for (final h in e.education) _HistoryRow(h, icon: Icons.school_outlined),
         ],
         SizedBox(height: 16.sp),
       ];
@@ -211,66 +225,6 @@ class ScreenFaceCard extends StatelessWidget {
       for (final (i, y) in years.indexed) _PaRow(year: y, grade: e.pa[y]!, first: i == 0, last: i == years.length - 1),
       if (years.isNotEmpty)
         Padding(padding: EdgeInsets.only(top: 10.sp), child: Text('Color follows the grade letter: A green, B blue, C amber, D red.'.tr, style: AppText.caption)),
-      SizedBox(height: 16.sp),
-    ];
-  }
-
-  // ---- KPI (sama dengan My KPI, untuk orang ini) ----
-
-  /// KPI belum dikerjakan (personal dashboard belum tersambung): hanya status In development, tanpa angka.
-  List<Widget> _kpi() => [
-        EssDevNote(title: 'KPI is in development'.tr, message: "This person's KPI shows here once the personal dashboard is connected.".tr),
-        SizedBox(height: 16.sp),
-      ];
-
-  // ---- Assessment ----
-
-  List<Widget> _assessment(InfEmployee e) => [
-        Padding(padding: EdgeInsets.only(bottom: 8.sp), child: Text('Results from the assessment. Read only.'.tr, style: AppText.caption)),
-        if (e.assessments.isEmpty) _empty('assessment'),
-        for (final a in e.assessments)
-          EssCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final (i, (label, value, _)) in a.fields.indexed) ...[
-                if (i > 0) Divider(height: 20.sp, color: appSurfaceMuted),
-                Text(label, style: AppText.label.copyWith(color: appBlue, fontWeight: FontWeight.w600)),
-                SizedBox(height: 4.sp),
-                Text((value ?? '').isEmpty ? '-' : value!, style: AppText.body),
-              ],
-            ]),
-          ),
-        SizedBox(height: 16.sp),
-      ];
-
-  // ---- IDP: target orang ini, IDP PDR atau IDP Talent ----
-
-  List<Widget> _idp(ControllerFaceCard c, InfEmployee e) {
-    final store = InformanceStore.to;
-    final kind = c.idpKind.value;
-    final p = store.programOf(e.nik, kind);
-    final ts = p == null ? <InfTarget>[] : store.targetsOf(p.id);
-    return [
-      EssSegmented(
-          labels: ['IDP PDR'.tr, 'IDP Talent'],
-          selected: kind == ProgramKind.idp ? 0 : 1,
-          onChanged: (i) => c.idpKind.value = i == 0 ? ProgramKind.idp : ProgramKind.talent),
-      SizedBox(height: 12.sp),
-      if (store.onlineMode.value && InformanceOnline.to.loading.contains(kind))
-        const LoadingView(count: 3, itemHeight: 64)
-      else if (store.onlineMode.value && !InformanceOnline.to.loaded.contains(kind) && InformanceOnline.to.errors[kind] != null)
-        ErrorView(title: "Couldn't load @value".trWith({'value': kind == ProgramKind.idp ? 'IDP' : 'Talent Development'.tr}), message: InformanceOnline.to.errors[kind]!, onRetry: c.loadIdpOnline)
-      else if (!store.onlineMode.value && !store.has(kind == ProgramKind.idp ? SyncPart.idp : SyncPart.talent))
-        InfNeedsDownload(what: kind == ProgramKind.idp ? 'IDP' : 'Talent Development')
-      else if (ts.isEmpty)
-        _empty(kind == ProgramKind.idp ? 'IDP targets'.tr : 'Talent targets'.tr)
-      else ...[
-        for (final period in TargetPeriod.values)
-          if (ts.any((t) => t.period == period)) ...[
-            Padding(padding: EdgeInsets.only(top: 6.sp, bottom: 8.sp), child: Text(period.label, style: AppText.bodyStrong)),
-            for (final t in ts.where((t) => t.period == period)) _TargetCard(target: t, menteeNik: e.nik),
-          ],
-        Text('Grouped like My Task: Daily, Weekly, Monthly, Periodic. Tap a target to see its entries.'.tr, style: AppText.caption),
-      ],
       SizedBox(height: 16.sp),
     ];
   }
@@ -506,48 +460,6 @@ class _PaRow extends StatelessWidget {
             child: Text(grade, style: AppText.bodyStrong.copyWith(color: fg, letterSpacing: 1)),
           ),
         ),
-      ]),
-    );
-  }
-}
-
-/// Kartu target di tab IDP Face Card: progres, judul, Done/Pending (Informance IDPTargetPage).
-class _TargetCard extends StatelessWidget {
-  const _TargetCard({required this.target, required this.menteeNik});
-
-  final InfTarget target;
-  final String menteeNik;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = InformanceStore.to;
-    final pct = store.targetProgress(target);
-    final done = store.currentEntry(target, author: menteeNik) != null;
-    final color = pct >= .75 ? appSuccess : appWarning;
-    return EssCard(
-      onTap: () => Get.to(() => ScreenTaskDetail(targetId: target.id)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Progress'.tr, style: AppText.caption.copyWith(fontSize: 11.sp)),
-              SizedBox(height: 4.sp),
-              ClipRRect(
-                  borderRadius: BorderRadius.circular(radiusPill),
-                  child: LinearProgressIndicator(value: pct, minHeight: 6.sp, color: color, backgroundColor: appLine)),
-            ]),
-          ),
-          SizedBox(width: 10.sp),
-          Text('${(pct * 100).round()}%', style: AppText.label.copyWith(color: color, fontWeight: FontWeight.w600)),
-        ]),
-        SizedBox(height: 10.sp),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(target.title, style: AppText.body)),
-          SizedBox(width: 8.sp),
-          done
-              ? EssBadge(label: 'Done'.tr, color: appSuccess, background: appSuccessSoft)
-              : const EssBadge(label: 'Pending', color: appDanger, background: appDangerSoft),
-        ]),
       ]),
     );
   }

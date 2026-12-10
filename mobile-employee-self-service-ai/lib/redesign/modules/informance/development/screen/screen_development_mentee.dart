@@ -32,7 +32,9 @@ class ScreenMenteeDetail extends StatelessWidget {
               trailing: Text('@value% · @value2 of @tsCount done'.trWith({'value': '${(_store.progress(p.id) * 100).round()}', 'value2': '${ts.where(_store.targetDone).length}', 'tsCount': '${ts.length}'}), style: AppText.caption)),
           for (final t in ts)
             Builder(builder: (_) {
-              final last = _store.entriesOf(t.id).firstOrNull;
+              // Mentor melihat pekerjaan mentee (pengguna 10-12-2026): entri terakhir mentee dan jumlah entri per target.
+              final all = _store.entriesOf(t.id);
+              final last = all.where((e) => e.authorNik == p.menteeNik).firstOrNull ?? all.firstOrNull;
               final yours = (t.allowMentor && p.mentorNik == _store.me) || (t.allowPic && (t.picNik ?? p.picNik) == _store.me);
               return InkWell(
                 onTap: () => Get.to(() => ScreenTaskDetail(targetId: t.id)),
@@ -45,12 +47,16 @@ class ScreenMenteeDetail extends StatelessWidget {
                         Text(t.period.label.toUpperCase(), style: AppText.eyebrow.copyWith(color: appTextMuted)),
                         Text(t.title, style: AppText.bodyStrong),
                         Text('@value · logged by @value2'.trWith({'value': t.quantity ?? '', 'value2': t.loggedBy.join(', ')}), style: AppText.caption),
+                        Text(
+                            [
+                              all.isEmpty ? 'Nothing logged yet.'.tr : '@n entries · last @date'.trWith({'n': '${all.length}', 'date': DateFormat('d MMM').format(all.first.date)}),
+                              if (yours) 'you can log too'.tr,
+                            ].join(' · '),
+                            style: AppText.caption.copyWith(color: appInkSoft)),
                       ]),
                     ),
                     SizedBox(width: 8.sp),
-                    if (yours)
-                      EssBadge(label: 'Your task'.tr)
-                    else if (last == null)
+                    if (last == null)
                       EssBadge(label: 'Not started'.tr, color: appTextMuted, background: appSurfaceMuted)
                     else
                       InfQualityBadge(last.quality),
@@ -93,7 +99,7 @@ class ScreenMenteeReview extends StatelessWidget {
           eyebrow: 'Mentee · @value'.trWith({'value': talent ? 'Talent Development'.tr : 'IDP'}),
           title: p.menteeName,
           subtitle: p.title,
-          actions: [EssHeaderPill(label: 'Lihat KPI'.tr, onTap: () => openPersonKpi(p.menteeNik))],
+          actions: [EssHeaderPill(label: 'Face Card'.tr, onTap: () => openPersonFaceCard(p.menteeNik))],
           bottom: Wrap(spacing: 18.sp, runSpacing: 8.sp, children: [
             for (final (label, period) in [('Done today'.tr, TargetPeriod.daily), ('Week'.tr, TargetPeriod.weekly), ('Month'.tr, TargetPeriod.monthly)])
               Builder(builder: (_) {
@@ -103,7 +109,7 @@ class ScreenMenteeReview extends StatelessWidget {
           ]),
         ),
         children: [
-          if (talent)
+          if (talent && ratingsEnabled)
             EssCard(
               onTap: () => openTalentRatings(p.id),
               child: Row(children: [
@@ -125,7 +131,7 @@ class ScreenMenteeReview extends StatelessWidget {
                 Text(DateFormat('EEE d MMM').format(e.date), style: AppText.caption),
                 SizedBox(height: 6.sp),
                 Text(e.text, style: AppText.body),
-                if (e.photos.isNotEmpty) ...[SizedBox(height: 8.sp), EssPhotoGrid(images: e.photos, onOpen: (i) => FileService.openBase64(e.photos, index: i))],
+                if (e.hasPhotos) ...[SizedBox(height: 8.sp), InfEntryPhotos(e)],
                 SizedBox(height: 10.sp),
                 _ResponseForm(key: ValueKey(e.id), entry: e, inline: true),
               ]),

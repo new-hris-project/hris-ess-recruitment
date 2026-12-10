@@ -2235,7 +2235,7 @@ class GeneralController extends BaseController
 			->whereBetween(DB::raw('DATE(created_at)'), [$from, $until])->get()
 			->each(function ($p) use ($add) {
 				$posisi = $p->struktur_organisasi_detail?->trn_posisi?->posisi;
-				$add($p->created_at, "ptk", trim($p->kode . " · " . ($posisi?->alias ?: $posisi?->nama ?: ''), " ·"), match ($p->state) {
+				$add($p->created_at, "ptk", trim($p->kode . " · " . ($posisi?->nama ?: ''), " ·"), match ($p->state) {
 					'canceled' => "Canceled",
 					'closed' => "Closed",
 					'approved' => "Approved",

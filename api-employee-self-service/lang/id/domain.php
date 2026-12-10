@@ -803,6 +803,7 @@ return [
     'payslip_loaded' => 'Slip gaji berhasil dimuat',
     'payslip_not_found' => 'Slip gaji tidak ditemukan',
     'payslip_not_available' => 'Slip gaji belum bisa ditampilkan. Silakan coba lagi nanti.',
+    'face_card_not_available' => 'Face Card belum bisa ditampilkan. Silakan coba lagi nanti.',
     'mass_leave_date_chosen' => 'Tanggal :arg1 adalah cuti bersama (:arg2) yang tidak memotong cuti tahunan. Silakan hapus tanggal tersebut dari pengajuan cuti Anda.',
     'exit_clearance_is_not_available_right_now_e7c4a1' => 'Exit clearance sedang tidak tersedia. Silakan coba lagi nanti.',
     'exit_clearance_activity_submitted_5e1b7c' => 'Kegiatan sudah disubmit.',

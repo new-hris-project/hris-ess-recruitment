@@ -150,7 +150,7 @@ class RecruitmentInsights
 				'recruiter' => $p?->nik_recruiter ? ($names[$p->nik_recruiter] ?? $p->nik_recruiter) : null,
 				'tahap' => $c->tahap,
 				'last_activity' => substr((string) $c->last_activity, 0, 10),
-				'idle_days' => (int) CarbonImmutable::parse($c->last_activity)->startOfDay()->diffInDays($now->startOfDay()),
+				'idle_days' => (int) abs(CarbonImmutable::parse($c->last_activity)->startOfDay()->diffInDays($now->startOfDay())),
 				'waiting_on' => $waitingUser ? 'ptk_user' : 'hr',
 			];
 		})->filter(fn($r) => $r['idle_days'] >= self::STUCK_DAYS)->sortByDesc('idle_days')->values();

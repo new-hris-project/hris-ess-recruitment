@@ -620,7 +620,7 @@ class DinasTripFormatter
         foreach ($files as $i => $file) {
             $stored = $file['id'] !== null ? $by[$file['id']] ?? null : null;
             $at = $file['uploaded_at'] ? Carbon::parse($file['uploaded_at']) : null;
-            $new_upload = $previous !== null && (! $at || ! $previous['at'] || $at->diffInSeconds($previous['at'], true) > 10
+            $new_upload = $previous !== null && (! $at || ! $previous['at'] || (int) $at->diffInSeconds($previous['at'], true) > 10
                 || ($stored?->created_by ?? null) !== $previous['by']);
             if ($new_upload) {
                 $group = in_array($file['file_path'], $reschedule_paths, true) ? 'reschedule' : 'updated_offer';

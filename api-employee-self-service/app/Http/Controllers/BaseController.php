@@ -97,7 +97,7 @@ class BaseController extends Controller
     {
         if ($user_nik === '' || $nik === '') return false;
         if ($nik === $user_nik) return true;
-        if (\App\Models\Roles00EmployeeModel::where('nik', $user_nik)->exists()) return true;
+        if (app(\App\Services\ViewAllRoles::class)->employees((string) $user_nik)) return true;
         return in_array($nik, $this->subordinate_niks($user_nik), true);
     }
 
@@ -195,7 +195,7 @@ class BaseController extends Controller
 			$start_date = Carbon::createFromFormat('Y-m-d', $input['start_date'], resolve('app_timezone'));
 			$end_date = Carbon::createFromFormat('Y-m-d', $input['end_date'], resolve('app_timezone'));
 			if ($start_date !== false && $end_date !== false) {
-				$yearDiff = $start_date->diffInDays($end_date);
+				$yearDiff = (int) abs($start_date->diffInDays($end_date));
 				if ($yearDiff > 365) {
 					$this->jsonFalse(__('messages.shared.date_filter_limit'));
 				} else {

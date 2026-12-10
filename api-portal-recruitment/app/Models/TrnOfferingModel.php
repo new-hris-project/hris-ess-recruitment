@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\CandidateForm;
 use App\Support\CandidateFiles;
 use App\Enums\OfferingStatus;
-use App\Support\OfferingRoles;
 use App\Support\TalentRequest;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -75,7 +74,7 @@ class TrnOfferingModel extends ParentModel
 			->leftJoin($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
 			->leftJoin($hrTrn . 'trn_department as dep', 'dep.id', '=', 'p.id_trn_department')
 			->where('d.id', $soDetailId)
-			->first(['d.id_so_detail as parent', 'p.kode_posisi', 'dep.kode_lokasi']) : null;
+			->first(['p.kode_posisi', 'dep.kode_lokasi']) : null;
 
 		// the company HR picked when posting the vacancy, else the slot location's only company (a location often has several)
 		$company = $candidate->kode_perusahaan ?: $talentRequest?->kode_perusahaan;
@@ -95,7 +94,9 @@ class TrnOfferingModel extends ParentModel
 			'gaji_pokok' => $expected,
 			'kode_posisi' => $candidate->kode_posisi ?: $position?->kode_posisi,
 			'kode_lokasi' => $position?->kode_lokasi,
-			'nik_atasan' => $position?->parent ? (OfferingRoles::holdersOf($position->parent)[0] ?? null) : null,
+			// the same superior as the letters: the Report To slot (first E+ slot above the PTK slot, as the old app), not the
+			// slot right above, so the C&B proposal, the offering letter and the contract name one person (the user, 10-12-2026)
+			'nik_atasan' => $soDetailId ? (\App\Support\ReportTo::slotFor((int) $soDetailId)['nik'] ?? null) : null,
 			'kode_tipe_karyawan' => $talentRequest?->kode_tipe_karyawan,
 			// the join date payroll picked on the offering page
 			'tanggal_bergabung' => $candidate->tanggal_bergabung?->format('Y-m-d'),

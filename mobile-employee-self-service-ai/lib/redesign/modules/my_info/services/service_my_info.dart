@@ -41,26 +41,18 @@ class ModelMyInfoExtra {
   final List<ModelJob> education;
 }
 
-/// My Info dari api-ess: `GET employee/{nik}` (data pribadi) dan `GET basic_info?nik=` (riwayat jabatan, pengalaman,
-/// pendidikan) untuk NIK sendiri. Dirakit dengan InformanceMapper yang sama dengan Face Card. KPI belum ada (In development).
+/// My Info dari api-ess: `GET face_card/{nik}` untuk NIK sendiri (Facecard HRIS: data pribadi, riwayat jabatan,
+/// pengalaman, pendidikan; bukan database informance, pengguna 10-12-2026). Dirakit dengan InformanceMapper yang sama dengan Face Card. KPI belum ada (In development).
 class MyInfoApi {
   static MyInfoApi instance = MyInfoApi();
 
   Future<ModelMyInfoExtra> extra(String nik) async {
     final api = InformanceOnlineApi.instance;
-    final r = await Future.wait([api.get('/employee/$nik', const {}), api.get('/basic_info', {'nik': nik})]);
-    final row = r[0]['data'] is Map ? r[0]['data'] as Map : const {};
-    final basic = r[1]['data'] is Map ? r[1]['data'] as Map : const {};
-    List listOf(dynamic v) => v is List ? v : const [];
-    final rows = listOf(basic['job_history']);
-    final e = InformanceMapper().employees(
-      employees: [
-        {...row, 'nik': nik}
-      ],
-      jobs: rows,
-      education: listOf(basic['education']),
-      experience: listOf(basic['job_experience']),
-    ).first;
+    final data = (await api.get('/face_card/$nik', const {}))['data'];
+    final card = data is Map ? data : const {};
+    final row = card['employee'] is Map ? card['employee'] as Map : const {};
+    final rows = card['job_history'] is List ? card['job_history'] as List : const [];
+    final e = api.cardOf(nik, {...card, 'employee': row}) ?? InformanceMapper().employees(employees: [{'nik': nik}]).first;
 
     String month(DateTime? d) => d == null ? '' : DateFormat('MMM y').format(d);
     String period(InfHistory h) => '${month(h.start)} – ${h.current ? 'now' : month(parseMonth(h.to))}';
@@ -74,7 +66,7 @@ class MyInfoApi {
       birthDate: DateTime.tryParse(asString(row['tgl_lahir']) ?? ''),
       gender: switch (gender) { 'L' => 'Male'.tr, 'P' => 'Female'.tr, _ => gender },
       personalEmail: asString(row['email_pribadi']),
-      employmentType: e.currentJob?.status,
+      employmentType: e.employmentType ?? e.currentJob?.status,
       jobs: [for (final h in e.jobs) ModelJob(title: h.title, place: [h.place, h.status].whereType<String>().join(' · '), period: period(h))],
       education: [
         for (final h in e.education) ModelJob(title: h.title, place: h.place ?? '', period: years(h)),

@@ -1028,7 +1028,7 @@ class MSSController extends BaseController
 			"department" => $pick($ptk->department),
 			"lokasi" => $pick($ptk->lokasi),
 			// the position of the PTK's node; an older PTK outside the structure may have only the typed name
-			"posisi" => $ptk->posisi ? ["kode" => $ptk->posisi->kode, "nama" => $ptk->struktur_organisasi_detail?->alias ?: $ptk->posisi->nama] : ($ptk->posisi_magang ? ["kode" => null, "nama" => $ptk->posisi_magang] : null),
+			"posisi" => $ptk->posisi ? ["kode" => $ptk->posisi->kode, "nama" => $ptk->posisi->nama] : ($ptk->posisi_magang ? ["kode" => null, "nama" => $ptk->posisi_magang] : null),
 			"tanggal_dibutuhkan" => $ptk->tanggal_dibutuhkan?->format('Y-m-d'),
 			"kategori_kebutuhan" => $ptk->kategori_kebutuhan,
 			"alasan_permohonan" => $ptk->alasan_permohonan,

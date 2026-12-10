@@ -104,6 +104,7 @@ class InformanceOnline extends GetxController {
     _request.updateAll((_, v) => v + 1);
     _employeesRequest++;
     _detailRequest.updateAll((_, v) => v + 1);
+    InformanceOnlineApi.instance.clearPhotos();
     employees.clear();
     employeesLoading.value = false;
     employeesLoaded.value = false;

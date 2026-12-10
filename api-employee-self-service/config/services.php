@@ -43,6 +43,8 @@ return [
     // The caller's ess_mobile token is forwarded; HRIS needs HRIS_BRIDGE=on with the api-users-new database and key.
     'hris_ess' => [
         'url' => rtrim((string) env('HRIS_ESS_URL'), '/'),
+        // Same value as HRIS_ESS_SERVICE_KEY of HRIS: GET {url}/role-holders, who gets the OM emails (no user logged in needed)
+        'service_key' => (string) env('HRIS_ESS_SERVICE_KEY', ''),
     ],
 
     // Secret for the /cron routes (header X-Cron-Secret). Empty = the routes answer 404.

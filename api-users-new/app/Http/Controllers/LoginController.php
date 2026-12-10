@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\BiodataModel;
 use App\Models\TrnTerminasiModel;
 use App\Support\Access;
-use App\Support\PositionName;
 use Illuminate\Support\Facades\Log;
 use App\Models\PersonalAccessTokenModel;
 use App\Models\User;
@@ -137,7 +136,8 @@ class LoginController extends BaseController
                 "nama_tingkat_jabatan" => isset($biodata->riwayat_tingkat_jabatan) ? $biodata->riwayat_tingkat_jabatan->tingkat_jabatan->nama : "",
                 "kode_posisi" => isset($biodata->riwayat_posisi->trn_posisi->posisi) ? $biodata->riwayat_posisi->trn_posisi->posisi->kode : "",
                 "nama_posisi" => isset($biodata->riwayat_posisi->trn_posisi->posisi)
-                    ? (PositionName::aliasOf((string)$biodata->nik, (int)$biodata->riwayat_posisi->trn_posisi->id) ?? $biodata->riwayat_posisi->trn_posisi->posisi->nama)
+                    // the position name, never the alias of an organisation slot (display only, the user 10-12-2026)
+                    ? $biodata->riwayat_posisi->trn_posisi->posisi->nama
                     : "",
                 'kode_lokasi' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->lokasi->kode : "",
                 'nama_lokasi' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->lokasi->nama : "",

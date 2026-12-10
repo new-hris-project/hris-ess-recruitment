@@ -212,7 +212,7 @@ class MedicalController extends BaseController
             $medical_type = ["type" => $type, "saldo" => $saldo_klaim];
         } else {
             ## Saldo lama (tanpa template): kwitansi kurang dari 30 hari, aturan mst_medical_type, saldo aktif hari ini
-            if ($tgl_dokumen->diffInDays(Carbon::today()) >= 30) {
+            if ((int) abs($tgl_dokumen->diffInDays(Carbon::today())) >= 30) {
                 $res["message"] = __('domain.the_receipt_must_be_less_than_30_days_old_c3935b');
                 $this->jsonFalse($res);
             }

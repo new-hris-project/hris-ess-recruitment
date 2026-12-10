@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Roles00EmployeeModel;
 use App\Models\SopModel;
 use App\Services\AccessKeyService;
 use Carbon\Carbon;

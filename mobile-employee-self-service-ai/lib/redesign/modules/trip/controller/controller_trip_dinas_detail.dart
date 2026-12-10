@@ -288,7 +288,7 @@ class ControllerTripDinasDetail extends GetxController {
     LoadingDialog.hide();
     if (f == null) {
       // Server sudah menampilkan alasannya; jangan timpa dengan pesan umum.
-      if (!Get.isSnackbarOpen) CustomToast.error('File not found'.tr);
+      if (!CustomToast.isOpen) CustomToast.error('File not found'.tr);
       return;
     }
     final (bytes, name) = f;

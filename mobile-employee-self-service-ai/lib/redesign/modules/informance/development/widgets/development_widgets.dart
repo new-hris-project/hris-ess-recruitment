@@ -3,7 +3,9 @@ import 'package:get/get.dart' show Trans;
 import 'package:flutter/material.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
+import 'package:mobile_employee_self_service/redesign/helper/file_service.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/offline_data/screen/screen_offline.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/shared/services/service_informance_online.dart';
 
 /// Badge kualitas review ("Memuaskan").
 class InfQualityBadge extends StatelessWidget {
@@ -14,8 +16,8 @@ class InfQualityBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = quality;
-    if (q == null) return EssBadge(label: 'Belum direview'.tr, color: appWarning, background: appWarningSoft);
-    final good = q == qualityOptions[0] || q == qualityOptions[1];
+    if (q == null) return EssBadge(label: 'Not reviewed yet'.tr, color: appWarning, background: appWarningSoft);
+    final good = isGoodQuality(q);
     return EssBadge(label: q, color: good ? appSuccess : appDanger, background: good ? appSuccessSoft : appDangerSoft);
   }
 }
@@ -87,4 +89,38 @@ class InfProgress extends StatelessWidget {
         SizedBox(width: 10.sp),
         Text('${(value * 100).round()}%', style: AppText.bodyStrong.copyWith(color: onDark ? appOnDark : appInk)),
       ]);
+}
+
+/// Foto sebuah entri: base64 di HP (offline) atau diunduh dari server (Online mode, `photo_urls`).
+/// Ketuk foto untuk membukanya layar penuh.
+class InfEntryPhotos extends StatelessWidget {
+  const InfEntryPhotos(this.entry, {super.key});
+
+  final InfEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entry.photos.isNotEmpty) return EssPhotoGrid(images: entry.photos, onOpen: (i) => FileService.openBase64(entry.photos, index: i));
+    if (entry.photoUrls.isEmpty) return const SizedBox.shrink();
+    return FutureBuilder<List<String?>>(
+      future: Future.wait([for (final u in entry.photoUrls) InformanceOnlineApi.instance.photo(u)]),
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final _ in entry.photoUrls)
+              Container(
+                width: 72,
+                height: 72,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: appSurfaceMuted, borderRadius: BorderRadius.circular(14)),
+                child: const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+          ]);
+        }
+        final images = snap.data!.whereType<String>().toList();
+        if (images.isEmpty) return Text("Couldn't load the photos".tr, style: AppText.caption);
+        return EssPhotoGrid(images: images, onOpen: (i) => FileService.openBase64(images, index: i));
+      },
+    );
+  }
 }

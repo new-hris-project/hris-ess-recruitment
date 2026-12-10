@@ -161,7 +161,7 @@ class TalentRequest
 			. ' r.canceled_at, r.canceled_by, cb.nama AS canceled_by_nama, r.kode_alasan_cancel, ca.nama AS alasan_cancel_nama, r.catatan_cancel, r.closed_at,'
 			. ' r.od_status, r.od_at, r.od_by, odb.nama AS od_by_nama, r.od_catatan,'
 			. ' r.created_at, r.created_by, b.nama AS requester_nama, d.kode_group_tingkat_jabatan AS grup_jabatan_kode, gtj.nama AS grup_jabatan_nama,'
-			. " mp.kode AS posisi_kode, COALESCE(NULLIF(TRIM(d.alias), ''), mp.nama) AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
+			. " mp.kode AS posisi_kode, mp.nama AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
 			. ' l.kode AS lokasi_kode, l.nama AS lokasi_nama, lg.kode AS lokasi_grup_kode, lg.nama AS lokasi_grup_nama,'
 			. ' v.id AS vacancy_id, v.job_id, v.nik_recruiter, rb.nama AS recruiter_nama, v.assigned_at, v.assigned_by, ab.nama AS assigned_by_nama, COALESCE(r.kode_perusahaan, v.kode_perusahaan) AS kode_perusahaan, v.deskripsi,'
 			. ' vp.nama AS perusahaan_nama, vg.kode AS grup_bisnis_kode, vg.nama AS grup_bisnis_nama,'

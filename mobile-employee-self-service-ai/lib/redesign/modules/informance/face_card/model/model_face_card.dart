@@ -1,4 +1,4 @@
-/// Model Face Card: karyawan, riwayat jabatan/pendidikan/pengalaman, PDR, assessment.
+/// Model Face Card: sama dengan Facecard HRIS (data pribadi, pendidikan, PA, PDR, riwayat jabatan, pengalaman kerja).
 library;
 
 import 'package:get/get.dart' show Trans;
@@ -73,49 +73,6 @@ class InfPdr {
       };
 }
 
-/// Hasil assessment (Informance Assesment). Hanya dibaca.
-class InfAssessment {
-  InfAssessment({this.year, this.summary, this.leadership, this.motivation, this.social, this.caring, this.fallback = const {}});
-
-  final String? year;
-  final String? summary;
-  final String? leadership;
-
-  /// Motivasi berprestasi.
-  final String? motivation;
-
-  /// Kepribadian sosial.
-  final String? social;
-
-  /// Kepribadian peduli.
-  final String? caring;
-
-  /// 'leadership', 'motivation', 'social', 'caring' yang masih dummy.
-  final Set<String> fallback;
-
-  factory InfAssessment.fromJson(Map<String, dynamic> j) => InfAssessment(
-      year: j['year']?.toString(),
-      summary: j['summary'],
-      leadership: j['leadership'],
-      motivation: j['motivation'],
-      social: j['social'],
-      caring: j['caring'],
-      fallback: jsonFallback(j['fallback']));
-  Map<String, dynamic> toJson() =>
-      {'year': year, 'summary': summary, 'leadership': leadership, 'motivation': motivation, 'social': social, 'caring': caring, ...fallbackJson(fallback)};
-
-  List<(String, String?)> get items => [for (final (label, value, _) in fields) (label, value)];
-
-  /// (label, nilai, kunci fallback).
-  List<(String, String?, String)> get fields => [
-        ('Summary', summary, 'summary'),
-        ('Leadership'.tr, leadership, 'leadership'),
-        ('Achievement motivation'.tr, motivation, 'motivation'),
-        ('Social personality'.tr, social, 'social'),
-        ('Caring personality'.tr, caring, 'caring'),
-      ];
-}
-
 class InfEmployee {
   InfEmployee({
     required this.nik,
@@ -124,9 +81,14 @@ class InfEmployee {
     this.locationName,
     this.age,
     this.joined,
+    this.joinDate,
+    this.birthPlace,
+    this.birthDate,
+    this.level,
+    this.employmentType,
+    this.ptkp,
     this.pa = const {},
     this.pdr = const [],
-    this.assessments = const [],
     this.jobs = const [],
     this.education = const [],
     this.experience = const [],
@@ -143,10 +105,18 @@ class InfEmployee {
   /// Tanggal pertama bergabung "YYYY-MM".
   final String? joined;
 
+  /// Data pribadi Facecard HRIS. [birthDate] dan [joinDate] "YYYY-MM-DD"; [level] "A1 - NON STAFF";
+  /// [ptkp] hanya untuk kartu sendiri atau pemegang menu Facecard HRIS.
+  final String? joinDate;
+  final String? birthPlace;
+  final String? birthDate;
+  final String? level;
+  final String? employmentType;
+  final String? ptkp;
+
   /// Grade performance appraisal per tahun ("B+").
   final Map<String, String> pa;
   final List<InfPdr> pdr;
-  final List<InfAssessment> assessments;
 
   /// Riwayat jabatan, terbaru dulu.
   final List<InfHistory> jobs;
@@ -167,9 +137,14 @@ class InfEmployee {
         locationName: j['location_name'],
         age: jsonOpt<int>(j, 'age'),
         joined: j['joined'],
+        joinDate: j['join_date'],
+        birthPlace: j['birth_place'],
+        birthDate: j['birth_date'],
+        level: j['level'],
+        employmentType: j['employment_type'],
+        ptkp: j['ptkp'],
         pa: (j['pa'] as Map? ?? {}).map((k, v) => MapEntry(k.toString(), v.toString())),
         pdr: jsonList(j['pdr'], InfPdr.fromJson),
-        assessments: jsonList(j['assessments'], InfAssessment.fromJson),
         jobs: jsonList(j['jobs'], InfHistory.fromJson),
         education: jsonList(j['education'], InfHistory.fromJson),
         experience: jsonList(j['experience'], InfHistory.fromJson),
@@ -184,9 +159,14 @@ class InfEmployee {
         'location_name': locationName,
         'age': age,
         'joined': joined,
+        'join_date': joinDate,
+        'birth_place': birthPlace,
+        'birth_date': birthDate,
+        'level': level,
+        'employment_type': employmentType,
+        'ptkp': ptkp,
         'pa': pa,
         'pdr': [for (final p in pdr) p.toJson()],
-        'assessments': [for (final a in assessments) a.toJson()],
         'jobs': [for (final h in jobs) h.toJson()],
         'education': [for (final h in education) h.toJson()],
         'experience': [for (final h in experience) h.toJson()],

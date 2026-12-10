@@ -25,6 +25,7 @@ class TrnTalentDevelopmentActualReviewResource extends JsonResource
 			'people_comment' => (string)$this->people_comment,
 			'review' => (string)$this->review,
 			'last_ip_address' => (string)$this->last_ip_address,
+			'creator_nik' => (string)$this->created_by,
 			'creator_name' => $creator_name,
 			'creator_job_title' => $creator_job_title,
 			'created_at' => (string)$this->created_at,

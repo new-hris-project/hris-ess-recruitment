@@ -320,7 +320,7 @@ class TransactionNotificationService
 		$first = Carbon::parse($dates[0]);
 		$last = Carbon::parse(end($dates));
 		$range = $this->range($first, $last);
-		$consecutive = (int)$first->diffInDays($last) + 1 === count($dates);
+		$consecutive = (int) abs($first->diffInDays($last)) + 1 === count($dates);
 		return $consecutive ? $range : count($dates) . " hari, $range";
 	}
 

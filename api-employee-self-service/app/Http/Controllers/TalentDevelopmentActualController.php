@@ -7,7 +7,6 @@ use App\Http\Requests\TalentDevelopmentActualRequest;
 use App\Http\Resources\TrnTalentDevelopmentActualResource;
 use App\Http\Resources\TrnTalentDevelopmentResource;
 use App\Models\BiodataModel;
-use App\Models\Roles00TdModel;
 use App\Models\TrnPenilaianModel;
 use App\Models\TrnTalentDevelopmentActualFileModel;
 use App\Models\TrnTalentDevelopmentActualModel;
@@ -209,7 +208,7 @@ class TalentDevelopmentActualController extends BaseController
 
 	public function is_roles_00(string $nik): bool
 	{
-		return Roles00TdModel::where('nik', $nik)->exists();
+		return app(\App\Services\ViewAllRoles::class)->talentDevelopment((string) $nik);
 	}
 
 	/**
@@ -233,14 +232,18 @@ class TalentDevelopmentActualController extends BaseController
 	public function get_data_sync_td_new(Request $request, $ids, array $target_id = [], array $actual_id = [], array $review_id = [], array $penilaian_id = [], $last_sync = "")
 	{
 		// informance filtered on tgl_selesai, but that column does not exist in trn_talent_development
-		$td = TrnTalentDevelopmentModel::with(['tdTargets.tdActuals.tdActualReviews', 'penilaian'])->whereHas('tdTargets', function ($query) use ($target_id) {
+		$rated = TrnPenilaianModel::available();
+		$td = TrnTalentDevelopmentModel::with($rated ? ['tdTargets.tdActuals.tdActualReviews', 'penilaian'] : ['tdTargets.tdActuals.tdActualReviews'])->where(function ($q) use ($target_id, $actual_id, $review_id, $penilaian_id, $rated) {
+		$q->whereHas('tdTargets', function ($query) use ($target_id) {
 			$query->whereNotIn('id', $target_id);
 		})->orWhereHas('tdTargets.tdActuals', function ($query) use ($actual_id) {
 			$query->whereNotIn('id', $actual_id);
 		})->orWhereHas('tdTargets.tdActuals.tdActualReviews', function ($query) use ($review_id) {
 			$query->whereNotIn('id', $review_id);
-		})->orWhereHas('penilaian', function ($query) use ($penilaian_id) {
+		});
+		if ($rated) $q->orWhereHas('penilaian', function ($query) use ($penilaian_id) {
 			$query->whereNotIn('id', $penilaian_id);
+		});
 		})->get();
 
 		$tdIds = $td->pluck('id')->toArray();
@@ -266,7 +269,7 @@ class TalentDevelopmentActualController extends BaseController
 		$token = $request->bearerToken();
 		$user_nik = $this->getNik($token);
 
-		$roles_00 = Roles00TdModel::where('nik', $user_nik)->first();
+		$roles_00 = app(\App\Services\ViewAllRoles::class)->talentDevelopment((string) $user_nik);
 
 		$builder = $this->td_builder($user_nik, $roles_00);
 
@@ -351,7 +354,7 @@ class TalentDevelopmentActualController extends BaseController
 	{
 		$user_nik = (string)$this->getNik($request->bearerToken());
 
-		$data = $this->with_entries($this->visible_td_builder($user_nik)->with('penilaian'))->map(function ($td) {
+		$data = $this->with_entries($this->with_ratings($this->visible_td_builder($user_nik)))->map(function ($td) {
 			$header = $this->td_header($td);
 
 			return [
@@ -366,7 +369,7 @@ class TalentDevelopmentActualController extends BaseController
 				"jabatan_staff" => $this->null_if_empty($header["jabatan_staff"]),
 				"nik_leader" => $header["nik_leader"],
 				"nama_leader" => $header["nama_leader"],
-				"penilaian" => $td->penilaian->sortByDesc('actual_date')->map(fn($p) => $this->penilaian_row($p))->values(),
+				"penilaian" => $this->ratings($td)->sortByDesc('actual_date')->map(fn($p) => $this->penilaian_row($p))->values(),
 				"talent_development_targets" => $td->tdTargets->map(fn($target) => $this->td_target_item($td, $target))->values(),
 			];
 		})->values();
@@ -511,16 +514,27 @@ class TalentDevelopmentActualController extends BaseController
 	}
 
 	/** GET /penilaian/{id} — ratings of one talent development, newest first. 403 when it is not visible. */
+	/** the ratings only when their table exists (TrnPenilaianModel::available) */
+	private function with_ratings($builder)
+	{
+		return TrnPenilaianModel::available() ? $builder->with('penilaian') : $builder;
+	}
+
+	private function ratings($td)
+	{
+		return $td->relationLoaded('penilaian') ? $td->penilaian : collect();
+	}
+
 	public function get_penilaian_by_id(Request $request, $id)
 	{
 		$user_nik = (string)$this->getNik($request->bearerToken());
-		$td = $this->visible_td_builder($user_nik)->with('penilaian')->whereKey($id)->first();
+		$td = $this->with_ratings($this->visible_td_builder($user_nik))->whereKey($id)->first();
 		if (!$td) {
 			if (!TrnTalentDevelopmentModel::whereKey($id)->exists()) return $this->jsonFalse(__('domain.talent_development_value_not_found_a18a9b', ['arg1' => ($id)]), 404);
 			return $this->jsonFalse(__('domain.you_can_t_see_talent_development_value_0c13c2', ['arg1' => ($id)]), 403);
 		}
 
-		$data = $td->penilaian->sortByDesc('actual_date')->map(fn($p) => $this->penilaian_row($p))->values();
+		$data = $this->ratings($td)->sortByDesc('actual_date')->map(fn($p) => $this->penilaian_row($p))->values();
 		return $this->jsonTrue(["data" => $data, "message" => __('domain.get_penilaian_successfully_151031')]);
 	}
 

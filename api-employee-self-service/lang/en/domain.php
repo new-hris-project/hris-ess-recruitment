@@ -803,6 +803,7 @@ return [
     'payslip_loaded' => 'Payslip loaded',
     'payslip_not_found' => 'Payslip not found',
     'payslip_not_available' => 'The payslip cannot be shown right now. Please try again later.',
+    'face_card_not_available' => 'The Face Card cannot be shown right now. Please try again later.',
     'mass_leave_date_chosen' => 'The date :arg1 is mass leave (:arg2), which does not deduct your annual leave. Please remove it from your leave request.',
     'exit_clearance_is_not_available_right_now_e7c4a1' => 'Exit clearance is not available right now. Please try again later.',
     'exit_clearance_activity_submitted_5e1b7c' => 'The activity is submitted.',

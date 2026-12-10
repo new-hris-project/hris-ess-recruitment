@@ -139,7 +139,7 @@ class BaseController extends Controller
 			$start_date = Carbon::createFromFormat('Y-m-d', $input['start_date'], resolve('app_timezone'));
 			$end_date = Carbon::createFromFormat('Y-m-d', $input['end_date'], resolve('app_timezone'));
 			if ($start_date !== false && $end_date !== false) {
-				$yearDiff = $start_date->diffInDays($end_date);
+				$yearDiff = (int) abs($start_date->diffInDays($end_date));
 				if ($yearDiff > 365) {
 					$this->jsonFalse("Filter tidak boleh melebihi 1 tahun");
 				} else {

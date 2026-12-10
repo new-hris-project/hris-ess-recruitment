@@ -38,14 +38,13 @@ class PendingItem {
   PendingItem failed(String? message) => PendingItem(id: id, type: type, action: action, refId: refId, label: label, key: key, error: message);
 }
 
-/// Paket data yang bisa diunduh, urutan dan isi sama dengan Informance `SyncronizeController.initSync`
-/// (tanpa Knowledge dan Notes: tidak ada layarnya di redesign). Employees dan Job History selalu ikut
+/// Paket data yang bisa diunduh, urutan sama dengan Informance `SyncronizeController.initSync`
+/// (tanpa Knowledge dan Notes: tidak ada layarnya di redesign; tanpa Assessment: Face Card mengikuti Facecard HRIS). Employees dan Job History selalu ikut
 /// (forceDownload). Paket foto ditampilkan dengan jumlah foto. Diunduh berurutan sesuai urutan di sini.
 enum SyncPart {
   employees('Employees', 'People on Face Card: name, position, location', always: true),
   jobHistory('Job history', 'Positions over the years', always: true),
   pdr('PDR', 'Performance review results'),
-  assessment('Assessment', 'Assessment summaries'),
   experience('Job experience', 'Work before joining'),
   education('Education', 'Schools and majors'),
   pa('PA', 'Performance appraisal per year'),

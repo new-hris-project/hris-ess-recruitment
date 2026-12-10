@@ -154,7 +154,7 @@ class ActivityController extends BaseController
 								$time1 = Carbon::createFromFormat('H:i:s', $trn->time_in);
 								$time2 = Carbon::createFromFormat('H:i:s', $trn->time_out);
 
-								if ($time1->diffInMinutes($time2) >= 240) {
+								if ((int) abs($time1->diffInMinutes($time2)) >= 240) {
 									$status = "Present";
 									$this->present += 1;
 								} else {
@@ -429,7 +429,7 @@ class ActivityController extends BaseController
 					} else if ($act->kategori == "izin") {
 						if ($act->is_izin_time == 1) {
 							// Hourly permit counts as present if worked at least 4 hours (same as team_activity)
-							if (isset($activity->time_in) && (!isset($activity->time_out) || Carbon::parse($activity->time_in)->diffInMinutes(Carbon::parse($activity->time_out)) >= $this->waktu_masuk)) {
+							if (isset($activity->time_in) && (!isset($activity->time_out) || (int) abs(Carbon::parse($activity->time_in)->diffInMinutes(Carbon::parse($activity->time_out))) >= $this->waktu_masuk)) {
 								$status = "on_time";
 							} else {
 								$status = "absent";

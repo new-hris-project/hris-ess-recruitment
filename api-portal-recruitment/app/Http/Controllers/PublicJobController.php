@@ -54,7 +54,7 @@ class PublicJobController extends BaseController
 			->where('r.is_rahasia', 0)
 			->where('r.is_diiklankan', 1)
 			->selectRaw('v.id, v.job_id, r.kode, r.canceled_at, r.closed_at, r.jumlah_kebutuhan, r.kode_tipe_karyawan, tk.nama AS tipe_karyawan_nama, r.durasi_bulan,'
-				. " mp.kode AS posisi_kode, COALESCE(NULLIF(TRIM(d.alias), ''), mp.nama) AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
+				. " mp.kode AS posisi_kode, mp.nama AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
 				. ' l.kode AS lokasi_kode, l.nama AS lokasi_nama, lg.kode AS lokasi_grup_kode, lg.nama AS lokasi_grup_nama,'
 				. ' kt.kode AS kota_kode, kt.nama AS kota_nama, pv.kode AS provinsi_kode, pv.nama AS provinsi_nama,'
 				. ' v.kode_perusahaan, vp.nama AS perusahaan_nama, vg.kode AS grup_bisnis_kode, vg.nama AS grup_bisnis_nama,'

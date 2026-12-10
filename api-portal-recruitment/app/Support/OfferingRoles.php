@@ -153,21 +153,9 @@ class OfferingRoles
 			->join($prefix . resolve('db_hr_transaksi') . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
 			->join($prefix . resolve('db_hr_master') . 'mst_posisi as m', 'm.kode', '=', 'p.kode_posisi')
 			->where('d.id', $soDetailId)
-			->selectRaw("COALESCE(NULLIF(TRIM(d.alias), ''), m.nama) AS nama")->value('nama');
+			->value('m.nama');
 	}
 
-	/** The alias of a slot, only when the slot is of that position (mst_posisi.kode); null when it has none or is another position. */
-	public static function aliasOfSlot(?int $soDetailId, ?string $kodePosisi): ?string
-	{
-		if (!$soDetailId || !$kodePosisi) return null;
-		$prefix = resolve('db_prefix');
-
-		$alias = DB::table($prefix . resolve('db_hr_master') . 'mst_struktur_organisasi_detail as d')
-			->join($prefix . resolve('db_hr_transaksi') . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->where('d.id', $soDetailId)->where('p.kode_posisi', $kodePosisi)->value('d.alias');
-
-		return trim((string) $alias) !== '' ? trim($alias) : null;
-	}
 
 	/** Name of the position a NIK currently holds (the lowest slot id if several), or null. */
 	public static function positionNameOfNik(string $nik): ?string

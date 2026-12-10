@@ -113,7 +113,7 @@ class RequestApprovalDescriber
         if ($first->isSameDay($last)) {
             return $first->translatedFormat('j M Y');
         }
-        $consecutive = (int) $first->diffInDays($last) + 1 === count($dates);
+        $consecutive = (int) abs($first->diffInDays($last)) + 1 === count($dates);
 
         return $first->translatedFormat('j M Y').' - '.$last->translatedFormat('j M Y').($consecutive ? '' : ' ('.$this->text('days', $locale, ['count' => count($dates)]).')');
     }

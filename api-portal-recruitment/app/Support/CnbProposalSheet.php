@@ -490,7 +490,7 @@ class CnbProposalSheet
 			->leftJoin($hrMaster . 'mst_department as md', 'md.kode', '=', 'dep.kode_department')
 			->leftJoin($hrMaster . 'mst_lokasi as ml', 'ml.kode', '=', 'dep.kode_lokasi')
 			->where('d.id', $ptk->id_struktur_organisasi_detail)
-			->first(['p.kode_posisi', DB::raw("COALESCE(NULLIF(TRIM(d.alias), ''), mp.nama) as posisi"), 'dep.kode_department', 'md.nama as department', 'dep.kode_lokasi', 'ml.nama as lokasi']) : null;
+			->first(['p.kode_posisi', 'mp.nama as posisi', 'dep.kode_department', 'md.nama as department', 'dep.kode_lokasi', 'ml.nama as lokasi']) : null;
 		$tipe = $ptk?->kode_tipe_karyawan;
 		$pair = fn(?string $kode, ?string $nama): ?array => $kode ? ['kode' => $kode, 'nama' => $nama] : null;
 

@@ -102,10 +102,18 @@ class _JobRow extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: 12.sp),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: appSurfaceMuted))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Pesan error server bisa panjang: tampil di bawah nama paket, bukan di samping (dulu menekan nama paket jadi vertikal).
         Row(children: [
           Expanded(child: Text(label, style: AppText.bodyStrong)),
-          Text(detail == null ? text : '$text · $detail', style: AppText.caption.copyWith(color: color)),
+          if (state != JobState.failed && detail != null)
+            Flexible(child: Text('$text · $detail', style: AppText.caption.copyWith(color: color), textAlign: TextAlign.end))
+          else
+            Text(text, style: AppText.caption.copyWith(color: color)),
         ]),
+        if (state == JobState.failed && detail != null) ...[
+          SizedBox(height: 4.sp),
+          Text(detail!, style: AppText.caption.copyWith(color: color), maxLines: 3, overflow: TextOverflow.ellipsis),
+        ],
         if (state == JobState.running && progress != null) ...[
           SizedBox(height: 8.sp),
           ClipRRect(

@@ -3,6 +3,14 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> id = {
+  // Face Card mengikuti Facecard HRIS (10-12-2026)
+  'Employee personal data': 'Data pribadi karyawan',
+  'Join date': 'Tanggal bergabung',
+  'Job title': 'Jabatan',
+  'Employment type': 'Tipe karyawan',
+  'Birth place & date': 'Tempat & tanggal lahir',
+  'PTKP status': 'Status PTKP',
+  'Gol @value': 'Gol @value',
   '@label, @badge new': '@label, @badge baru',
   'Close': 'Tutup',
   'Show password': 'Tampilkan kata sandi',
@@ -453,9 +461,13 @@ const Map<String, String> id = {
   'Logged by': 'Dicatat oleh',
   '@historyCount entries · @value reviewed': '@historyCount entri · @value sudah ditinjau',
   'Nothing logged yet.': 'Belum ada yang dicatat.',
+  '@n entries · last @date': '@n entri · terakhir @date',
+  'you can log too': 'Anda juga bisa mencatat',
   'Add photo': 'Tambah foto',
   'At least 1, up to @maxPhotos': 'Minimal 1, maksimal @maxPhotos',
   'Log progress': 'Catat progres',
+  "Couldn't load the photos": 'Foto gagal dimuat',
+  "Log today's progress": 'Catat progres hari ini',
   'Save progress': 'Simpan progres',
   'Date': 'Tanggal',
   'Change': 'Ubah',
@@ -2351,4 +2363,7 @@ const Map<String, String> id = {
   'Your interview with the employee. The employee answers their own part separately.': 'Interview Anda dengan karyawan. Karyawan mengisi bagiannya sendiri secara terpisah.',
   "Couldn't load your tasks": 'Tugas Anda tidak bisa dimuat',
   "Couldn't save. Try again.": 'Tidak bisa disimpan. Coba lagi.',
+  'Not reviewed yet': 'Belum direview',
+  'Programs from HR show here once HR adds you.': 'Program dari HR tampil di sini setelah HR menambahkan Anda.',
+  'You have no IDP or Talent Development program yet.': 'Anda belum memiliki program IDP atau Talent Development.',
 };

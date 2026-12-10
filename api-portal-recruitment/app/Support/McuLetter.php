@@ -86,7 +86,7 @@ class McuLetter
 		$namaPerusahaan = mb_strtoupper((string) DB::table($hrMaster . 'mst_perusahaan')->where('kode', $kodePerusahaan)->value('nama'));
 		$kop = MstKopSuratModel::with('logo')->where('kode_perusahaan', $kodePerusahaan)->first();
 
-		$age = $detail->tanggal_lahir->diffInYears($mcu->tanggal ?? now(resolve('app_timezone')));
+		$age = (int) abs($detail->tanggal_lahir->diffInYears($mcu->tanggal ?? now(resolve('app_timezone'))));
 		$template = MstMcuTemplateModel::forTalentRequest($candidate->kode_talent_request);
 
 		$nikRecruiter = TrnJobVacancyModel::where('kode_talent_request', $candidate->kode_talent_request)->value('nik_recruiter');

@@ -40,7 +40,7 @@ class ReportTo
 		return null;
 	}
 
-	/** The superiors of a slot, nearest first, as ['id', 'grup', 'nama' (alias, else the position name)]. */
+	/** The superiors of a slot, nearest first, as ['id', 'grup', 'nama' (the position name; a slot alias is not shown, the user 10-12-2026)]. */
 	private static function chainAbove(int $slotId): array
 	{
 		$prefix = resolve('db_prefix');
@@ -50,7 +50,7 @@ class ReportTo
 			->leftJoin($trn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
 			->leftJoin($master . 'mst_posisi as m', 'm.kode', '=', 'p.kode_posisi')
 			->where('d.id', $id)
-			->first(['d.id', 'd.id_so_detail', 'd.kode_group_tingkat_jabatan', 'd.alias', 'm.nama']);
+			->first(['d.id', 'd.id_so_detail', 'd.kode_group_tingkat_jabatan', 'm.nama']);
 
 		$chain = [];
 		$seen = [$slotId => true];
@@ -59,7 +59,7 @@ class ReportTo
 			$seen[$parent] = true;
 			$row = $read((int) $parent);
 			if (!$row) break;
-			$chain[] = ['id' => (int) $row->id, 'grup' => $row->kode_group_tingkat_jabatan, 'nama' => filled($row->alias) ? $row->alias : $row->nama];
+			$chain[] = ['id' => (int) $row->id, 'grup' => $row->kode_group_tingkat_jabatan, 'nama' => $row->nama];
 			$parent = $row->id_so_detail;
 		}
 

@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
         app()->instance('db_hr_transaksi', getenv('DB_HR_TRANSAKSI_DATABASE').'.');
         app()->instance('db_talent_acquisition', getenv('DB_DATABASE').'.');
         app()->instance('db_psikotes', getenv('DB_PSIKOTES_DATABASE').'.');
-        app()->instance('db_informance', getenv('DB_INFORMANCE_DATABASE').'.');
+        // informance is gone (the user, 10-12-2026): IDP / Talent Development live in talent_development, "see all" in HRIS User Group
         app()->instance('db_ess_mst', getenv('DB_ESS_MASTER_DATABASE').'.');
         app()->instance('db_ess_trn', getenv('DB_ESS_TRANSACTION_DATABASE').'.');
         // Tanpa nilai di .env nama DB kosong ("u1043214_.trn_talent_request"), jadi pakai nama standar

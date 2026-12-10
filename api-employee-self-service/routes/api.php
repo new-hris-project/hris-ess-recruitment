@@ -174,6 +174,9 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::get('/team_activity', [ActivityController::class, 'team_activity']);
 
 		#### My Team ####
+		// Face Card from HRIS, no longer the informance database (the user, 10-12-2026)
+		Route::get('/face_card', [\App\Http\Controllers\FaceCardController::class, 'index']);
+		Route::get('/face_card/{nik}', [\App\Http\Controllers\FaceCardController::class, 'show'])->whereAlphaNumeric('nik');
 		Route::get('/basic_info', [SyncController::class, 'basic_info']);
 		Route::get('/pdr/{nik}', [SyncController::class, 'pdr_nik']);
 		Route::get('/pa_point_by_nik/{nik}', [SyncController::class, 'pa_point_by_nik']);

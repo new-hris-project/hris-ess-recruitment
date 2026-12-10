@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:mobile_employee_self_service/redesign/helper/client_api.dart';
 import 'package:mobile_employee_self_service/redesign/helper/parse_helper.dart';
@@ -45,40 +47,65 @@ class InformanceOnlineApi {
     return mapper.onlineTalent(targets: [...mine, for (final t in theirs) ...t], programs: led, actuals: actuals);
   }
 
-  // ---- Face Card (Informance TeamController.getEmpOnline / selectEmployee / getUserPDR / getUserPA / getUserAssesment) ----
+  // ---- Face Card: Facecard HRIS lewat api-ess `GET face_card` (bukan database informance; pengguna 10-12-2026) ----
 
-  /// Daftar Face Card: `POST sync/employee_new {niks: []}` (Informance getEmpOnline). Diri sendiri dan yang
-  /// `allow_access` false dibuang di InformanceStore.searchEmployees, sama untuk offline dan online.
-  Future<List<InfEmployee>> employees() async {
-    final body = await post('/sync/employee_new', {'niks': []});
-    return mapper.employees(employees: body['data'] is List ? body['data'] as List : const []);
-  }
+  /// Daftar Face Card: `GET face_card?part=employees`, semua yang boleh dilihat (HRIS: menu Facecard = semua,
+  /// selain itu diri sendiri dan bawahan). Diri sendiri dibuang di InformanceStore.searchEmployees.
+  Future<List<InfEmployee>> employees() async => mapper.employees(employees: await getList('/face_card', {'part': 'employees'}));
 
-  /// Face Card satu orang: `employee/{nik}`, `basic_info` (riwayat jabatan, pengalaman, pendidikan), `pdr/{nik}`,
-  /// `pa_point_by_nik/{nik}`, `assessment/{nik}`. Null kalau server tidak mengenal orang ini.
-  Future<InfEmployee?> employee(String nik) async {
-    final r = await Future.wait([
-      get('/employee/$nik', const {}),
-      get('/basic_info', {'nik': nik}),
-      getList('/pdr/$nik', const {}),
-      getList('/pa_point_by_nik/$nik', const {}),
-      getList('/assessment/$nik', const {}),
-    ]);
-    final row = (r[0] as Map)['data'];
-    if (row is! Map || asString(row['nik']) == null) return null;
-    final basic = (r[1] as Map)['data'] is Map ? (r[1] as Map)['data'] as Map : const {};
+  /// Face Card satu orang: `GET face_card/{nik}` (employee, job_history, education, experience, pa, pdr).
+  /// Null kalau server tidak mengenal orang ini.
+  Future<InfEmployee?> employee(String nik) async => cardOf(nik, (await get('/face_card/$nik', const {}))['data']);
+
+  /// Face Card dari jawaban `face_card/{nik}`; dipisah supaya bisa diuji tanpa server.
+  InfEmployee? cardOf(String nik, dynamic data) {
+    if (data is! Map || data['employee'] is! Map) return null;
     List listOf(dynamic v) => v is List ? v : const [];
     final people = mapper.employees(
-      employees: [row],
-      jobs: listOf(basic['job_history']),
-      experience: listOf(basic['job_experience']),
-      education: listOf(basic['education']),
-      pdr: r[2] as List,
-      pa: r[3] as List,
-      assessments: r[4] as List,
+      employees: [
+        {...data['employee'] as Map, 'nik': nik}
+      ],
+      jobs: listOf(data['job_history']),
+      experience: listOf(data['experience']),
+      education: listOf(data['education']),
+      pdr: listOf(data['pdr']),
+      pa: listOf(data['pa']),
     );
     return people.isEmpty ? null : people.first;
   }
+
+  // ---- Foto entri (Online mode): `photo_urls` dari `*_actual_new` ----
+
+  final _photos = <String, Future<String?>>{};
+
+  /// Satu foto entri sebagai base64, disimpan di memori selama aplikasi terbuka. Alamat dari server dipakai mulai
+  /// `idp_actual_photo/...` / `talent_development_actual_photo/...` dengan base URL aplikasi, sehingga APP_URL server
+  /// yang keliru tidak berpengaruh. Null = gagal (tidak disimpan, dicoba lagi saat dibuka lagi).
+  Future<String?> photo(String url) => _photos[url] ??= _fetchPhoto(url).then((v) {
+        if (v == null) _photos.remove(url);
+        return v;
+      });
+
+  static String photoPath(String url) {
+    for (final key in const ['/idp_actual_photo/', '/talent_development_actual_photo/']) {
+      final i = url.indexOf(key);
+      if (i >= 0) return url.substring(i);
+    }
+    return url;
+  }
+
+  Future<String?> _fetchPhoto(String url) async {
+    try {
+      final res = await ClientApi().dio.get<List<int>>(photoPath(url), options: Options(responseType: ResponseType.bytes));
+      final bytes = res.data;
+      return bytes == null || bytes.isEmpty ? null : base64Encode(bytes);
+    } on DioException {
+      return null;
+    }
+  }
+
+  /// Lupakan foto di memori (ganti user / Online mode dimatikan).
+  void clearPhotos() => _photos.clear();
 
   /// `data` dari satu GET (amplop `{success, message, data}`).
   Future<List> getList(String path, Map<String, dynamic> query) async {

@@ -51,7 +51,7 @@ class TrnIDPTargetResource extends JsonResource
 			"allow_mentor" => $this->allow_mentor == 1 ? true : false,
 			"allow_mentee" => $this->allow_mentee == 1 ? true : false,
 			"allow_pic" => $this->allow_pic == 1 ? true : false,
-			"idp_actuals" => $this->idpactuals ? $this->idpactuals->map(fn($value) => new TrnIDPActualResource($value, $this->nik_leader, $this->nik_staff, $this->nik_pic)) : [],
+			"idp_actuals" => $this->idpActuals ? $this->idpActuals->map(fn($value) => new TrnIDPActualResource($value, $this->nik_leader, $this->nik_staff, $this->nik_pic)) : [],
 		];
 	}
 }

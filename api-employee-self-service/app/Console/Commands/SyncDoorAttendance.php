@@ -38,9 +38,9 @@ class SyncDoorAttendance extends Command
 			// Checked before reading, so it is reported even when this run then fails; once per stale period, not every minute.
 			if (isset($mark) && !$dry_run && $started->timestamp - $mark > config('ess.door.stale_minutes') * 60
 				&& Cache::add('ess.door.stale_logged', true, config('ess.door.stale_minutes') * 60)) {
-				Log::error('Door sync is stale: no fully successful run since ' . Carbon::createFromTimestamp($mark)->toDateTimeString());
+				Log::error('Door sync is stale: no fully successful run since ' . Carbon::createFromTimestamp($mark, date_default_timezone_get())->toDateTimeString());
 			}
-			$since = (isset($mark) ? Carbon::createFromTimestamp($mark) : $started->copy())->subMinutes(config('ess.door.lookback_minutes'));
+			$since = (isset($mark) ? Carbon::createFromTimestamp($mark, date_default_timezone_get()) : $started->copy())->subMinutes(config('ess.door.lookback_minutes'));
 			// Never apply a scan from an earlier day: a corrected day must not be overwritten.
 			$since = $since->max(Carbon::today());
 

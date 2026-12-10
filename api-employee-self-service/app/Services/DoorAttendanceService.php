@@ -79,7 +79,7 @@ class DoorAttendanceService
 	 */
 	public function shouldNotify(Carbon $at, Carbon $now, bool $dry_run): bool
 	{
-		return !$dry_run && $at->diffInMinutes($now, false) <= config('ess.door.push_max_age_minutes');
+		return !$dry_run && (int) $at->diffInMinutes($now, false) <= config('ess.door.push_max_age_minutes');
 	}
 
 	/**

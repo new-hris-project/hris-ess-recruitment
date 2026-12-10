@@ -692,6 +692,21 @@ class OnboardingController extends BaseController
 	}
 
 	/** Name of a master row, or null. */
+	/**
+	 * The superior's title on the contract: the Report To slot of the offering letter when the superior is its holder, so both
+	 * letters name the same position (the user, 10-12-2026); else (HR picked someone else) the superior's own position.
+	 */
+	private function superiorTitle(TrnCandidateModel $candidate, string $nik): ?string
+	{
+		$ptkSlot = $candidate->kode_talent_request
+			? DB::table(\App\Support\TalentRequest::table())->where('kode', $candidate->kode_talent_request)->value('id_struktur_organisasi_detail')
+			: null;
+		$reportTo = \App\Support\ReportTo::slotFor($ptkSlot ? (int) $ptkSlot : null);
+		if ($reportTo && (string) $reportTo['nik'] === $nik && filled($reportTo['nama'])) return $reportTo['nama'];
+
+		return OfferingRoles::positionNameOfNik($nik);
+	}
+
 	private function nameOf(string $master, ?string $kode): ?string
 	{
 		return $kode ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . $master)->where('kode', $kode)->value('nama') : null;
@@ -776,7 +791,7 @@ class OnboardingController extends BaseController
 				'jabatan' => $position,
 				'grade' => $level,
 				'jabatan_grade' => $position ? trim($position . ($level ? " / $level" : '')) : $level,
-				'melapor_kepada' => $superior ? ['nik' => $superior->nik, 'nama' => $superior->nama, 'jabatan' => OfferingRoles::positionNameOfNik($superior->nik)] : null,
+				'melapor_kepada' => $superior ? ['nik' => $superior->nik, 'nama' => $superior->nama, 'jabatan' => $this->superiorTitle($candidate, $superior->nik)] : null,
 			],
 		];
 	}

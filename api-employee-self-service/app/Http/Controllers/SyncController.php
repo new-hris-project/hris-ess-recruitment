@@ -17,18 +17,9 @@ use App\Http\Resources\EmployeeResource;
 use App\Http\Resources\KnowledgeDetailResource;
 use App\Models\BiodataModel;
 use App\Models\PaPointModel;
-use App\Models\Roles00EmployeeModel;
-use App\Models\Roles00IDPModel;
-use App\Models\Roles00TdModel;
 use App\Models\TrnEducationModel;
 use App\Models\TrnIDPModel;
-use App\Models\TrnInspection01Model;
-use App\Models\TrnInspection02Model;
 use App\Models\TrnJobExperienceModel;
-use App\Models\TrnKnowledge01Model;
-use App\Models\TrnKnowledge02Model;
-use App\Models\TrnKnowledge03Model;
-use App\Models\TrnNotes01Model;
 use App\Models\TrnPDRModel;
 use App\Models\TrnTalentDevelopmentModel;
 use Carbon\Carbon;
@@ -94,7 +85,7 @@ class SyncController extends BaseController
 	{
 		$user_nik = $this->getNik(request()->bearerToken());
 
-		$roles = Roles00EmployeeModel::where('nik', $user_nik)->first();
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $user_nik);
 
 		if ($roles) {
 			$data = PaPointModel::get()->map(function ($item) {
@@ -138,7 +129,7 @@ class SyncController extends BaseController
 		//// add new nik from idp into $niks
 		//// prupose: to get the job history who not in user employee from idp data
 		#1 get data id_job_history_staff from idp
-		$roles_00 = Roles00IDPModel::where('nik', $nik)->first();
+		$roles_00 = app(\App\Services\ViewAllRoles::class)->idp((string) $nik);
 
 		if ($roles_00) {
 			// jobLeader / jobStaff / jobPic (informance) do not exist on the model; leader / staff / pic replace them
@@ -216,7 +207,7 @@ class SyncController extends BaseController
 		//// add new nik from idp into $niks
 		//// prupose: to get the job history who not in user employee from idp data
 		#1 get data id_job_history_staff from idp
-		$roles_00 = Roles00TdModel::where('nik', $nik)->first();
+		$roles_00 = app(\App\Services\ViewAllRoles::class)->talentDevelopment((string) $nik);
 
 		// informance filtered on tgl_selesai, but that column does not exist in trn_talent_development
 		if ($roles_00) {
@@ -260,7 +251,7 @@ class SyncController extends BaseController
 
 		$niks = isset($input['niks']) ? $input['niks'] : [];
 
-		$roles = Roles00EmployeeModel::where('nik', $nik)->first();
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $nik);
 
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
@@ -514,7 +505,7 @@ class SyncController extends BaseController
 	{
 		$user_nik = $this->getNik(request()->bearerToken());
 
-		$roles = Roles00EmployeeModel::where('nik', $user_nik)->first();
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $user_nik);
 
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
@@ -722,35 +713,12 @@ class SyncController extends BaseController
 		$token = $request->bearerToken();
 		$user_nik = $this->getNik($token);
 
-		$Knowledge01 = new TrnKnowledge01Model();
-		$Knowledge02 = new TrnKnowledge02Model();
-		$Knowledge03 = new TrnKnowledge03Model();
-
-		$knowledge_photo = 0;
-
-		// get knowledge
-		$id_knowledge = isset($input['id_knowledge']) ? $input['id_knowledge'] : false;
-		$knowledge = $Knowledge01->getDataSync($id_knowledge);
-		if (count($knowledge) > 0) {
-			foreach ($knowledge as $key => $value) {
-				$knowledge[$key]->detail_like_view = $Knowledge03->getData($value->id);
-				$knowledge[$key]->image = '';
-				$images = $Knowledge02->getData($value->id);
-				if (count($images) > 0) {
-					foreach ($images as $v) {
-						$base64Photo = $this->base64ImageWithId($v->knowledge_id_01, $v->file_path);
-						if ($base64Photo) $knowledge_photo += strlen(base64_decode($base64Photo));
-					}
-				}
-			}
-		}
-
 		// 01 get employee data
 		$param_emp = $input;
 		$param_emp['niks'] = isset($input['id_employee']) ? $input['id_employee'] : [];
 		$employees = $this->getDataNew($request, $param_emp, 'employees_and_others');
 
-		$roles = Roles00EmployeeModel::where('nik', $user_nik)->first();
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $user_nik);
 
 		// 02 get employee photo
 		$employees_photo = $this->storageData($employees, 'employee_photo', 'nik', true);
@@ -762,11 +730,11 @@ class SyncController extends BaseController
 
 		// 04 get education
 		$id_education = isset($input['id_education']) ? $input['id_education'] : [];
-		$education = $this->getEducationData($roles, (isset($roles) ? [] : $nik), $id_education);
+		$education = $this->getEducationData($roles, ($roles ? [] : $nik), $id_education);
 
 		// 05 get experience
 		$id_experience = isset($input['id_experience']) ? $input['id_experience'] : [];
-		$experience = $this->getJobExperienceData($roles, (isset($roles) ? [] : $nik), $id_experience);
+		$experience = $this->getJobExperienceData($roles, ($roles ? [] : $nik), $id_experience);
 
 		$nik_all = [];
 		foreach ($nik as $n) {
@@ -862,7 +830,7 @@ class SyncController extends BaseController
 			'experience' => $this->getByteSize($experience),
 			'pdr' => $this->getByteSize($pdr),
 			'assessment' => $this->getByteSize($assessment),
-			'knowledge' => $this->getByteSize($knowledge) + $knowledge_photo,
+			'knowledge' => 0, // informance only, gone (10-12-2026)
 			'idp' => $this->getByteSize($idp),
 			'idp_images_count' => isset($idp_actual_images) ? $idp_actual_images : 0,
 			'talent_development' => isset($td) ? $this->getByteSize($td) : 0,
@@ -1010,8 +978,8 @@ class SyncController extends BaseController
 	{
 		$input = $request->validated();
 
-		$roles = Roles00EmployeeModel::where('nik', $this->getNik($request->bearerToken()))->first();
-		$nik = isset($roles) ? [] : $this->getDataNew($request, $input, 'get_team');
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $this->getNik($request->bearerToken()));
+		$nik = $roles ? [] : $this->getDataNew($request, $input, 'get_team');
 
 		$data = $this->getEducationData($roles, $nik, $input['id']);
 
@@ -1025,8 +993,8 @@ class SyncController extends BaseController
 	{
 		$input = $request->validated();
 
-		$roles = Roles00EmployeeModel::where('nik', $this->getNik($request->bearerToken()))->first();
-		$nik = isset($roles) ? [] : $this->getDataNew($request, $input, 'get_team');
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $this->getNik($request->bearerToken()));
+		$nik = $roles ? [] : $this->getDataNew($request, $input, 'get_team');
 
 		$data = $this->getJobExperienceData($roles, $nik, $input['id']);
 
@@ -1052,8 +1020,8 @@ class SyncController extends BaseController
 	{
 		$input = $request->validated();
 
-		$roles = Roles00EmployeeModel::where('nik', $this->getNik($request->bearerToken()))->first();
-		$nik = isset($roles) ? [] : $this->getDataNew($request, $input, 'get_team');
+		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $this->getNik($request->bearerToken()));
+		$nik = $roles ? [] : $this->getDataNew($request, $input, 'get_team');
 
 		$data = $this->getPaPointData($nik, $input['id']);
 
@@ -1082,132 +1050,40 @@ class SyncController extends BaseController
 
 	public function notes(SyncTransactionRequest $request)
 	{
-		$input = $request->validated();
-		$user_nik = $this->getNik($request->bearerToken());
-
-		$data = TrnNotes01Model::with('files')->where('nik', $user_nik)->whereNotIn('id', $input["id"])->where('is_active', 1)->get()->map(function ($item) {
-
-			$image_base64 = [];
-
-			foreach ($item->files as $file) {
-				if (file_exists($file->file_path)) {
-					$image_base64[] = base64_encode(file_get_contents($file->file_path));
-				}
-			}
-
-			return [
-				"id" => (string)$item->id,
-				"notes" => $item->notes,
-				"publish_date" => $item->publish_date,
-				"image_base64" => $image_base64,
-			];
-		});
-
-		$res['total_data'] = count($data);
-		$res['data'] = $data;
+		// Notes, Knowledge and Inspection lived only in the informance database, which does not go to the new HRIS
+		// (the user, 10-12-2026); the new mobile app has no such screen. An old app version gets an empty list.
+		$res['data'] = [];
+		$res['total_data'] = 0;
 		$res['message'] = __('domain.sync_notes_successfully_655299');
 		return $this->jsonTrue($res);
 	}
 
 	public function knowledge(SyncKnowledgeRequest $request)
 	{
-		$input = $request->validated();
-
-		$Knowledge01 = new TrnKnowledge01Model();
-		$Knowledge02 = new TrnKnowledge02Model();
-		$Knowledge03 = new TrnKnowledge03Model();
-		$data = $Knowledge01->getDataSync($input["id"]);
-		if (count($data) > 0) {
-			foreach ($data as $key => $value) {
-				$detail = $Knowledge03->getData($value->id);
-				$detail_like_view = [];
-				if (count($detail) > 0) {
-					foreach ($detail as $v) {
-						array_push($detail_like_view, new KnowledgeDetailResource((object)$v));
-					}
-				}
-				$data[$key]->detail_like_view = $detail_like_view;
-				$data[$key]->image = '';
-				$images = $Knowledge02->getData($value->id);
-				if (count($images) > 0) {
-					foreach ($images as $v) {
-						$base64Photo = $this->base64ImageWithId($v->knowledge_id_01, $v->file_path);
-						$data[$key]->image = $base64Photo;
-					}
-				}
-			}
-		}
-
-		$res['total_data'] = count($data);
-		$res['data'] = $data;
+		// Notes, Knowledge and Inspection lived only in the informance database, which does not go to the new HRIS
+		// (the user, 10-12-2026); the new mobile app has no such screen. An old app version gets an empty list.
+		$res['data'] = [];
+		$res['total_data'] = 0;
 		$res['message'] = __('domain.sync_knowledge_successfully_e05ef8');
 		return $this->jsonTrue($res);
 	}
 
 	public function inspections(SyncInspectionRequest $request)
 	{
-		$input = $request->validated();
-		$data = [];
-		$ids = count($input['id']) > 0 ? $input['id'] : false;
-
-		$user_nik = $this->getNik($request->bearerToken());
-		if (count($input['locations']) > 0) {
-			// informance used getEmployeeAllowAccess($locations, $nik), a location-based access check built on the old
-			// hr_master structure (getData / getCurrentJob). The user's team from getDataNew replaces it.
-			$niks = [];
-			foreach ($this->getDataNew($request, $input, 'get_team') as $n) {
-				$niks[] = $n->resource->nik;
-			}
-			if (count($niks) > 0) {
-				$Inspection = new TrnInspection01Model();
-				$data = $Inspection->getDataSync($user_nik, $ids, $niks);
-				if (count($data) > 0) {
-					foreach ($data as $key => $value) {
-						$photos = TrnInspection02Model::where('inspection_id_01', $value->id)->get();
-						$data[$key]->has_photo = count($photos) > 0 ? true : false;
-					}
-				}
-			}
-		}
-
-		$res['data'] = $data;
-		$res['total_data'] = count($data);
+		// Notes, Knowledge and Inspection lived only in the informance database, which does not go to the new HRIS
+		// (the user, 10-12-2026); the new mobile app has no such screen. An old app version gets an empty list.
+		$res['data'] = [];
+		$res['total_data'] = 0;
 		$res['message'] = __('domain.sync_inspections_successfully_f6500b');
 		return $this->jsonTrue($res);
 	}
 
 	public function inspectionPhoto(SyncInspectionPhotoRequest $request)
 	{
-		$ids = $request->validated()['inspection_id_01'];
-		$data = [];
-
-		if (count($ids) > 0) {
-			$InspectionPhoto = new TrnInspection02Model();
-			$photos = $InspectionPhoto->getData($ids);
-			$dt = [];
-			if (count($photos) > 0) {
-				$id_01_arr = array_column($photos->toArray(), 'inspection_id_01');
-				$id_01_arr = array_unique($id_01_arr);
-				foreach ($id_01_arr as $v) {
-					$arr_photo = [];
-					foreach ($photos as $value) {
-						if ($value->inspection_id_01 == $v) {
-							$base64Photo = $this->base64ImageWithId($v, $value->file_path);
-							if ($base64Photo) {
-								array_push($arr_photo, $base64Photo);
-							}
-						}
-					}
-					$dt['inspection_id_01'] = $v;
-					$dt['photo'] = $arr_photo;
-					array_push($data, $dt);
-				}
-			}
-		}
-
-		$res['data'] = $data;
-		// informance's jsonTrueNew added total_data automatically
-		$res['total_data'] = count($data);
+		// Notes, Knowledge and Inspection lived only in the informance database, which does not go to the new HRIS
+		// (the user, 10-12-2026); the new mobile app has no such screen. An old app version gets an empty list.
+		$res['data'] = [];
+		$res['total_data'] = 0;
 		$res['message'] = __('domain.success_get_inspection_photo_02f5ae');
 		return $this->jsonTrue($res);
 	}

@@ -117,6 +117,9 @@ class HrisTransfer
 			'kode_tipe_karyawan' => $hrisType,
 			'tanggal_awal' => $start?->format('Y-m-d'),
 			'tanggal_akhir' => $end,
+			// the superior of the offer (Report To, editable in Edit Terms); HRIS uses it as the employee's direct superior
+			// once New Employee has that field (the user, 10-12-2026)
+			'nik_atasan' => $proposal?->nik_atasan,
 		];
 
 		$payload = ['employee_profile' => $profile];

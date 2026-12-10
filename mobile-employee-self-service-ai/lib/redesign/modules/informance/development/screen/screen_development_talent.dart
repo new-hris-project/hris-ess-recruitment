@@ -26,7 +26,7 @@ class ScreenTalentPost extends StatelessWidget {
         ]),
         children: [
           Text(e.text, style: AppText.body),
-          if (e.photos.isNotEmpty) ...[SizedBox(height: 10.sp), EssPhotoGrid(images: e.photos, onOpen: (i) => FileService.openBase64(e.photos, index: i))],
+          if (e.hasPhotos) ...[SizedBox(height: 10.sp), InfEntryPhotos(e)],
           EssSectionLabel('Comments · @commentsCount'.trWith({'commentsCount': '${e.comments.length}'})),
           if (e.comments.isEmpty) Text('No comments yet.'.tr, style: AppText.caption),
           for (final c in e.comments)
@@ -51,8 +51,8 @@ class ScreenTalentPost extends StatelessWidget {
   }
 }
 
-/// Lihat KPI seseorang: Face Card tab KPI (Informance PersonalDashboardMobileScreen dengan NIK-nya).
-void openPersonKpi(String nik) => openFaceCard(nik, tab: ControllerFaceCard.kpiTab);
+/// Lihat Face Card seseorang (KPI tidak ada lagi di Face Card: Face Card mengikuti Facecard HRIS, pengguna 10-12-2026).
+void openPersonFaceCard(String nik) => openFaceCard(nik);
 
 void openTalentRatings(String programId) => Get.to(() => ScreenTalentRatings(programId: programId));
 
@@ -81,7 +81,7 @@ class ScreenTalentRatings extends StatelessWidget {
           eyebrow: 'Talent Development · Penilaian'.tr.toUpperCase(),
           title: p.menteeName,
           subtitle: p.title,
-          bottom: Align(alignment: Alignment.centerLeft, child: EssHeaderPill(label: 'Lihat KPI'.tr, onTap: () => openPersonKpi(p.menteeNik))),
+          bottom: Align(alignment: Alignment.centerLeft, child: EssHeaderPill(label: 'Face Card'.tr, onTap: () => openPersonFaceCard(p.menteeNik))),
         ),
         bottomBar: EssBottomBar(children: [EssButton(label: 'Give your rating'.tr, onPressed: () => _give(p))]),
         children: [

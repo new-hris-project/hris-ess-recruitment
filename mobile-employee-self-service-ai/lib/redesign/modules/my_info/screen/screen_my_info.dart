@@ -7,6 +7,7 @@ import 'package:mobile_employee_self_service/redesign/modules/auth/model/model_u
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/controller/controller_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/shared/controller/informance_store.dart';
+import 'package:mobile_employee_self_service/redesign/modules/informance/shared/controller/informance_online.dart';
 import 'package:mobile_employee_self_service/redesign/modules/my_info/services/service_my_info.dart';
 import 'package:mobile_employee_self_service/redesign/modules/navigation/screen/screen_main.dart';
 import 'package:mobile_employee_self_service/redesign/utils/controller_utils.dart';
@@ -100,7 +101,7 @@ class _ScreenMyInfoState extends State<ScreenMyInfo> {
                 Text('MY INFO'.tr, style: AppText.eyebrow),
                 SizedBox(height: 2.sp),
                 Text(u?.nama ?? '-', style: AppText.display.copyWith(fontSize: 22.sp, fontWeight: FontWeight.w500)),
-                Text([u?.namaJabatan, if (u?.nik != null) 'NIK ${u!.nik}'].whereType<String>().join(' · '), style: AppText.label.copyWith(color: appOnDarkMuted)),
+                Text([u?.namaJabatan, if (u?.nik != null) 'NIK ${u!.nik}'].whereType<String>().where((x) => x.trim().isNotEmpty).join(' · '), style: AppText.label.copyWith(color: appOnDarkMuted)),
               ]),
             ),
           ]),
@@ -294,8 +295,26 @@ class _EduRow extends StatelessWidget {
 }
 
 /// IDP dan Talent saya dari data Informance di HP (data asli, bukan contoh).
-class _Development extends StatelessWidget {
+/// Online mode (bawaan): program IDP/Talent dibaca dari server saat My Info dibuka,
+/// tidak menunggu My Task dibuka lebih dulu.
+class _Development extends StatefulWidget {
   const _Development({super.key});
+
+  @override
+  State<_Development> createState() => _DevelopmentState();
+}
+
+class _DevelopmentState extends State<_Development> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !InformanceStore.to.onlineMode.value) return;
+      for (final k in ProgramKind.values) {
+        InformanceOnline.to.load(k);
+      }
+    });
+  }
 
   void _openMyTask(ProgramKind kind) {
     findOrPutController(() => ControllerMyTask()).setKind(kind);
@@ -306,21 +325,30 @@ class _Development extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = InformanceStore.to;
-    final programs = [
-      for (final k in ProgramKind.values)
-        if (store.myProgram(k) case final p?) p
-    ];
-    return _Section(
-      title: 'Development'.tr,
-      action: programs.isEmpty ? null : 'Open My Task'.tr,
-      onAction: programs.isEmpty ? null : () => _openMyTask(programs.first.kind),
-      children: [
-        if (programs.isEmpty)
-          Text('Your IDP and Talent Development show here after Download data.'.tr, style: AppText.label)
-        else
-          for (final p in programs) _ProgramCard(p: p, onTap: () => _openMyTask(p.kind)),
-      ],
-    );
+    return Obx(() {
+      final programs = [
+        for (final k in ProgramKind.values)
+          if (store.myProgram(k) case final p?) p
+      ];
+      final loading = store.onlineMode.value && InformanceOnline.to.loading.isNotEmpty;
+      return _Section(
+        title: 'Development'.tr,
+        action: programs.isEmpty ? null : 'Open My Task'.tr,
+        onAction: programs.isEmpty ? null : () => _openMyTask(programs.first.kind),
+        children: [
+          if (programs.isEmpty)
+            Text(
+                loading
+                    ? 'Loading...'.tr
+                    : store.needsDownload
+                        ? 'Your IDP and Talent Development show here after Download data.'.tr
+                        : 'You have no IDP or Talent Development program yet.'.tr,
+                style: AppText.label)
+          else
+            for (final p in programs) _ProgramCard(p: p, onTap: () => _openMyTask(p.kind)),
+        ],
+      );
+    });
   }
 }
 
