@@ -24,10 +24,11 @@ class CreateTalentRequestRequest extends FormRequest
 	 */
 	public function rules(): array
 	{
-		// "<connection>.<table>": the connection is named after the database without the prefix
-		$struktur_organisasi_detail = resolve('db_hr_master') . 'mst_struktur_organisasi_detail';
-		$biodata = resolve('db_hr_master') . 'mst_biodata';
-		$tipe_karyawan = resolve('db_hr_master') . 'mst_tipe_karyawan';
+		// "<connection>.<table>": full-api, the connection hr_master_2026 reads the HRIS copy (HRIS_CACHE_DATABASE, config/database.php);
+		// resolve('db_hr_master') is the database name now ("ess_hris_cache_api."), which is no connection: every PTK failed with a 500
+		$struktur_organisasi_detail = 'hr_master_2026.mst_struktur_organisasi_detail';
+		$biodata = 'hr_master_2026.mst_biodata';
+		$tipe_karyawan = 'hr_master_2026.mst_tipe_karyawan';
 
 		return [
 			'posisi_magang' => ['nullable', 'string', 'max:255'],
