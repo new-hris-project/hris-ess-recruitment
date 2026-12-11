@@ -84,7 +84,7 @@ class CandidateDetailRequest extends ApiRequest
 			'darurat_nama' => ['nullable', 'string', 'max:100'],
 			// HRIS takes only these relations for the emergency contact (UAT 2026-11-30: a "Rekan kerja" contact was left out of the draft)
 			'darurat_kode_hubungan' => ['nullable', 'string', $hubungan, Rule::in(\App\Support\HrisTransfer::emergencyRelationCodes())],
-			'darurat_no_hp' => ['nullable', 'string', 'max:20'],
+			'darurat_no_hp' => ['nullable', 'string', 'max:20', \App\Support\ContactFormat::phone()],
 			'darurat_alamat' => ['nullable', 'string', 'max:255'],
 		];
 	}
@@ -144,6 +144,12 @@ class CandidateDetailRequest extends ApiRequest
 			$ktp = $this->has('alamat_ktp') ? $this->input('alamat_ktp') : $stored?->alamat_ktp;
 			if ($same !== null && !filter_var($same, FILTER_VALIDATE_BOOLEAN) && blank($ktp)) {
 				$validator->errors()->add('alamat_ktp', 'The KTP address is required when it is not the same as the current address.');
+			}
+			// an Indonesian's KTP number is the 16-digit NIK (QA B32): what is sent over what is stored
+			$negara = $this->has('kewarganegaraan') ? $this->input('kewarganegaraan') : $stored?->kewarganegaraan;
+			$identitas = $this->has('no_identitas') ? $this->input('no_identitas') : $stored?->no_identitas;
+			if (($this->has('no_identitas') || $this->has('kewarganegaraan')) && !\App\Support\ContactFormat::isKtp($identitas, $negara)) {
+				$validator->errors()->add('no_identitas', \App\Support\ContactFormat::KTP_MESSAGE);
 			}
 			// the kecamatan in the kota in the provinsi in the negara: what is sent over what is stored
 			foreach (CandidateAddress::KINDS as $kind) {

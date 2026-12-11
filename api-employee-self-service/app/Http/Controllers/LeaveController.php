@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityModel;
 use App\Models\AgamaModel;
 use App\Models\BiodataModel;
+use App\Models\PlafonCutiModel;
 use App\Models\TrnActivityModel;
 use App\Models\TrnCutiDetailModel;
 use App\Models\TrnCutiImageModel;
@@ -501,6 +502,15 @@ class LeaveController extends BaseController
         ]);
     }
 
+    /** Saldo cuti karyawan: blok "leave" GET dashboard saja (HRIS Request Leave, karyawan yang dipilih HR; the user 10-12-2026). */
+    public function leave_summary(Request $request)
+    {
+        $nik = (string) $this->getNik($request->bearerToken());
+
+        $res["data"] = app(LeaveSaldoService::class)->block($nik);
+        $this->jsonTrue($res);
+    }
+
     public function get_leave_type(Request $request)
     {
 
@@ -553,12 +563,93 @@ class LeaveController extends BaseController
     {
         $nik = $this->getNik(request()->bearerToken());
 
+        $res["data"] = $this->leave_rows(fn ($q) => $q->where('nik', $nik));
+        $this->jsonTrue($res);
+    }
+
+    /**
+     * Semua pengajuan cuti/izin karyawan untuk HRIS Schedule Leave & Absence (the user, 10-12-2026): daftar yang sama dengan
+     * get_trn_leave (status, hari pinjam/potong gaji, penyetuju), untuk banyak karyawan, berikut nik. Hanya HRIS (X-Service-Key).
+     * nik: daftar NIK yang boleh dilihat user HRIS (data scope), kosong/null = semua; from/to: tanggal cuti yang beririsan.
+     */
+    public function hris_leave_list(Request $request)
+    {
+        $v = $request->validate([
+            'nik' => 'nullable|array|max:20000', 'nik.*' => 'string|max:30',
+            'from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from',
+        ]);
+        $niks = $v['nik'] ?? null;
+        $from = $v['from'];
+        $to = $v['to'];
+        $scope = function ($q, string $detail) use ($niks, $from, $to) {
+            if ($niks !== null) {
+                $q->whereIn('nik', $niks);
+            }
+            $q->whereHas($detail, fn ($d) => $d->whereBetween('date', [$from, $to]));
+        };
+
+        $res["data"] = $this->leave_rows(fn ($q) => $scope($q, 'cuti_detail'), fn ($q) => $scope($q, 'izin_detail'));
+        $this->jsonTrue($res);
+    }
+
+    /**
+     * POST hris/leave_balances {year, nik: []} (server HRIS, tanpa X-Nik): saldo cuti tahunan per karyawan dari plafon ESS,
+     * dihitung dengan LeaveSaldoService yang sama dengan mobile, jadi HRIS menampilkan angka yang sama (the user 11-12-2026).
+     * Satu baris per plafon yang mulai berlaku tahun [year]: nik, date, exp_date, amount, used, pending, borrowed, remainder,
+     * balance, is_expired. Karyawan tanpa plafon tahun itu tidak ada di hasil.
+     */
+    public function hris_leave_balances(Request $request)
+    {
+        $v = $request->validate([
+            'year' => 'required|integer|between:2000,2200',
+            'nik' => 'required|array|max:20000', 'nik.*' => 'string|max:30',
+        ]);
+        $saldo = app(LeaveSaldoService::class);
+        $have = PlafonCutiModel::whereIn('nik', $v['nik'])->whereYear('date', $v['year'])->distinct()->pluck('nik')->all();
+
+        $res["data"] = collect($have)->flatMap(fn ($nik) => $saldo->yearRows((string)$nik, (int)$v['year'])->map(fn ($p) => ["nik" => (string)$nik] + $p))->values()->all();
+        $this->jsonTrue($res);
+    }
+
+    /**
+     * Adjust Leave Entitlement HRIS (keputusan pengguna 11-12-2026): [days] hari ditambahkan ke kolom penyesuaian plafon cuti
+     * tahun [year] karyawan [nik] (minus = dikurangi; Unpost HRIS mengirim kebalikannya). Tidak ada validasi saldo: saldo boleh
+     * menjadi minus. Ditolak (422) bila karyawan belum punya plafon tahun itu (jalankan Annual Leave Posting dulu).
+     * Hasil: baris saldo tahun itu (sama dengan leave_balances).
+     */
+    public function hris_leave_adjust(Request $request)
+    {
+        $v = $request->validate([
+            'nik' => 'required|string|max:30',
+            'year' => 'required|integer|between:2000,2200',
+            'days' => 'required|integer|between:-999,999|not_in:0',
+        ]);
+        $done = DB::transaction(function () use ($v) {
+            // satu plafon per tahun; bila ada lebih dari satu, yang terbaru
+            $plafon = PlafonCutiModel::where('nik', $v['nik'])->whereYear('date', $v['year'])->orderByDesc('id')->lockForUpdate()->first();
+            if (!$plafon) return false;
+            $plafon->penyesuaian = (int)$plafon->penyesuaian + (int)$v['days'];
+            $plafon->save();
+            return true;
+        });
+        if (!$done) {
+            $this->jsonFalse("No leave entitlement for {$v['year']} yet: run Annual Leave Posting for this employee first.", 422);
+        }
+        $res["data"] = app(LeaveSaldoService::class)->yearRows($v['nik'], (int)$v['year'])->map(fn ($p) => ["nik" => $v['nik']] + $p)->values()->all();
+        $this->jsonTrue($res);
+    }
+
+    /** Pengajuan cuti (trn_cuti) dan izin (trn_izin), terbaru di atas; $cuti / $izin membatasi query masing-masing. */
+    private function leave_rows(callable $cuti, ?callable $izin = null): array
+    {
+        $izin = $izin ?? $cuti;
+
         // Siapa yang approve (atasan, penyetuju final potong gaji) dan reject
         $cuti_by = ['approved_by', 'approved_final_by', 'rejected_by', 'cancel_approved_by', 'cancel_rejected_by'];
         $trn_leave = TrnCutiModel::with([
             'cuti_detail.activity',
             'cuti_image'
-        ])->where('nik', $nik)->get();
+        ])->where(fn ($q) => $cuti($q))->get();
         $cuti_names = $this->names_by($trn_leave, $cuti_by);
 
         $trn_leave = $trn_leave->map(function ($item) use ($cuti_by, $cuti_names) {
@@ -587,6 +678,7 @@ class LeaveController extends BaseController
 
             return [
                 "id" => (string) $item->id,
+                "nik" => (string) $item->nik,
                 "reason" => $item->reason,
                 "start_date" => Carbon::parse($date->min(fn($d) => Carbon::parse($d)))->format('Y-m-d'),
                 "end_date" => Carbon::parse($date->max(fn($d) => Carbon::parse($d)))->format('Y-m-d'),
@@ -618,7 +710,7 @@ class LeaveController extends BaseController
         $trn_izin = TrnIzinModel::with([
             'izin_detail.activity',
             'izin_image'
-        ])->where('nik', $nik)->get();
+        ])->where(fn ($q) => $izin($q))->get();
         $izin_names = $this->names_by($trn_izin, $izin_by);
 
         $trn_izin = $trn_izin->map(function ($item) use ($izin_by, $izin_names) {
@@ -668,6 +760,7 @@ class LeaveController extends BaseController
 
             return [
                 "id" => (string) $item->id,
+                "nik" => (string) $item->nik,
                 "reason" => $item->reason,
                 "start_date" => Carbon::parse($date->min(fn($d) => Carbon::parse($d)))->format('Y-m-d'),
                 "end_date" => Carbon::parse($date->max(fn($d) => Carbon::parse($d)))->format('Y-m-d'),
@@ -699,8 +792,7 @@ class LeaveController extends BaseController
             return [strtotime((string) $b["created_at"]) ?: 0, (int) $b["id"]] <=> [strtotime((string) $a["created_at"]) ?: 0, (int) $a["id"]];
         });
 
-        $res["data"] = $data;
-        $this->jsonTrue($res);
+        return $data;
     }
 
     // Approved dan tanggal pertamanya sudah lewat / hari ini (sedang atau sudah dipakai) = Realized

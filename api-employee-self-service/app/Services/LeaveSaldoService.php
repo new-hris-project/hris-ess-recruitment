@@ -78,6 +78,25 @@ class LeaveSaldoService
 		})->values();
 	}
 
+	/**
+	 * Plafon karyawan yang mulai berlaku pada tahun [year] (tahun `date`), untuk HRIS (Annual Leave Posting, saldo di Schedule
+	 * Leave, Severance, PDC: the user 11-12-2026, "saldo HRIS = saldo mobile"). Item sama dengan history(), ditambah:
+	 * - balance  sisa yang dilihat karyawan di mobile: remainder, dikurangi hutang pinjam aktif pada plafon terbaru
+	 *            (sama dengan summary(): remainder = available - debt).
+	 */
+	public function yearRows(string $nik, int $year): Collection
+	{
+		$back = max(1, (int)Carbon::today()->year - $year + 1);
+		$rows = $this->history($nik, $back);
+		$latest = $rows->sortBy(fn($p) => [$p["date"] ?? '', (int)$p["id"]])->last();
+
+		return $rows->filter(fn($p) => isset($p["date"]) && (int)substr($p["date"], 0, 4) === $year)
+			->map(function ($p) use ($latest) {
+				$p["balance"] = $p["remainder"] - ($p["id"] === $latest["id"] ? $p["borrowed"] : 0);
+				return $p;
+			})->values();
+	}
+
 	/** Item periode untuk [plafon]: lihat periods(). */
 	private function build(string $nik, Collection $plafon): Collection
 	{
@@ -97,6 +116,8 @@ class LeaveSaldoService
 				"exp_date" => Carbon::parse($item->exp_date)->format('Y-m-d'),
 				"amount" => $plafon_amount[$item->id],
 				"loan_amount" => (int)($item->loan_amount ?? 0),
+				// bagian dari amount yang berasal dari Adjust Leave Entitlement HRIS
+				"adjustment" => (int)($item->penyesuaian ?? 0),
 				"used" => $used,
 				"pending" => $pending,
 				"remainder" => $plafon_amount[$item->id] - $used - $pending,
@@ -182,6 +203,28 @@ class LeaveSaldoService
 	 * Ringkasan untuk dashboard dan form: amount, used, pending, debt, borrow_left, remainder (sisa plafon - hutang),
 	 * available (sisa plafon yang bisa dipakai), periods.
 	 */
+	/**
+	 * Blok "leave" GET dashboard (Home, Leave dashboard mobile), juga GET hris/leave_summary (HRIS Request Leave menampilkan
+	 * saldo karyawan yang dipilih seperti mobile). [summary] = hasil summary() bila sudah dihitung.
+	 */
+	public function block(string $nik, ?array $summary = null): array
+	{
+		$s = $summary ?? $this->summary($nik);
+
+		return [
+			"remainder" => $s["remainder"],
+			"used" => $s["used"],
+			"pending" => $s["pending"],
+			"borrowed" => $s["debt"],
+			"borrow_left" => $s["borrow_left"],
+			"amount" => $s["amount"],
+			"percent" => $s["amount"] > 0 ? (int)bcdiv(max($s["remainder"], 0) / $s["amount"] * 100, 1, 0) : 0,
+			"periods" => $s["periods"],
+			// plafon 3 tahun terakhir termasuk yang sudah hangus, dengan pinjam cuti per periode
+			"history" => $this->history($nik)
+		];
+	}
+
 	public function summary(string $nik): array
 	{
 		$periods = $this->periods($nik);

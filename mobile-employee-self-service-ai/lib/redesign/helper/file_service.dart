@@ -53,8 +53,9 @@ class FileService {
   }
 
   /// PDF buatan app (formulir klaim medical) ditampilkan di layar preview, dengan tombol Share.
-  static void previewPdf(Uint8List bytes, {required String fileName, String? label}) {
-    Get.to(() => ScreenPdfPreview(bytes: bytes, fileName: fileName, label: label));
+  /// [shareable] false: tanpa tombol Share (slip gaji: hanya Preview dan Download, pengguna 10-12-2026).
+  static void previewPdf(Uint8List bytes, {required String fileName, String? label, bool shareable = true}) {
+    Get.to(() => ScreenPdfPreview(bytes: bytes, fileName: fileName, label: label, shareable: shareable));
   }
 
   /// Semua lampiran sebuah pengajuan: satu file dibuka seperti [open], lebih dari satu dibuka di galeri yang bisa digeser.
@@ -91,11 +92,14 @@ class FileService {
 /// Preview PDF, gaya sama dengan [ScreenAttachmentPreview]: latar gelap, halaman PDF bisa di-zoom, tombol Share
 /// membuka menu share HP (WhatsApp, email, simpan ke Files, print).
 class ScreenPdfPreview extends StatelessWidget {
-  const ScreenPdfPreview({super.key, required this.bytes, required this.fileName, this.label});
+  const ScreenPdfPreview({super.key, required this.bytes, required this.fileName, this.label, this.shareable = true});
 
   final Uint8List bytes;
   final String fileName;
   final String? label;
+
+  /// False: tanpa tombol Share PDF di bawah.
+  final bool shareable;
 
   Future<void> _share() => Printing.sharePdf(bytes: bytes, filename: fileName);
 
@@ -128,11 +132,12 @@ class ScreenPdfPreview extends StatelessWidget {
                   previewPageMargin: EdgeInsets.symmetric(horizontal: 16.sp, vertical: 8.sp),
                 ),
               ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(16.sp, 8.sp, 16.sp, 16.sp),
-                // Putih (secondary): tombol navy tidak terlihat di latar gelap.
-                child: EssButton(label: 'Share PDF'.tr, icon: Icons.ios_share_rounded, variant: EssButtonVariant.secondary, onPressed: _share),
-              ),
+              if (shareable)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16.sp, 8.sp, 16.sp, 16.sp),
+                  // Putih (secondary): tombol navy tidak terlihat di latar gelap.
+                  child: EssButton(label: 'Share PDF'.tr, icon: Icons.ios_share_rounded, variant: EssButtonVariant.secondary, onPressed: _share),
+                ),
             ],
           ),
         ),

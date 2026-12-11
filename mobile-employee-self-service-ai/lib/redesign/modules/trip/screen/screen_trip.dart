@@ -150,7 +150,7 @@ class _TripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = trip.appStatus;
-    final nights = trip.days > 1 ? ' · ${trip.days - 1} ${trip.days - 1 == 1 ? 'night' : 'nights'}' : '';
+    final nights = trip.days > 1 ? ' · ${Format.nights(trip.days - 1)}' : '';
     return EssRequestCard(
       icon: Icons.flight_takeoff_rounded,
       iconColor: appPurple,
@@ -162,7 +162,7 @@ class _TripCard extends StatelessWidget {
       rows: [
         ('Trip ID'.tr, (trip.id ?? '').isEmpty ? null : '#${trip.id}'),
         ('Dates'.tr, trip.endEstimated ? '${Format.dateRange(trip.startDate, trip.endDate)} ${'(estimated)'.tr}' : Format.dateRange(trip.startDate, trip.endDate)),
-        ('Duration'.tr, trip.days == 0 ? null : '${trip.days} ${trip.days == 1 ? 'day' : 'days'}$nights'),
+        ('Duration'.tr, trip.days == 0 ? null : '${Format.days(trip.days)}$nights'),
         // Trip baru: catatan dan approval tidak ada di daftar (desain); hanya trip lama.
         if (!trip.isNewFlow) ...[('Notes'.tr, trip.deskripsi), ...trip.decidedBy.rows],
       ],

@@ -88,7 +88,7 @@ class ScreenActivity extends StatelessWidget {
                         if ((a.shift ?? '').isNotEmpty) Text('Shift @shift'.trWith({'shift': '${a.shift}'}), style: AppText.caption),
                       ]),
                     ),
-                    if (status != AppStatus.unknown) StatusBadge(status) else if ((a.status ?? '').isNotEmpty) Text(a.status!, style: AppText.caption),
+                    if (status != AppStatus.unknown) StatusBadge(status) else if ((a.status ?? '').isNotEmpty) Text(a.status!.tr, style: AppText.caption),
                   ]),
                 );
               }),

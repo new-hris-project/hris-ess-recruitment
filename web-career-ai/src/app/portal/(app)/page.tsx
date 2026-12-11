@@ -169,7 +169,8 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
                     {f.time(wib(interview.waktu_mulai))}
                     {interview.waktu_selesai && `–${f.time(wib(interview.waktu_selesai))}`} WIB
                   </p>
-                  {interview.mode === "online" && interview.link ? (
+                  {/* the meeting link only while the interview is ahead: once the step passed or failed it leads nowhere */}
+                  {interview.mode === "online" && interview.link && !interviewOver ? (
                     <a href={interview.link} target="_blank" rel="noreferrer" className="flex items-start gap-2 font-semibold break-all text-teal-900 hover:underline">
                       <Video aria-hidden className="mt-0.5 size-4 shrink-0" /> {p.joinMeeting}
                     </a>

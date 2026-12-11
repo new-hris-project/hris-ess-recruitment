@@ -197,7 +197,7 @@ class ControllerMss extends GetxController {
     final r = await ServiceMss().getApprovals();
     if (r != null) {
       approvals.value = r.$1;
-      activity.value = r.$2;
+      activity.value = [...r.$2]..sort((a, b) => (Format.parse(b.sentAt) ?? DateTime(0)).compareTo(Format.parse(a.sentAt) ?? DateTime(0)));
     }
     failed.value = r == null && approvals.isEmpty && activity.isEmpty;
     loadingApprovals.value = false;

@@ -23,7 +23,7 @@ String tenure(DateTime? from, {DateTime? now}) {
 }
 
 /// My Info. General info dari data login; masa kerja, data pribadi, riwayat jabatan dan pendidikan dari server
-/// ([MyInfoApi]) setiap kali dibuka. KPI belum ada (In development).
+/// ([MyInfoApi]) setiap kali dibuka. KPI dibuang dulu (pengguna 10-12-2026: KPI masih dikembangkan).
 class ControllerMyInfo extends GetxController {
   final extra = Rxn<ModelMyInfoExtra>();
   final loading = false.obs;
@@ -52,10 +52,8 @@ class ControllerMyInfo extends GetxController {
 
 ControllerMyInfo get _c => findOrPutController(() => ControllerMyInfo());
 
-/// KPI belum dikerjakan: hanya status In development, tanpa angka.
-EssDevNote get _kpiDevNote => EssDevNote(title: 'KPI is in development'.tr, message: 'Your KPI shows here once the monthly KPI upload is connected.'.tr);
-
-/// My Info (canvas MyInfo): ringkasan masa kerja, general info, KPI, IDP/Talent, riwayat jabatan, pendidikan.
+/// My Info (canvas MyInfo): ringkasan masa kerja, general info, IDP/Talent, riwayat jabatan, pendidikan.
+/// Bagian dan chip KPI dibuang dulu (pengguna 10-12-2026: KPI masih dikembangkan).
 class ScreenMyInfo extends StatefulWidget {
   const ScreenMyInfo({super.key});
 
@@ -64,8 +62,8 @@ class ScreenMyInfo extends StatefulWidget {
 }
 
 class _ScreenMyInfoState extends State<ScreenMyInfo> {
-  // Chip di header melompat ke bagian: General info, KPI, IDP (Development), History.
-  final _keys = List.generate(4, (_) => GlobalKey());
+  // Chip di header melompat ke bagian: General info, IDP (Development), History.
+  final _keys = List.generate(3, (_) => GlobalKey());
   int _chip = 0;
 
   void _jump(int i) {
@@ -120,7 +118,7 @@ class _ScreenMyInfoState extends State<ScreenMyInfo> {
               ]),
             ),
             SizedBox(height: 14.sp),
-            EssChipBar(labels: ['General info'.tr, 'KPI', 'IDP', 'History'], selected: _chip, onDark: true, onSelected: _jump),
+            EssChipBar(labels: ['General info'.tr, 'IDP', 'History'], selected: _chip, onDark: true, onSelected: _jump),
           ]),
         ),
         children: [
@@ -142,15 +140,14 @@ class _ScreenMyInfoState extends State<ScreenMyInfo> {
               ]),
             ),
           ]),
-          _Section(key: _keys[1], title: 'KPI', children: [_kpiDevNote]),
-          _Development(key: _keys[2]),
+          _Development(key: _keys[1]),
           if (x == null && c.loading.value)
-            Padding(key: _keys[3], padding: EdgeInsets.only(top: 20.sp), child: const LoadingView(count: 3, itemHeight: 56))
+            Padding(key: _keys[2], padding: EdgeInsets.only(top: 20.sp), child: const LoadingView(count: 3, itemHeight: 56))
           else if (x == null && c.error.value != null)
             Padding(
-                key: _keys[3], padding: EdgeInsets.only(top: 20.sp), child: ErrorView(title: "Couldn't load your history".tr, message: c.error.value!, onRetry: c.load))
+                key: _keys[2], padding: EdgeInsets.only(top: 20.sp), child: ErrorView(title: "Couldn't load your history".tr, message: c.error.value!, onRetry: c.load))
           else if (x != null) ...[
-            _Section(key: _keys[3], title: 'Job history'.tr, children: [
+            _Section(key: _keys[2], title: 'Job history'.tr, children: [
               if (x.jobs.isEmpty) Text('No job history yet.'.tr, style: AppText.label),
               for (final (i, j) in x.jobs.indexed) _JobStep(j, current: i == 0, last: i == x.jobs.length - 1),
             ]),
@@ -523,20 +520,3 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
-/// My KPI (canvas Kpi). Belum dikerjakan: hanya status In development, tanpa angka.
-class ScreenKpi extends StatelessWidget {
-  const ScreenKpi({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return EssScaffold(
-      header: EssHeader(
-        bright: true,
-        inDevelopment: true,
-        title: 'My KPI'.tr,
-        subtitle: 'Key performance indicators'.tr,
-      ),
-      children: [_kpiDevNote],
-    );
-  }
-}

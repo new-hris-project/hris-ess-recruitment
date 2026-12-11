@@ -32,6 +32,12 @@ class Format {
   }
 
   /// Seperti canvas: "Tue 20 – Fri 23 Oct", "Mon 28 Sep – Fri 2 Oct", "Thu 8 Oct" (tahun ditulis kalau bukan tahun ini).
+  /// "1 night" / "3 nights" dalam bahasa aplikasi.
+  static String nights(int n) => n == 1 ? '1 night'.tr : '@value nights'.trWith({'value': '$n'});
+
+  /// "1 day" / "3 days" dalam bahasa aplikasi.
+  static String days(int n) => n == 1 ? '1 day'.tr : '@value days'.trWith({'value': '$n'});
+
   static String dateRange(String? start, String? end) {
     final s = parse(start), e = parse(end);
     if (s == null) return start ?? '';

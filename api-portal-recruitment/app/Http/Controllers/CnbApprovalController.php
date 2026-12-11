@@ -113,6 +113,8 @@ class CnbApprovalController extends BaseController
 			'posisi' => $c['posisi'],
 			'perusahaan' => $c['perusahaan'],
 			'tanggal_berlaku' => $p->tanggal_berlaku?->format('Y-m-d'),
+			// the join date payroll picks when the candidate agrees; null before that (tanggal_berlaku is only the calculation date, QA B77)
+			'tanggal_bergabung' => $p->candidate?->tanggal_bergabung?->format('Y-m-d'),
 			'thp_current' => $hasil['current']['total']['nett_bulanan_setelah_tunjangan_nett'] ?? null,
 			'thp_proposal' => $hasil['proposal']['total']['nett_bulanan_setelah_tunjangan_nett'] ?? null,
 			'thp_diharapkan' => $c['thp_diharapkan'],
@@ -147,6 +149,7 @@ class CnbApprovalController extends BaseController
 			'perusahaan' => $name('mst_perusahaan', $candidate->kode_perusahaan),
 			'lokasi_payroll' => $candidate->kode_lokasi_payroll,
 			'tingkat_jabatan' => $name('mst_tingkat_jabatan', $candidate->kode_tingkat_jabatan),
+			'tanggal_bergabung' => $candidate->tanggal_bergabung?->format('Y-m-d'),
 			'posisi_saat_ini' => $form?->posisi_saat_ini,
 			'perusahaan_saat_ini' => $form?->perusahaan_saat_ini,
 			'thp_saat_ini' => $form?->thp_saat_ini === null ? null : (float) $form->thp_saat_ini,

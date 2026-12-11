@@ -46,7 +46,11 @@ class ScreenMenteeDetail extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(t.period.label.toUpperCase(), style: AppText.eyebrow.copyWith(color: appTextMuted)),
                         Text(t.title, style: AppText.bodyStrong),
-                        Text('@value · logged by @value2'.trWith({'value': t.quantity ?? '', 'value2': t.loggedBy.join(', ')}), style: AppText.caption),
+                        Text(
+                            t.quantity == null
+                                ? 'Logged by @value'.trWith({'value': t.loggedBy.join(', ')})
+                                : '@value · logged by @value2'.trWith({'value': t.quantity!, 'value2': t.loggedBy.join(', ')}),
+                            style: AppText.caption),
                         Text(
                             [
                               all.isEmpty ? 'Nothing logged yet.'.tr : '@n entries · last @date'.trWith({'n': '${all.length}', 'date': DateFormat('d MMM').format(all.first.date)}),

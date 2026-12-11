@@ -77,6 +77,7 @@ export const en = {
     values: ["Loyalty", "Integrity", "Diligence", "Persistence", "Care"],
     jobsEyebrow: "02 — Jobs",
     openNow: "Open now",
+    noOpenJobs: "No vacancies are open right now. Please check back later.",
     seeAll: (n: number) => `See all (${n})`,
   },
 

@@ -53,7 +53,7 @@ class PublicJobController extends BaseController
 			->whereNotNull('v.posted_at')
 			->where('r.is_rahasia', 0)
 			->where('r.is_diiklankan', 1)
-			->selectRaw('v.id, v.job_id, r.kode, r.canceled_at, r.closed_at, r.jumlah_kebutuhan, r.kode_tipe_karyawan, tk.nama AS tipe_karyawan_nama, r.durasi_bulan,'
+			->selectRaw('v.id, v.job_id, r.kode, r.canceled_at, r.closed_at, r.jumlah_kebutuhan, r.kode_tipe_karyawan, tk.nama AS tipe_karyawan_nama, tk.check_so AS tipe_karyawan_check_so, r.durasi_bulan,'
 				. " mp.kode AS posisi_kode, mp.nama AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
 				. ' l.kode AS lokasi_kode, l.nama AS lokasi_nama, lg.kode AS lokasi_grup_kode, lg.nama AS lokasi_grup_nama,'
 				. ' kt.kode AS kota_kode, kt.nama AS kota_nama, pv.kode AS provinsi_kode, pv.nama AS provinsi_nama,'
@@ -82,7 +82,8 @@ class PublicJobController extends BaseController
 			'perusahaan' => $pick($row->kode_perusahaan, $row->perusahaan_nama),
 			'group_company' => $pick($row->grup_bisnis_kode, $row->grup_bisnis_nama),
 			'business_unit' => $pick($row->unit_bisnis_kode, $row->unit_bisnis_nama),
-			'tipe_karyawan' => $pick($row->kode_tipe_karyawan, $row->tipe_karyawan_nama),
+			// check_so = 0: a kind of hire outside the structure budget (an internship); web-career shows it as Magang whatever its code
+			'tipe_karyawan' => $row->kode_tipe_karyawan === null ? null : [...$pick($row->kode_tipe_karyawan, $row->tipe_karyawan_nama), 'check_so' => $row->tipe_karyawan_check_so === null ? null : (bool) $row->tipe_karyawan_check_so],
 			'durasi_bulan' => $row->durasi_bulan === null ? null : (int) $row->durasi_bulan,
 			'jumlah_kebutuhan' => (int) $row->jumlah_kebutuhan,
 			'tanggal_posting' => TalentRequest::postingDate($row),

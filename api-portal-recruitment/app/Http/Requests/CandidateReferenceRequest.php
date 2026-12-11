@@ -14,7 +14,7 @@ class CandidateReferenceRequest extends ApiRequest
 		return [
 			'nama' => [$this->requiredOnCreate(), 'string', 'max:100'],
 			'kode_hubungan' => ['nullable', 'string', Rule::exists('talent_recruitment.mst_hubungan', 'kode')->where('aktif', 1)],
-			'no_hp' => ['nullable', 'string', 'max:20'],
+			'no_hp' => ['nullable', 'string', 'max:20', \App\Support\ContactFormat::phone()],
 			'perusahaan' => ['nullable', 'string', 'max:150'],
 		];
 	}

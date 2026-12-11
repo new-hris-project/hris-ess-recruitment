@@ -150,6 +150,9 @@ class ModelApprovalItem {
   final List<String> image;
   final String? type;
   final String? updatedAt;
+  /// When the employee sent it: team activity shows and orders by this, not by updated_at, which an approval or a
+  /// rejection moves (a rejected request read as a new one, QA 11-12-2026).
+  String? get sentAt => requestDate ?? updatedAt;
   final String? photoPath;
 
   /// Cuti dengan potong gaji yang sudah disetujui atasan, menunggu saya sebagai penyetuju potong gaji

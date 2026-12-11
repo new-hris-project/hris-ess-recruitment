@@ -75,6 +75,7 @@ export const id: Dict = {
     values: ["Loyalitas", "Integritas", "Ketekunan", "Kegigihan", "Kepedulian"],
     jobsEyebrow: "02 — Lowongan",
     openNow: "Sedang dibuka",
+    noOpenJobs: "Belum ada lowongan yang dibuka saat ini. Silakan cek kembali nanti.",
     seeAll: (n) => `Lihat semua (${n})`,
   },
 

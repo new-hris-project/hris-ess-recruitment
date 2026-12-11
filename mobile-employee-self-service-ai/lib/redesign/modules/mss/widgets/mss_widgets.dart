@@ -244,7 +244,7 @@ class MssActivityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final when = Format.parse(item.updatedAt);
+    final when = Format.parse(item.sentAt);
     final detail = [ControllerMss.summaryOf(item), if (when != null) Format.relative(when)].where((s) => s.isNotEmpty).join(' · ');
     return Container(
       padding: EdgeInsets.symmetric(vertical: 10.sp),
@@ -326,7 +326,7 @@ class MssTeamGauge extends StatelessWidget {
           ),
         ),
         SizedBox(height: 14.sp),
-        for (var r = 0; r < 2; r++)
+        for (var r = 0; r < (_order.length / 3).ceil(); r++)
           Row(children: [
             for (final o in _order.skip(r * 3).take(3))
               Expanded(

@@ -10,7 +10,7 @@ import 'package:mobile_employee_self_service/redesign/modules/trip/model/model_t
 import 'package:mobile_employee_self_service/redesign/modules/trip/screen/screen_trip.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/screen/screen_trip_form.dart';
 
-final _dayText = DateFormat('EEE d MMM y');
+DateFormat get _dayText => DateFormat('EEE d MMM y');
 const _noPreference = DinasOption(kode: '', nama: 'No preference');
 
 void _unfocus() => FocusManager.instance.primaryFocus?.unfocus();
@@ -427,7 +427,12 @@ class _TripRescheduleFormState extends State<TripRescheduleForm> {
           },
         ),
       EssTextField(label: 'Reason'.tr, required: true, controller: _reason, hint: 'e.g. The meeting moved'.tr, maxLines: 2),
-      EssInfoNote('Your leader approves first, then Office Management checks with the agent. Your ticket stays valid during this request.'.tr, icon: Icons.info_outline_rounded),
+      EssInfoNote(
+          (widget.hotel
+                  ? 'Your leader approves first, then Office Management checks with the hotel. Your booking stays valid during this request.'
+                  : 'Your leader approves first, then Office Management checks with the agent. Your ticket stays valid during this request.')
+              .tr,
+          icon: Icons.info_outline_rounded),
       if (_error != null) Padding(padding: EdgeInsets.only(top: 8.sp), child: Text(_error!, style: AppText.caption.copyWith(color: appDanger))),
       SizedBox(height: 16.sp),
       EssButton(label: 'Send request'.tr, onPressed: _save),

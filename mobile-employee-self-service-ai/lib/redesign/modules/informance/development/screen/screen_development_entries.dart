@@ -130,7 +130,7 @@ class _ResponseFormState extends State<_ResponseForm> {
         SizedBox(height: 12.sp),
       ],
       InfQualityPicker(value: _quality, onChanged: (q) => setState(() => _quality = q)),
-      EssTextField(label: 'Comment'.tr, controller: _text, hint: 'Write a comment'.tr, maxLines: 3),
+      EssTextField(label: 'Comment'.tr, controller: _text, hint: 'Write a comment'.tr, maxLines: 3, required: true),
       SizedBox(height: 4.sp),
       Text(own ? 'Pick a quality and write a comment. Everyone who can see this result can read it.'.tr : 'Pick a quality and write a comment. @first sees both on this entry.'.trWith({'first': first}),
           style: AppText.caption),
@@ -178,9 +178,13 @@ class ScreenTaskDetail extends StatelessWidget {
             : null,
         children: [
           EssSectionLabel('Target'.tr),
-          EssKeyValue(label: 'Competency'.tr, value: t.competency ?? '-'),
-          EssKeyValue(label: 'Target'.tr, value: t.quantity ?? '-'),
-          EssKeyValue(label: 'Program'.tr, value: p.title),
+          // Talent Development (HRIS, tabel trn_talent_development) tidak punya kompetensi/jumlah seperti IDP.
+          if (p.kind == ProgramKind.idp) ...[
+            EssKeyValue(label: 'Competency'.tr, value: t.competency ?? '-'),
+            EssKeyValue(label: 'Target'.tr, value: t.quantity ?? '-'),
+          ],
+          if (t.description != null) EssKeyValue(label: 'Description'.tr, value: t.description!),
+          EssKeyValue(label: 'Program'.tr, value: p.kind == ProgramKind.talent ? (p.description ?? p.title) : p.title),
           EssKeyValue(label: 'Due'.tr, value: Format.parse(t.due) == null ? '-' : DateFormat('d MMM y').format(Format.parse(t.due)!)),
           EssKeyValue(
               label: p.kind == ProgramKind.idp ? 'Mentor · PIC'.tr : 'Leader'.tr, value: [p.mentorName, t.picName ?? p.picName].whereType<String>().join(' · ')),

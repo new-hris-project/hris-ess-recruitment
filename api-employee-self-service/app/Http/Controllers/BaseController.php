@@ -130,6 +130,10 @@ class BaseController extends Controller
         if (stripos(strtolower($userAgent), 'postman') === false) {
             $encrypt = true;
         }
+        // the HRIS server asking on behalf of an employee (HrisOnBehalf) reads plain JSON; the encryption is for the app
+        if (request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::NIK) || request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::SERVICE)) {
+            $encrypt = false;
+        }
 
         if (isset($param['is_encrypt'])) {
             if ($param['is_encrypt'] === true) {
@@ -782,6 +786,10 @@ class BaseController extends Controller
 
     public function getNik($token)
     {
+        // HRIS on behalf of an employee (HrisOnBehalf, Request Leave): the NIK HRIS sent with its service key, not a token
+        $on_behalf = request()?->attributes->get(\App\Http\Middleware\HrisOnBehalf::NIK);
+        if (is_string($on_behalf) && $on_behalf !== '') return $on_behalf;
+
         $token_seperate = explode("|", $token);
 
         $pat = PersonalAccessTokenModel::where('id', $token_seperate[0])->first();

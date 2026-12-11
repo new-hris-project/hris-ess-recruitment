@@ -818,9 +818,15 @@ class SyncController extends BaseController
 
 		$td_actual_images = $td_controller->storageData($td_actual_ids);
 
-		// PA Point
+		// PA Point (balanced scorecard database). The app no longer uses its size (PA comes from HRIS, face_card); an unreachable
+		// or unset scorecard database must not fail the sizes of IDP / Talent Development and the photos (10-12-2026).
 		$id_pa_point = isset($input['id_pa_point']) ? $input['id_pa_point'] : [];
-		$pa_point = $this->getPaPointData($nik, $id_pa_point);
+		try {
+			$pa_point = $this->getPaPointData($nik, $id_pa_point);
+		} catch (\Throwable $e) {
+			\Illuminate\Support\Facades\Log::warning('getSyncDataSize_new: pa_point skipped: '.$e->getMessage());
+			$pa_point = [];
+		}
 
 		$res['data'] = [
 			'employee' => $this->getByteSize($employees),

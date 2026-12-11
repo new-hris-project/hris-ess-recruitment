@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_status_badges.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/model/model_dinas.dart';
 import 'package:mobile_employee_self_service/redesign/utils/enum.dart';
 
@@ -33,6 +34,10 @@ void main() {
     expect(dinasStatus('Reschedule Rejected'), AppStatus.rejected);
     expect(dinasStatus('Rejected'), AppStatus.rejected);
     expect(dinasStatus('Canceled'), AppStatus.canceled);
-    expect(dinasStatus('Finished'), AppStatus.unknown);
+    // a closed trip: "Finished" in the trip list, "Closed" on the dashboard and in the calendar (the user, 10-12-2026)
+    expect(dinasStatus('Finished'), AppStatus.closed);
+    expect(AppStatus.fromApi('Closed'), AppStatus.closed);
+    expect(tripBadgeText('Finished'), 'Closed');
+    expect(tripBadgeText('Trip Approved'), 'Trip Approved');
   });
 }

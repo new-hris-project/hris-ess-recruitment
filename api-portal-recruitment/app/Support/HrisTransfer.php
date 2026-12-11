@@ -188,6 +188,9 @@ class HrisTransfer
 		}
 		if (filled($doc['KK']['no_kk'] ?? null)) {
 			$cards[] = ['tipe_kartu' => 'Kartu Keluarga', 'nomor_kartu' => $doc['KK']['no_kk'], 'tanggal_kadaluarsa' => self::NO_EXPIRY];
+		} else {
+			// e.g. HR uploaded the KK for the candidate without its number: say so instead of dropping the card silently
+			$dilewati[] = ['bagian' => 'identity_card', 'alasan' => 'No Family Card (KK) number in the document data: HR adds the KK in HRIS.'];
 		}
 		if ($cards) $payload['identity_card'] = $cards;
 

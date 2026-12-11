@@ -50,7 +50,8 @@ return [
 
     // Requests without a token on these uris (fnmatch) or with one of these headers are "sistem", others "publik"
     'system_routes' => ['internal/*'],
-    'system_headers' => ['X-Internal-Key', 'X-Service-Token'],
+    // X-Service-Key: HRIS asking on behalf of an employee (routes hris/*); HRIS writes its own user in its audit
+    'system_headers' => ['X-Internal-Key', 'X-Service-Token', 'X-Service-Key'],
 
     // Body fields whose list counts as the records of a bulk request
     'bulk_keys' => ['ids', 'id', 'data', 'items', 'rows', 'records', 'list', 'nik', 'niks', 'kode'],

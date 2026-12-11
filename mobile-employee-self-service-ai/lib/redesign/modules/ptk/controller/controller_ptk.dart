@@ -456,6 +456,26 @@ class ControllerPtkForm extends GetxController {
   static String _day(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
   static String? _t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
+  /// The fields that can show an error, so a refused Send scrolls to the highest one (QA B8).
+  final _fieldKeys = <String, GlobalKey>{};
+  GlobalKey fieldKey(String key) => _fieldKeys.putIfAbsent(key, () => GlobalKey(debugLabel: 'ptk_$key'));
+
+  void _showFirstError() {
+    BuildContext? top;
+    double? best;
+    for (final k in errors.keys) {
+      final ctx = _fieldKeys[k]?.currentContext;
+      final box = ctx?.findRenderObject();
+      if (ctx == null || box is! RenderBox || !box.attached) continue;
+      final y = box.localToGlobal(Offset.zero).dy;
+      if (best == null || y < best) {
+        best = y;
+        top = ctx;
+      }
+    }
+    if (top != null) Scrollable.ensureVisible(top, duration: const Duration(milliseconds: 300), alignment: 0.15);
+  }
+
   bool _validate() {
     errors.clear();
     if (isIntern && internPosition.value == null) errors['internPosition'] = 'Pick the intern position from the positions below you'.tr;
@@ -529,18 +549,23 @@ class ControllerPtkForm extends GetxController {
   Future<ModelPtk?> _submit() async {
     if (!_validate()) {
       CustomToast.error('Fill in the required fields'.tr);
+      _showFirstError();
       return null;
     }
     final location = isIntern ? (internPosition.value?.location ?? vacant.location) : vacant.location;
     final where = location?.name == null ? '' : ' for @name'.trWith({'name': '${location!.name}'});
-    final what = isIntern ? 'intern'.tr : (isReplacement ? 'replacing @name'.trWith({'name': '${vacant.lastHolder}'}) : 'new position'.tr);
+    // an intern says "intern" once: in the position, not again as the kind of hire or the reason (QA B5)
+    final hire = hireType.value!.name;
+    final internHire = RegExp(r'intern|magang', caseSensitive: false).hasMatch(hire);
+    final details = [
+      (isIntern ? '${internPosition.value!.positionName} (${'intern'.tr})' : vacant.positionName) + where,
+      if (!(isIntern && internHire)) hire,
+      if (!isIntern) isReplacement ? 'replacing @name'.trWith({'name': '${vacant.lastHolder}'}) : 'new position'.tr,
+    ].join(', ');
     final ok = await ConfirmDialog.show(
       title: 'Send this PTK?'.tr,
-      message: '@position@where, @hireType, @what, needed by @date. The levels above you in the structure approve it.'.trWith({
-        'position': isIntern ? '${internPosition.value!.positionName} (${'intern'.tr})' : vacant.positionName,
-        'where': where,
-        'hireType': hireType.value!.name,
-        'what': what,
+      message: '@details, needed by @date. The levels above you in the structure approve it.'.trWith({
+        'details': details,
         'date': DateFormat('EEE d MMM').format(neededBy.value!),
       }),
       confirmText: 'Send'.tr,

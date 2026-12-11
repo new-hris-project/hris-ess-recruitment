@@ -242,6 +242,9 @@ class CnbProposalGenerator
 						'koreksi' => $notes[$key . '#' . $n] ?? [],
 					];
 					$k = $structural[$key . '#' . $n] ?? null;
+					// a line the candidate left empty on both sides is not an other line to settle (QA B46/B69, the user 11-12-2026;
+					// the old app listed it and blocked Save until payroll ignored it one by one). A line payroll already corrected stays.
+					if (!$k && empty($other['current']['jumlah']) && empty($other['expected']['jumlah'])) continue;
 					if ($k && $k['aksi'] === 'abaikan') {
 						$diabaikan[] = [...$other, 'id_koreksi' => $k['id'] ?? null];
 					} elseif ($k && $k['aksi'] === 'pindah' && isset($rowIndex[$k['kode_komponen_gaji']])) {

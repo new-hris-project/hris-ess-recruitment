@@ -539,7 +539,7 @@ class ScreenTeamSummary extends StatelessWidget {
         children: [
           if (list.isEmpty) EmptyView(title: 'No one here'.tr, icon: Icons.groups_outlined),
           for (final m in list) MssMemberRow(member: m, onTap: () => openMemberStatus(m, c.date.value)),
-          if (list.isNotEmpty) Padding(padding: EdgeInsets.only(top: 12.sp), child: Text('Tap a person to see their attendance, leave, KPI and claims.'.tr, style: AppText.caption)),
+          if (list.isNotEmpty) Padding(padding: EdgeInsets.only(top: 12.sp), child: Text('Tap a person to see their attendance, leave and claims.'.tr, style: AppText.caption)),
         ],
       );
     });
@@ -557,11 +557,11 @@ class ScreenTeamActivity extends StatelessWidget {
     return Obx(() {
       final kind = filter.value == 0 ? null : ApprovalKind.values[filter.value - 1];
       final list = c.activity.where((a) => kind == null || a.kind == kind).toList()
-        ..sort((a, b) => (Format.parse(b.updatedAt) ?? DateTime(0)).compareTo(Format.parse(a.updatedAt) ?? DateTime(0)));
+        ..sort((a, b) => (Format.parse(b.sentAt) ?? DateTime(0)).compareTo(Format.parse(a.sentAt) ?? DateTime(0)));
       final groups = <String, List<ModelApprovalItem>>{};
       final now = DateTime.now();
       for (final a in list) {
-        final d = Format.parse(a.updatedAt);
+        final d = Format.parse(a.sentAt);
         final key = d == null
             ? 'Earlier'.tr
             : DateUtils.isSameDay(d, now)

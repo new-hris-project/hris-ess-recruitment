@@ -313,12 +313,10 @@ List<String> _bookingBadges(Map<String, dynamic> j) {
   ];
 }
 
-/// Status trip baru ke AppStatus: Pending Superior / Pending OM → Pending. "Finished" tidak punya AppStatus,
-/// jadi tetap unknown dan layar menampilkan teks statusnya (pola yang sudah dipakai halaman lain).
+/// Status trip baru ke AppStatus: Pending Superior / Pending OM → Pending; "Finished" (trip ditutup) → Closed.
 AppStatus dinasStatus(String? status) {
   final s = (status ?? '').toLowerCase();
   if (s.startsWith('pending')) return AppStatus.pending;
-  if (s == 'finished') return AppStatus.unknown;
   return AppStatus.fromApi(status);
 }
 
@@ -774,11 +772,18 @@ class DinasHotelRoom {
 
 /// Satu booking yang menunggu diterima atau ditolak: transport atau hotel.
 class DinasBookingCheck {
-  const DinasBookingCheck.transport(DinasTransportRow this.transportRow) : hotelRow = null;
-  const DinasBookingCheck.hotel(DinasHotelRow this.hotelRow) : transportRow = null;
+  const DinasBookingCheck.transport(DinasTransportRow this.transportRow, {this.fromCity, this.toCity}) : hotelRow = null;
+  const DinasBookingCheck.hotel(DinasHotelRow this.hotelRow)
+      : transportRow = null,
+        fromCity = null,
+        toCity = null;
 
   final DinasTransportRow? transportRow;
   final DinasHotelRow? hotelRow;
+
+  /// Kota leg: nama sheet memakainya, sama dengan kartu "Booking awaiting your approval" (bandara "Any" = '-').
+  final String? fromCity;
+  final String? toCity;
 
   bool get isHotel => hotelRow != null;
   int get id => hotelRow?.id ?? transportRow!.id;
@@ -808,7 +813,7 @@ class DinasBookingCheck {
   /// Nama singkat untuk judul sheet.
   String get name {
     final x = transportRow;
-    return x == null ? hotelRow!.name : '${x.operator ?? x.type} · ${x.from} → ${x.to}';
+    return x == null ? hotelRow!.name : '${x.operator ?? x.type} · ${fromCity ?? x.from} → ${toCity ?? x.to}';
   }
 }
 
@@ -965,6 +970,8 @@ class DinasDetail {
     this.canceledReason,
     this.actualReturnDate,
     this.lateReturnDays,
+    this.finishedAt,
+    this.finishedByName,
     this.approvedAt,
     this.revision = 1,
     this.originCity,
@@ -1021,6 +1028,11 @@ class DinasDetail {
   final String? canceledReason;
   final String? actualReturnDate;
   final int? lateReturnDays;
+
+  /// Trip ditutup (Finish trip): kapan dan oleh siapa. Kosong selama trip masih berjalan.
+  final String? finishedAt;
+  final String? finishedByName;
+  bool get isFinished => (finishedAt ?? '').isNotEmpty || status.toLowerCase() == 'finished';
 
   /// Atasan sudah menyetujui revisi ini: edit berikutnya mengirim trip kembali untuk approval.
   final String? approvedAt;
@@ -1092,7 +1104,7 @@ class DinasDetail {
   List<DinasBookingCheck> get bookingsToCheck => [
         for (final leg in activeLegs) ...[
           for (final x in leg.transports)
-            if (!x.canceled && x.capabilities.canConfirm && x.idRound != null && x.offerVersion != null) DinasBookingCheck.transport(x),
+            if (!x.canceled && x.capabilities.canConfirm && x.idRound != null && x.offerVersion != null) DinasBookingCheck.transport(x, fromCity: leg.from, toCity: leg.to),
           for (final h in leg.hotels)
             if (!h.canceled && h.capabilities.canConfirm && h.idRound != null && h.offerVersion != null) DinasBookingCheck.hotel(h),
         ],
@@ -1213,6 +1225,8 @@ class DinasDetail {
         canceledReason: asString(j['canceled_reason']),
         actualReturnDate: asString(j['actual_return_date']),
         lateReturnDays: asInt(j['late_return_days']),
+        finishedAt: asString(j['finished_at']),
+        finishedByName: asString(j['nama_finished_by']),
         approvedAt: asString(j['approved_at']),
         revision: asInt(j['revision']) ?? 1,
         originCity: asString(j['origin_city']),

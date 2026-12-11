@@ -73,9 +73,11 @@ class CandidateCnbController extends BaseController
 		$cnb = $candidate->cnb;
 		$key = fn($row): string => $row['kode_field'] . '|' . $row['sisi'] . '|' . $row['urutan'];
 		if ($rows !== null) {
-			// the candidate's own lines (no created_by) cannot be removed, only changed
+			// the candidate's own lines (no created_by) cannot be removed, only changed; a side the candidate left without a value (an
+			// added line has both sides, the name only on one) holds nothing and may go
 			$sentKeys = array_flip(array_map($key, $rows));
-			$kept = $cnb->items()->whereNull('created_by')->get()->first(fn($item) => !isset($sentKeys[$key($item->toArray())]));
+			$hasValue = fn($item): bool => collect(['jumlah', 'ya_tidak', 'hari', 'tenor_tahun', 'keterangan'])->contains(fn($c) => $item->{$c} !== null && $item->{$c} !== '');
+			$kept = $cnb->items()->whereNull('created_by')->get()->first(fn($item) => !isset($sentKeys[$key($item->toArray())]) && $hasValue($item));
 			if ($kept) {
 				return $this->jsonFalse(['message' => "The candidate filled {$kept->kode_field} ({$kept->sisi}" . ($kept->urutan > 1 ? " #{$kept->urutan}" : '') . "): change it, it cannot be removed.", 'data' => ['field' => $kept->kode_field]], 422);
 			}

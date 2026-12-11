@@ -96,6 +96,8 @@ class OnboardingController extends BaseController
 		if ($spt && count($spt) < count(TrnOnboardingModel::SPT)) return 'The last SPT income needs the SPT process date, SPT 13 and SPT 18 together, or none of them.';
 		$type = $onboarding?->id_offering !== null ? null : $value('kode_tipe_karyawan');
 		if ((int) $value('masa_percobaan_bulan') > 0 && $type !== null && $type !== 'PMN') return 'A probation is only for a Permanent employee.';
+		// a Permanent employee always starts with a probation, 3 months by default (the user, 10-12-2026): HRIS gets PROBATION (PBT)
+		if ($type === 'PMN' && (int) $value('masa_percobaan_bulan') < 1) return 'A Permanent employee starts with a probation: fill the probation (1 to 24 months).';
 
 		return null;
 	}

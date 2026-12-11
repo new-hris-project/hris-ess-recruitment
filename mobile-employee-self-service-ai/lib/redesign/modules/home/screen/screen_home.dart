@@ -13,14 +13,13 @@ import 'package:mobile_employee_self_service/redesign/modules/informance/offline
 import 'package:mobile_employee_self_service/redesign/modules/informance/shared/controller/informance_store.dart';
 import 'package:mobile_employee_self_service/redesign/modules/mss/controller/controller_mss.dart';
 import 'package:mobile_employee_self_service/redesign/modules/mss/model/model_mss.dart';
-import 'package:mobile_employee_self_service/redesign/modules/my_info/screen/screen_my_info.dart';
 import 'package:mobile_employee_self_service/redesign/modules/navigation/screen/screen_main.dart';
 import 'package:mobile_employee_self_service/redesign/modules/notification/screen/screen_notification.dart';
 import 'package:mobile_employee_self_service/redesign/modules/requests/screen/screen_requests.dart';
 import 'package:mobile_employee_self_service/redesign/utils/controller_utils.dart';
 
-/// Tab Home (canvas Home). Pengumuman belum ada di API jadi tidak ditampilkan. KPI memakai data contoh
-/// (ditandai "In development"); To do dan Next holiday memakai data asli.
+/// Tab Home (canvas Home). Pengumuman belum ada di API jadi tidak ditampilkan. To do dan Next holiday memakai data asli.
+/// Kotak My KPI dibuang dulu (pengguna 10-12-2026: KPI masih dikembangkan, semua teks KPI disembunyikan).
 class ScreenHome extends StatelessWidget {
   ScreenHome({super.key});
 
@@ -141,24 +140,16 @@ class ScreenHome extends StatelessWidget {
                 HomeAttendanceCard(data: data.attendance!, onOpen: () => Get.toNamed(AppRoutes.activity)),
                 SizedBox(height: 22.sp),
               ],
-              // Canvas: cuti dan KPI berdampingan. KPI masih data contoh.
-              IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (data.leave != null)
-                    Expanded(
-                      child: HomeProgressBox(
-                        label: 'Annual leave available'.tr,
-                        value: '${data.leave!.available}',
-                        unit: 'of @amount days'.trWith({'amount': '${data.leave!.amount}'}),
-                        ratio: data.leave!.amount == 0 ? 0 : data.leave!.available / data.leave!.amount,
-                        caption: _leaveCaption(data.leave!),
-                        onTap: () => Get.toNamed(AppRoutes.leaveDashboard),
-                      ),
-                    ),
-                  if (data.leave != null) SizedBox(width: 10.sp),
-                  Expanded(child: _KpiBox()),
-                ]),
-              ),
+              // Canvas: cuti dan KPI berdampingan. KPI dibuang dulu (pengguna 10-12-2026), cuti memakai lebar penuh.
+              if (data.leave != null)
+                HomeProgressBox(
+                  label: 'Annual leave available'.tr,
+                  value: '${data.leave!.available}',
+                  unit: 'of @amount days'.trWith({'amount': '${data.leave!.amount}'}),
+                  ratio: data.leave!.amount == 0 ? 0 : data.leave!.available / data.leave!.amount,
+                  caption: _leaveCaption(data.leave!),
+                  onTap: () => Get.toNamed(AppRoutes.leaveDashboard),
+                ),
               SizedBox(height: 22.sp),
               if (data.medical != null) ...[
                 HomeSectionTitle(title: 'Medical claims'.tr, action: 'Claim'.tr, onAction: () => Get.toNamed(AppRoutes.medical)),
@@ -179,20 +170,6 @@ class ScreenHome extends StatelessWidget {
       ],
     );
   }
-}
-
-/// "My KPI" (canvas Home). KPI belum dikerjakan: tanpa angka, hanya status In development.
-class _KpiBox extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => HomeProgressBox(
-        label: 'My KPI'.tr,
-        value: '–',
-        unit: '',
-        ratio: 0,
-        caption: 'In development'.tr,
-        onTap: () => Get.to(() => const ScreenKpi()),
-        inDevelopment: true,
-      );
 }
 
 /// To do (canvas Home): tugas IDP/Talent, approval tim, data yang belum terupload. Semua data asli.

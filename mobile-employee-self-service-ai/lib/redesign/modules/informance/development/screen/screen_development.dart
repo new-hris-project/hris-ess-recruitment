@@ -352,8 +352,13 @@ class _ProgramCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.title, style: AppText.bodyStrong.copyWith(fontSize: 16.sp, color: appOnDark)),
               SizedBox(height: 2.sp),
-              Text('${p.kind == ProgramKind.talent ? 'Leader' : 'Mentor'} ${p.mentorName} · ${_period(p)}',
+              // Talent Development (HRIS) tidak punya tanggal mulai/selesai: tanpa " · " kosong di akhir.
+              Text(['${p.kind == ProgramKind.talent ? 'Leader'.tr : 'Mentor'.tr} ${p.mentorName}', _period(p)].where((s) => s.isNotEmpty).join(' · '),
                   style: AppText.caption.copyWith(color: appOnDarkFaint)),
+              if (p.kind == ProgramKind.talent && (p.description ?? '').isNotEmpty) ...[
+                SizedBox(height: 2.sp),
+                Text(p.description!, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: appOnDarkFaint)),
+              ],
             ]),
           ),
           SizedBox(width: 10.sp),

@@ -69,7 +69,11 @@ class CandidatePsikotesController extends BaseController
 			'tests' => [$create ? 'required' : 'prohibited', 'array', 'min:1'],
 			'tests.*' => ['distinct', Rule::in(array_keys(PesertaPsikotesModel::TESTS))],
 			'tanggal_awal' => ['required', 'date_format:Y-m-d H:i:s'],
-			'tanggal_akhir' => ['required', 'date_format:Y-m-d H:i:s', 'after:tanggal_awal'],
+			// a test window that has already ended cannot be taken (QA B38, the user 11-12-2026); a start already passed is fine
+			'tanggal_akhir' => ['required', 'date_format:Y-m-d H:i:s', 'after:tanggal_awal',
+				function (string $attribute, mixed $value, \Closure $fail): void {
+					if (is_string($value) && strtotime($value) !== false && \Illuminate\Support\Carbon::parse($value)->lte(now())) $fail('The test end has already passed: pick a time in the future.');
+				}],
 		];
 	}
 

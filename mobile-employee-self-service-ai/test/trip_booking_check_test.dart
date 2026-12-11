@@ -46,7 +46,8 @@ void main() {
     test('lists transport and hotel the server lets this user confirm', () {
       final list = _trip(transports: [_transport()], hotels: [_hotel()]).bookingsToCheck;
       expect(list.map((b) => b.isHotel), [false, true]);
-      expect(list.first.name, 'Garuda Indonesia · CGK → KNO');
+      // Kota leg, bukan kode bandara: setelah OM memesan, from/to baris bisa kosong (QA E26, 11-12-2026).
+      expect(list.first.name, 'Garuda Indonesia · Jakarta → Medan');
       expect(list.first.idRound, 45);
       expect(list.first.offerVersion, 2);
       expect(list.last.id, 9);

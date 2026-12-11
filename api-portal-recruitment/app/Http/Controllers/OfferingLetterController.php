@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\OfferingAction;
 use App\Enums\OfferingProposalStatus;
 use App\Enums\SignedStatus;
+use App\Models\BiodataModel;
 use App\Models\MstTandaTanganModel;
 use App\Models\TrnOfferingModel;
 use App\Models\TrnOfferingProposalModel;
@@ -105,6 +106,8 @@ class OfferingLetterController extends BaseController
 			'terkirim' => $version->isi_surat !== null,
 			'letter_uploaded_at' => $version->letter_uploaded_at?->format('Y-m-d H:i:s'),
 			'letter_sent_by' => $version->letter_sent_by,
+			// the name of the sender, as elsewhere in the offering (QA B54); null when the NIK is not in mst_biodata
+			'letter_sent_by_nama' => $version->letter_sent_by ? BiodataModel::query()->whereKey($version->letter_sent_by)->value('nama') : null,
 			'masa_percobaan_bulan' => $version->masa_percobaan_bulan,
 			'signed_status' => $version->signed_status,
 		];
@@ -148,6 +151,10 @@ class OfferingLetterController extends BaseController
 		}
 		$isPermanent = $version->kode_tipe_karyawan === 'PMN';
 		$probation = $isPermanent ? ($data['masa_percobaan_bulan'] ?? null) : null;
+		// a Permanent employee always starts with a probation, 3 months by default (the user, 10-12-2026): HRIS gets PROBATION (PBT)
+		if ($isPermanent && (int) $probation < 1) {
+			return [null, null, $this->jsonFalse(['message' => 'A Permanent employee starts with a probation: fill the probation (1 to 24 months).', 'data' => ['missing' => ['masa_percobaan_bulan']]], 422)];
+		}
 
 		return [$probation ?: null, $signature, null];
 	}

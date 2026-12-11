@@ -150,10 +150,19 @@ export default async function JobDetail({ params }: PageProps<"/jobs/[slug]">) {
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line text-[13px]">
-            <Meta k={t.job.ptkNo} v={job.ptkNo} />
-            <Meta k={t.job.company} v={[job.groupCompany, job.businessUnit].filter(Boolean).join(" · ")} />
-            <Meta k={t.job.posted} v={f.date(job.postedAt)} />
-            <Meta k={job.hiringManager ? t.job.manager : t.job.region} v={job.hiringManager ?? job.province ?? job.region} />
+            {/* a row with nothing in it is left out (the company is picked at the offering, QA B17); an odd last cell spans the row */}
+            {(
+              [
+                [t.job.ptkNo, job.ptkNo],
+                [t.job.company, [job.groupCompany, job.businessUnit].filter(Boolean).join(" · ")],
+                [t.job.posted, f.date(job.postedAt)],
+                [job.hiringManager ? t.job.manager : t.job.region, job.hiringManager ?? job.province ?? job.region],
+              ] as [string, string | null | undefined][]
+            )
+              .filter(([, v]) => !!v && v.trim() !== "")
+              .map(([k, v], i, all) => (
+                <Meta key={k} k={k} v={v as string} wide={i === all.length - 1 && all.length % 2 === 1} />
+              ))}
           </dl>
         </aside>
       </div>
@@ -202,9 +211,9 @@ function Section({ title, items }: { title: string; items: string[] }) {
   );
 }
 
-function Meta({ k, v }: { k: string; v: string }) {
+function Meta({ k, v, wide }: { k: string; v: string; wide?: boolean }) {
   return (
-    <div className="bg-white p-3">
+    <div className={wide ? "col-span-2 bg-white p-3" : "bg-white p-3"}>
       <dt className="text-subtle">{k}</dt>
       <dd className="mt-0.5 font-medium text-heading">{v}</dd>
     </div>

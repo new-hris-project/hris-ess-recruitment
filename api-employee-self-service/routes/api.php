@@ -32,6 +32,27 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 	Route::post('/cron/door_sync', [CronController::class, 'door_sync']);
 	Route::post('/cron/approval_reminder', [CronController::class, 'approval_reminder']);
 
+	// HRIS Schedule Leave & Absence (the user 10-12-2026), header X-Service-Key, no employee token:
+	// - the HRIS server itself (no X-Nik): the leave requests of all employees it may see
+	Route::middleware(['hrisOnBehalf:service'])->prefix('hris')->group(function () {
+		Route::post('/leave_list', [LeaveController::class, 'hris_leave_list']);
+		Route::post('/leave_balances', [LeaveController::class, 'hris_leave_balances']);
+		// Adjust Leave Entitlement (HRIS Post / Unpost): penyesuaian jatah cuti satu tahun
+		Route::post('/leave_adjust', [LeaveController::class, 'hris_leave_adjust']);
+	});
+	// - New Leave / Absence: HR picks an employee and HRIS asks here for that employee (X-Nik), with the same code, checks and
+	//   approval by the leader as the mobile app
+	Route::middleware(['hrisOnBehalf'])->prefix('hris')->group(function () {
+		Route::get('/leave_type', [LeaveController::class, 'get_leave_type']);
+		Route::get('/leave_summary', [LeaveController::class, 'leave_summary']);
+		Route::get('/get_holiday', [GeneralController::class, 'get_holiday']);
+		Route::get('/approver', [GeneralController::class, 'approver']);
+		Route::get('/get_trn_leave', [LeaveController::class, 'get_trn_leave']);
+		Route::get('/getFile', [GeneralController::class, 'get_file']);
+		Route::post('/create_leave', [LeaveController::class, 'create_leave']);
+		Route::patch('/cancel_leave', [LeaveController::class, 'cancel_leave']);
+	});
+
 	//// need login first or token to hit
 	Route::middleware(['validateBearerToken', 'access', 'rememberLanguage'])->group(function () {
         Route::get('/employee_option', [DinasAccessController::class, 'employee_option']);

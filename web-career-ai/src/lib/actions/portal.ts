@@ -13,6 +13,8 @@ import { PHONE_RE } from "../schemas";
 import { COOKIE_SECURE } from "@/config/environment";
 import { getI18n } from "@/i18n/server";
 import { missingFieldLabel } from "@/app/portal/(app)/form/form-config";
+import { apiErrorText } from "../api-error-text";
+import type { Locale } from "@/i18n/config";
 
 /** Hasil server action portal: pesan umum, error per isian (pesan dari API), atau berhasil. */
 export type ActionState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; missing?: string[]; row?: Record<string, unknown> } | undefined;
@@ -127,18 +129,19 @@ function firstError(res: ApiResult<unknown>) {
   return first?.[0] ?? res.message;
 }
 
-function fieldErrors(res: ApiResult<unknown>) {
-  return res.errors ? Object.fromEntries(Object.entries(res.errors).map(([k, v]) => [k, v[0]])) : undefined;
+/** Error per isian dari API (bahasa Inggris) dalam bahasa portal: lihat [apiErrorText]. */
+function fieldErrors(res: ApiResult<unknown>, locale: Locale) {
+  return res.errors ? Object.fromEntries(Object.entries(res.errors).map(([k, v]) => [k, apiErrorText(v[0], locale)])) : undefined;
 }
 
 /** Hasil umum mutasi portal: 400 → error per isian, 409 → terkunci / ditolak, lainnya → pesan umum. */
 async function result(res: ApiResult<unknown>, lockedMessage?: string): Promise<ActionState> {
-  const { t } = await getI18n();
+  const { t, locale } = await getI18n();
   if (res.ok) {
     refresh();
     return { ok: true };
   }
-  if (res.status === 400) return { error: t.portal.form.errorsCount(Object.keys(res.errors ?? {}).length || 1), fieldErrors: fieldErrors(res) };
+  if (res.status === 400) return { error: t.portal.form.errorsCount(Object.keys(res.errors ?? {}).length || 1), fieldErrors: fieldErrors(res, locale) };
   if (res.status === 409) return { error: lockedMessage ?? t.portal.errors.locked };
   if (res.status === 422) return { error: res.message ?? t.portal.errors.generic, missing: ((res.body as { data?: { missing?: string[] } })?.data?.missing) ?? [] };
   return { error: res.message ?? t.portal.errors.generic };

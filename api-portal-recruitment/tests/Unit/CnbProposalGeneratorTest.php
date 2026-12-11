@@ -293,6 +293,24 @@ class CnbProposalGeneratorTest extends TestCase
 		$this->assertSame(['tahunan', 'thr'], [$by['I57']['periode'], $by['I57']['peran']]);
 	}
 
+	/** QA B46/B69: a line the candidate left empty (no current, no expected) is not an other line to settle; a filled one or one payroll corrected stays. */
+	public function test_an_empty_line_is_not_an_other_line(): void
+	{
+		$template = [['kode' => 'I01', 'nama' => 'Basic Salary', 'type' => 'Individual', 'iod' => 'Income', 'cnb' => true, 'kategori' => 'gross']];
+		$lines = [
+			'kinerja' => $this->line('kinerja', 'Tunjangan Kinerja', 'A', 'I77'),
+			'pulsa' => $this->line('pulsa', 'Pulsa', 'A', 'I78'),
+			'thr' => $this->line('thr', 'THR', 'A', 'I79'),
+		];
+		$items = [$this->item('pulsa', 'expected', 150000, 'gross', 1, 'I78')];
+		$result = CnbProposalGenerator::build($template, $lines, $items, [], []);
+		$this->assertSame(['Pulsa'], array_column($result['others'], 'nama'));
+
+		// an empty line payroll already set to zero keeps its correction (payroll can take it back)
+		$result = CnbProposalGenerator::build($template, $lines, $items, [], [], [$this->koreksi('nol', 'thr')]);
+		$this->assertSame(['Pulsa', 'THR'], array_column($result['others'], 'nama'));
+	}
+
 	/** A component payroll left off the C&B proposal: no row, the candidate's amount goes to the other lines, its typed Proposal is dropped. */
 	public function test_a_component_off_the_proposal_goes_to_the_other_lines(): void
 	{

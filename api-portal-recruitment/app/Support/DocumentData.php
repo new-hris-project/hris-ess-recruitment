@@ -84,6 +84,7 @@ class DocumentData
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$clean = [];
 		$rules = [];
+		$messages = [];
 		foreach ($fields as $key => [$type, $required]) {
 			$value = $data[$key] ?? null;
 			if (is_string($value)) $value = trim($value);
@@ -95,6 +96,8 @@ class DocumentData
 			if (str_starts_with($type, 'digits:')) {
 				[$min, $max] = explode('-', substr($type, 7));
 				$rule[] = 'regex:/^\d{' . $min . ',' . $max . '}$/';
+				// "The no kk field format is invalid." told the candidate nothing; Portal 2 translates these ("Harus 16 digit")
+				$messages["$key.regex"] = $min === $max ? "The :attribute must be $min digits." : "The :attribute must be between $min and $max digits.";
 			} elseif (str_starts_with($type, 'master:')) {
 				$table = $hrMaster . substr($type, 7);
 				$rule[] = 'string';
@@ -113,7 +116,7 @@ class DocumentData
 			$rules[$key] = $rule;
 		}
 
-		$validator = Validator::make($clean, $rules);
+		$validator = Validator::make($clean, $rules, $messages);
 		// a WNI's NPWP is the NIK on the uploaded KTP
 		$validator->after(function ($validator) use ($clean) {
 			if (($clean['warga_negara'] ?? null) === 'WNI' && isset($clean['no_npwp']) && strlen((string) $clean['no_npwp']) !== 16) {

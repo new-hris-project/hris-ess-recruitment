@@ -12,7 +12,7 @@ import { ComboSelect, isLong } from "@/components/combo-select";
 import { FormError } from "@/components/submit-button";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/format";
-import { DETAIL_SECTIONS, LIST_FIELDS, LISTS, missingFieldLabel, type DependentList, type DetailSection, type FormField } from "./form-config";
+import { DETAIL_SECTIONS, LIST_FIELDS, LISTS, formatProblems, missingFieldLabel, type DependentList, type DetailSection, type FormField } from "./form-config";
 
 type Values = Record<string, string>;
 
@@ -207,6 +207,16 @@ function DetailSectionForm({
         ok: false,
         error: fm.requiredBeforeSave(empty.map((f) => missingFieldLabel(fm, f.key)).join(", ")),
         fieldErrors: Object.fromEntries(empty.map((f) => [f.key, fm.requiredField])),
+      } as ActionState);
+      return;
+    }
+    // QA B32: nomor HP dan NIK KTP (WNI) dicek formatnya sebelum dikirim, sama dengan API
+    const bad = formatProblems(section.fields.filter((f) => isVisible(f, values)), values, (detail?.kewarganegaraan as string | null | undefined) ?? null);
+    if (Object.keys(bad).length) {
+      setState({
+        ok: false,
+        error: fm.fixFormat,
+        fieldErrors: Object.fromEntries(Object.entries(bad).map(([k, p]) => [k, p === "phone" ? fm.phoneFormat : fm.ktpFormat])),
       } as ActionState);
       return;
     }
@@ -590,6 +600,7 @@ function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows:
       if (!v || !isVisible(f, values)) return "";
       if (f.type === "yesno") return f.key === "masih_hidup" && v === "0" ? fm.passedAway : "";
       if (f.type === "month") return fmt.month(v);
+      if (f.type === "date") return fmt.date(v);
       return f.type === "select" && f.master ? masterName(masters, f.master, v) : v;
     };
     return { title: label(first), meta: fields.slice(1).map(label).filter(Boolean).join(" · ") || label(second) };
@@ -691,6 +702,12 @@ function RowEditor({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        // QA B32: nomor HP referensi dicek formatnya sebelum dikirim, sama dengan API
+        const bad = formatProblems(fields, values);
+        if (Object.keys(bad).length) {
+          setState({ ok: false, error: fm.fixFormat, fieldErrors: Object.fromEntries(Object.keys(bad).map((k) => [k, fm.phoneFormat])) } as ActionState);
+          return;
+        }
         start(async () => {
           const res = await saveListRowAction(list, row?.id ?? null, toPayload(fields, values));
           setState(res);

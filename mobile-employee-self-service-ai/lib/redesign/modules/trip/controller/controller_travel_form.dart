@@ -178,8 +178,7 @@ class ControllerHotelForm extends GetxController {
     final name = partner.value ? hotel.value!.name : otherName.text.trim();
     final ok = await ConfirmDialog.show(
       title: 'Send this hotel request?'.tr,
-      message: '$name · ${Format.dateRange(_day.format(start.value!), _day.format(end.value!))} · $nights ${nights == 1 ? 'night' : 'nights'}. '
-          'HR books it and sends the e-Voucher for you to confirm.'.tr,
+      message: '$name · ${Format.dateRange(_day.format(start.value!), _day.format(end.value!))} · ${Format.nights(nights)}. ${'HR books it and sends the e-Voucher for you to confirm.'.tr}',
       confirmText: 'Submit'.tr,
       cancelText: 'Check again'.tr,
       icon: Icons.hotel_outlined,

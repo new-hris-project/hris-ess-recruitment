@@ -64,7 +64,7 @@ class TripDestinationForm extends StatefulWidget {
 }
 
 class _TripDestinationFormState extends State<TripDestinationForm> {
-  static final _dayText = DateFormat('EEE d MMM y');
+  static DateFormat get _dayText => DateFormat('EEE d MMM y');
 
   late DinasOption? _city = widget.city;
   late DateTime? _depart = widget.depart;

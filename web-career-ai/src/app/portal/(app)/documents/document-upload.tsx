@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, ScanText } from "lucide-react";
 import {
@@ -43,6 +43,12 @@ const toValues = (data: AdminDocument["data"]): Values =>
   );
 
 /**
+ * A file picked (and what was typed for it) but not uploaded yet, per document. Uploading one card refreshes the portal layout,
+ * which mounts every card again: without this, the files picked on the other cards were gone (QA B59).
+ */
+const PICKED = new Map<number, { file: File; values: Values }>();
+
+/**
  * Unggah satu dokumen administrasi. Dokumen yang punya isian (KTP, KK, NPWP, rekening, BPJS, transkrip, akta nikah) dibaca
  * otomatis di browser setelah file dipilih; hasilnya mengisi form yang tetap bisa diperbaiki kandidat. Data yang sudah
  * tersimpan bisa diperbaiki tanpa mengganti file. `editable` false (sudah disetujui / ditutup) = hanya tampil.
@@ -75,8 +81,12 @@ export function DocumentUpload({
   const d = t.portal.documents;
   const router = useRouter();
   const fields = fileOnly ? [] : (DOC_FIELDS[doc.kode_dokumen] ?? []);
-  const [file, setFile] = useState<File>();
-  const [values, setValues] = useState<Values>(() => toValues(doc.data));
+  const [file, setFile] = useState<File | undefined>(() => PICKED.get(doc.id)?.file);
+  const [values, setValues] = useState<Values>(() => PICKED.get(doc.id)?.values ?? toValues(doc.data));
+  useEffect(() => {
+    if (file) PICKED.set(doc.id, { file, values });
+    else PICKED.delete(doc.id);
+  }, [doc.id, file, values]);
   const [read, setRead] = useState<{
     state: "idle" | "reading" | "done" | "failed";
     pct: number;
@@ -90,8 +100,12 @@ export function DocumentUpload({
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
 
-  const set = (key: string, value: string) =>
+  // an edited field drops its error: typed back to the saved value, the save button is off and the old error would stay
+  const set = (key: string, value: string) => {
     setValues((v) => ({ ...v, [key]: value }));
+    setErrors(({ [key]: _, ...rest }) => rest);
+    setError(undefined);
+  };
 
   const npwp = doc.kode_dokumen === "NPWP";
   const citizenship = values.warga_negara ?? "";

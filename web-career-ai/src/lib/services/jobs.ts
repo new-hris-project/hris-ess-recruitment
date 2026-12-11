@@ -34,7 +34,8 @@ type ApiJob = {
   perusahaan: { kode: string; nama: string } | null;
   group_company: { kode: string; nama: string } | null;
   business_unit: { kode: string; nama: string } | null;
-  tipe_karyawan: { kode: string; nama: string } | null;
+  /** check_so false = di luar anggaran struktur (magang), apa pun kodenya. */
+  tipe_karyawan: { kode: string; nama: string; check_so?: boolean | null } | null;
   durasi_bulan: number | null;
   jumlah_kebutuhan: number;
   tanggal_posting: string;
@@ -94,7 +95,7 @@ function toJob(a: ApiJob): Job {
     region: location,
     city: a.lokasi?.kota?.nama,
     province: a.lokasi?.provinsi?.nama,
-    employmentType: a.tipe_karyawan ? EMPLOYMENT[a.tipe_karyawan.kode] : undefined,
+    employmentType: a.tipe_karyawan ? (a.tipe_karyawan.check_so === false ? "INTERNSHIP" : EMPLOYMENT[a.tipe_karyawan.kode]) : undefined,
     durationMonths: a.durasi_bulan ?? undefined,
     summary,
     responsibilities,

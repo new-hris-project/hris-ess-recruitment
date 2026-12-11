@@ -170,7 +170,12 @@ class PtkVacantRow extends StatelessWidget {
     final caption = _join([
       v.location?.name,
       v.group == null ? null : 'Group @group'.trWith({'group': '${v.group}'}),
-      v.vacantSince == null ? null : 'empty since @value'.trWith({'value': DateFormat('d MMM y').format(v.vacantSince!)}),
+      // a seat someone left: the last day they held it (the day after reads as "tomorrow" next to "no one holds today", QA B6)
+      v.vacantSince == null
+          ? null
+          : v.lastHolder != null
+              ? 'last held until @value'.trWith({'value': DateFormat('d MMM y').format(v.vacantSince!.subtract(const Duration(days: 1)))})
+              : 'empty since @value'.trWith({'value': DateFormat('d MMM y').format(v.vacantSince!)}),
     ]);
     // Siapa yang diganti (kursi pernah terisi), atau kursi baru dari budget struktur.
     final who = v.lastHolder != null ? 'Replacement for @lastHolder'.trWith({'lastHolder': '${v.lastHolder}'}) : 'New position · no one held this seat yet'.tr;

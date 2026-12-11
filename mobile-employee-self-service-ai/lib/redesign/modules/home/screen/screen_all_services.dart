@@ -18,7 +18,7 @@ import 'package:mobile_employee_self_service/redesign/modules/sop/services/servi
 import 'package:mobile_employee_self_service/redesign/utils/controller_utils.dart';
 
 /// Semua layanan (canvas Menu), dibuka dari tile MORE di Home: pencarian + ikon per kelompok.
-/// Fitur yang menunggu API (My KPI) ditandai "In development".
+/// My KPI (satu-satunya fitur "In development") dibuang dulu (pengguna 10-12-2026: KPI masih dikembangkan).
 class ScreenAllServices extends StatefulWidget {
   const ScreenAllServices({super.key});
 
@@ -64,7 +64,6 @@ class _ScreenAllServicesState extends State<ScreenAllServices> {
         _Item(Icons.trending_up_rounded, 'IDP', appBlue, appBlueSoft, () => myTask(ProgramKind.idp)),
         _Item(Icons.workspace_premium_outlined, 'Talent Dev.'.tr, appBlue, appBlueSoft, () => myTask(ProgramKind.talent)),
         _Item(Icons.badge_outlined, 'My Info'.tr, appBlue, appBlueSoft, () => Get.to(() => const ScreenMyInfo())),
-        _Item(Icons.insights_rounded, 'My KPI'.tr, appBlue, appBlueSoft, () => Get.to(() => const ScreenKpi()), dev: true),
       ]),
     ];
   }
@@ -118,7 +117,7 @@ class _ScreenAllServicesState extends State<ScreenAllServices> {
 }
 
 class _Item {
-  const _Item(this.icon, this.label, this.color, this.background, this.onTap, {this.caption, this.dev = false});
+  const _Item(this.icon, this.label, this.color, this.background, this.onTap, {this.caption});
 
   final IconData icon;
   final String label;
@@ -126,9 +125,6 @@ class _Item {
   final Color background;
   final VoidCallback onTap;
   final String? caption;
-
-  /// Masih memakai data contoh: titik kuning di pojok ikon.
-  final bool dev;
 }
 
 class _Group {
@@ -184,14 +180,11 @@ class _ItemView extends StatelessWidget {
       borderRadius: BorderRadius.circular(16.sp),
       child: Column(
         children: [
-          EssDevDot(
-            show: item.dev,
-            child: Container(
-              width: 56.sp,
-              height: 56.sp,
-              decoration: BoxDecoration(color: item.background, borderRadius: BorderRadius.circular(16.sp)),
-              child: Icon(item.icon, size: 24.sp, color: item.color),
-            ),
+          Container(
+            width: 56.sp,
+            height: 56.sp,
+            decoration: BoxDecoration(color: item.background, borderRadius: BorderRadius.circular(16.sp)),
+            child: Icon(item.icon, size: 24.sp, color: item.color),
           ),
           SizedBox(height: 8.sp),
           Text(item.label, textAlign: TextAlign.center, style: AppText.bodyStrong.copyWith(fontSize: 12.5.sp, height: 1.2)),

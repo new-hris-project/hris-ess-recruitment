@@ -145,6 +145,13 @@ class ControllerMedicalForm extends GetxController {
   void onInit() {
     roomCost.addListener(() => roomCostValue.value = Format.digits(roomCost.text) ?? 0);
     totalDays.addListener(() => daysValue.value = int.tryParse(totalDays.text.trim()) ?? 0);
+    // a filled field drops its "required" message like the pickers do; it stayed after typing (QA 11-12-2026)
+    void clearOnInput(TextEditingController c, String key) => c.addListener(() {
+          if (c.text.trim().isNotEmpty && errors.containsKey(key)) errors.remove(key);
+        });
+    clearOnInput(diagnosis, 'diagnosis');
+    clearOnInput(totalDays, 'days');
+    clearOnInput(roomCost, 'room');
     load();
     super.onInit();
   }

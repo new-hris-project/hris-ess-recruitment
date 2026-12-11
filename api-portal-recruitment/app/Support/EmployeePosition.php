@@ -22,9 +22,9 @@ class EmployeePosition
 			->join($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
 			->where('r.nik', $nik)
 			->where('r.tanggal_awal', '<=', $today)
-			->where(fn($q) => $q->whereNull('r.tanggal_akhir')->orWhere('r.tanggal_akhir', '>=', $today))
-			->orderByDesc('r.tanggal_awal')
-			->selectRaw("mp.nama AS nama", [$today, $today])->value('nama');
+			->where(fn($q) => $q->whereNull('r.tanggal_akhir')->orWhere('r.tanggal_akhir', '0000-00-00')->orWhere('r.tanggal_akhir', '>=', $today))
+			->orderByDesc('r.tanggal_awal')->orderByDesc('r.id')
+			->value('mp.nama');
 	}
 
 	/**

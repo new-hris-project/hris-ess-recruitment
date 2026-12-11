@@ -43,6 +43,8 @@ export default async function Home() {
             <Fronds className="pointer-events-none absolute inset-x-0 bottom-0 w-full" />
             <div className="relative">
               <p className="eyebrow text-teal-200">{h.newlyOpened}</p>
+              {/* Tanpa lowongan terbuka: kalimat, bukan panel kosong (QA 11-12-2026) */}
+              {!latest.length && <p className="mt-4 text-sm text-teal-200">{h.noOpenJobs}</p>}
               <ul className="mt-4 divide-y divide-white/15">
                 {latest.slice(0, 3).map((j) => (
                   <li key={j.id}>
@@ -134,6 +136,7 @@ export default async function Home() {
                   {h.seeAll(facets.total)}
                 </Link>
               </div>
+              {!latest.length && <p className="mt-6 text-sm text-secondary">{h.noOpenJobs}</p>}
               <ul className="mt-6 divide-y divide-line border-y border-line">
                 {latest.slice(0, 5).map((j) => (
                   <JobRow key={j.id} job={j} />

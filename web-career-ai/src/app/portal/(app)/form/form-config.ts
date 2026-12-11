@@ -49,6 +49,8 @@ export type FormField = {
   initial?: string;
   wide?: boolean;
   max?: number;
+  /** Format yang dicek sebelum disimpan (QA B32, sama dengan API App\\Support\\ContactFormat): nomor HP, atau NIK KTP 16 digit untuk WNI. */
+  format?: "phone" | "ktp";
 };
 
 // Aturan keluarga api-portal-recruitment (TrnCandidateFamilyModel): jenis kelamin ayah/ibu/suami/istri dan status nikah
@@ -134,7 +136,7 @@ export const DETAIL_SECTIONS: DetailSection[] = [
       { key: "tanggal_lahir", type: "date", required: true },
       { key: "kode_status_pernikahan", type: "select", master: "status_pernikahan", required: true },
       { key: "kode_agama", type: "select", master: "agama", required: true },
-      { key: "no_identitas", type: "text", max: 30, required: true },
+      { key: "no_identitas", type: "text", max: 30, required: true, format: "ktp" },
       { key: "media_sosial", type: "text", max: 255 },
       { key: "tinggi_badan", type: "number" },
       { key: "berat_badan", type: "number" },
@@ -189,7 +191,7 @@ export const DETAIL_SECTIONS: DetailSection[] = [
       { key: "darurat_nama", type: "text", max: 100, required: true },
       // HRIS hanya menerima Ayah / Ibu / Istri / Anak untuk kontak darurat (API menolak hubungan lain)
       { key: "darurat_kode_hubungan", type: "select", master: "hubungan_darurat", required: true },
-      { key: "darurat_no_hp", type: "text", max: 20, required: true },
+      { key: "darurat_no_hp", type: "text", max: 20, required: true, format: "phone" },
       { key: "darurat_alamat", type: "textarea", max: 255, wide: true },
     ],
   },
@@ -232,7 +234,7 @@ export const LIST_FIELDS: Record<ProfileList, FormField[]> = {
   references: [
     { key: "nama", type: "text", required: true, max: 100 },
     { key: "kode_hubungan", type: "select", master: "hubungan" },
-    { key: "no_hp", type: "text", max: 20, required: true },
+    { key: "no_hp", type: "text", max: 20, required: true, format: "phone" },
     { key: "perusahaan", type: "text", max: 150 },
   ],
 };
@@ -260,4 +262,24 @@ export function missingFieldLabel(fm: { fields: Record<string, string>; sections
   }
   const list = parts[0] === "job_experiences" ? "experiences" : parts[0];
   return `${fm.sections[list] ?? list}: ${label}`;
+}
+
+/** Nomor HP: 8–15 digit, boleh diawali +; NIK KTP: 16 digit. Spasi, titik, tanda hubung (dan kurung untuk HP) diabaikan. */
+const isPhone = (v: string) => /^\+?\d{8,15}$/.test(v.replace(/[\s().-]/g, ""));
+const isKtp = (v: string) => /^\d{16}$/.test(v.replace(/[\s.-]/g, ""));
+
+/**
+ * Isian berformat yang salah (QA B32): kunci isian → "phone" | "ktp". Kosong tidak dicek (wajibnya dicek terpisah); NIK hanya
+ * untuk WNI (kewarganegaraan INA, dari isian yang sama atau `negara` yang tersimpan).
+ */
+export function formatProblems(fields: FormField[], values: Record<string, string>, negara?: string | null): Record<string, "phone" | "ktp"> {
+  const out: Record<string, "phone" | "ktp"> = {};
+  const country = values.kewarganegaraan ?? negara ?? "";
+  for (const f of fields) {
+    const v = (values[f.key] ?? "").trim();
+    if (!f.format || !v) continue;
+    if (f.format === "phone" && !isPhone(v)) out[f.key] = "phone";
+    if (f.format === "ktp" && country === INDONESIA && !isKtp(v)) out[f.key] = "ktp";
+  }
+  return out;
 }

@@ -34,7 +34,7 @@ class ApplyRequest extends ApiRequest
 			],
 			'nama_depan' => ['required', 'string', 'max:100'],
 			'nama_belakang' => ['nullable', 'string', 'max:100'],
-			'no_hp' => ['required', 'string', 'max:20'],
+			'no_hp' => ['required', 'string', 'max:20', \App\Support\ContactFormat::phone()],
 			'email' => ['required', 'email', 'max:100'],
 			'tanggal_lahir' => ['required', 'date_format:Y-m-d',
 				'before_or_equal:' . $today->copy()->subYears(self::MIN_AGE)->toDateString(),

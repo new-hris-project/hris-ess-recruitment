@@ -433,6 +433,8 @@ class TalentDevelopmentActualController extends BaseController
 		return [
 			"id" => (string)$target->id,
 			"target" => (string)$target->target,
+			// the description of the target, set in HRIS Talent Development (trn_talent_development_target.deskripsi)
+			"deskripsi" => $this->null_if_empty($target->deskripsi),
 			"nama_kompetensi" => $this->null_if_empty($target->nama_kompetensi),
 			"quantity" => $this->null_if_empty($target->quantity),
 			"uom" => $this->null_if_empty($target->uom),

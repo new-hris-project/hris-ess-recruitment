@@ -102,7 +102,7 @@ class ScreenProfile extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('My Info'.tr, style: AppText.bodyStrong),
-                    Text('General info, KPI, IDP, history'.tr, style: AppText.caption),
+                    Text('General info, IDP, history'.tr, style: AppText.caption),
                   ]),
                 ),
                 Icon(Icons.chevron_right_rounded, size: 18.sp, color: appTextMuted),

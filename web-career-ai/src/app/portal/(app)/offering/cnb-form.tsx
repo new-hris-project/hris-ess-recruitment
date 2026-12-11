@@ -244,6 +244,10 @@ export function CnbForm({
     return o.missingComponent(side === "current" ? o.current : o.expected, components.find((c) => c.kode === kode)?.label ?? o.component[kode] ?? kode);
   };
 
+  // slip yang sudah diunggah sesudah kirim gagal tidak lagi ditampilkan sebagai kekurangan
+  const uploaded = new Set<number | null>(cnb.payslips.map((p) => p.urutan));
+  const shownMissing = missing.filter((k) => !(k === "payslip_1" && uploaded.has(1)) && !(k === "payslip_2" && uploaded.has(2)) && !(k === "payslip" && uploaded.has(1) && uploaded.has(2)));
+
   const money = (v: string) => (v ? f.money(Number(v)) : "—");
 
   // nama dan tanggal lahir: dari data lamaran, tidak bisa diubah di sini
@@ -391,10 +395,10 @@ export function CnbForm({
 
       {editable && (
         <div className="space-y-3">
-          <FormError message={error} />
-          {missing.length > 0 && (
+          <FormError message={missing.length > 0 && shownMissing.length === 0 ? undefined : error} />
+          {shownMissing.length > 0 && (
             <ul className="list-disc space-y-0.5 pl-5 text-sm text-danger-dark">
-              {[...new Set(missing.map(missingLabel))].map((m) => (
+              {[...new Set(shownMissing.map(missingLabel))].map((m) => (
                 <li key={m}>{m}</li>
               ))}
             </ul>

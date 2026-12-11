@@ -18,6 +18,9 @@ enum AppStatus {
   rejectedHr('Rejected HR', appDanger, appDangerSoft),
   canceled('Canceled', appTextMuted, appSurfaceMuted),
 
+  /// Business trip yang sudah ditutup (Close Trip sesudah realisasi). Server: "Closed" (dashboard, activity) atau "Finished" (daftar trip).
+  closed('Closed', appBlue, appBlueSoft),
+
   /// Cuti / izin yang sudah di-approve, karyawan meminta pembatalan; menunggu atasan (masih berlaku sampai disetujui).
   cancelRequested('Cancel requested', appWarning, appWarningSoft),
   booked('Booked', appBlue, appBlueSoft),
@@ -56,6 +59,7 @@ enum AppStatus {
     if (has('booked')) return booked;
     if (has('confirm')) return confirmed;
     if (has('issued')) return issued;
+    if (has('closed') || v == 'finished') return closed;
     if (has('terlambat') || has('late')) return late;
     if (has('mangkir') || has('absent')) return absent;
     if (has('hadir') || has('present')) return present;

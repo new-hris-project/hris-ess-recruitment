@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * The payslip of PayslipService as a PDF. The numbers and component names come from PayslipService::forMonth,
  * this class only adds the header (name, position, department) and the footer (bank, payment date) and draws it.
  *
- * - Position is the title PositionName gives for the employee today; department is the one of their current position.
+ * - Position and department are those HRIS gives with the payslip (the position of the posted slip, the user 10-12-2026);
+ *   without them, the title PositionName gives for the employee today and the department of their current old position.
  * - Bank is the one HRIS gives with the payslip (the active account, last 4 digits only), else the newest active row of
  *   trn_bank_karyawan, masked to its last 4 digits.
  * - Payment date is the date the slip was posted (tanggal_posting).
@@ -40,14 +41,22 @@ class PayslipPdfService
             'periode' => Carbon::parse((string) $payslip['periode'])->format('F Y'),
             'paymentDate' => Carbon::parse((string) $payslip['tanggal_posting'])->format('F j, Y'),
             'name' => $this->employeeName($hrMst, $nik),
-            'position' => PositionName::forNiks([$nik])[$nik] ?? '-',
-            'department' => $this->department($hrMst, $hrTrn, $nik),
+            'position' => $this->given($payslip, 'jabatan') ?? PositionName::forNiks([$nik])[$nik] ?? '-',
+            'department' => $this->given($payslip, 'department') ?? $this->department($hrMst, $hrTrn, $nik),
             // HRIS gives the active account masked (bank); the old table only when HRIS does not
             'bank' => (string) ($payslip['bank'] ?? $this->bank($hrMst, $hrTrn, $nik)),
             'rows' => max(count($payslip['income']), count($payslip['deduction'])),
         ];
 
         return Pdf::loadView('payslip.pdf', $view)->setPaper('a4')->output();
+    }
+
+    /** a text HRIS gives with the payslip, or null when it is missing or empty */
+    private function given(array $payslip, string $key): ?string
+    {
+        $value = trim((string) ($payslip[$key] ?? ''));
+
+        return $value === '' ? null : $value;
     }
 
     private function employeeName(string $hrMst, string $nik): string

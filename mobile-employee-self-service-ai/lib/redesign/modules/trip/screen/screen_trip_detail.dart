@@ -29,7 +29,7 @@ class ScreenTripDetail extends StatelessWidget {
     final c = Get.find<ControllerTripDetail>();
     final t = c.trip;
     final s = t.appStatus;
-    final nights = t.days > 1 ? '${t.days - 1} ${t.days - 1 == 1 ? 'night' : 'nights'}' : null;
+    final nights = t.days > 1 ? Format.nights(t.days - 1) : null;
     final hasDestination = (t.destination ?? '').isNotEmpty;
 
     return Obx(() => EssScaffold(
@@ -258,7 +258,7 @@ class _HotelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nights = h.nights == 0 ? '' : ' · ${h.nights} ${h.nights == 1 ? 'night' : 'nights'}';
+    final nights = h.nights == 0 ? '' : ' · ${Format.nights(h.nights)}';
     final issued = h.appStatus == AppStatus.issued;
     final c = Get.find<ControllerTripDetail>();
     return _IncludedRow(

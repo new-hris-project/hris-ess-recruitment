@@ -897,6 +897,8 @@ class GeneralController extends BaseController
 		return match (true) {
 			isset($trip->canceled_at) => "Canceled",
 			isset($trip->rejected_at) => "Rejected",
+			// a closed trip (Close Trip after the realisation) says so on the dashboard and in the calendar (the user, 10-12-2026)
+			isset($trip->finished_at) => "Closed",
 			isset($trip->approved_final_at) => "Approved",
 			default => "Pending",
 		};
@@ -1915,7 +1917,9 @@ class GeneralController extends BaseController
 
 		// Trip alur baru milik karyawan ini (juga yang dibuat atasannya), sama bentuknya, type dinas_request
 		$trn_dinas_all = array_merge($trn_dinas_all, $this->dinas_request_query()->where('nik', $nik)->get()
-			->map(fn($trip) => $this->dinas_request_row($trip) + ["status" => $this->dinas_request_basic_status($trip)])->values()->toArray());
+			->map(fn($trip) => $this->dinas_request_row($trip) + ["status" => $this->dinas_request_basic_status($trip),
+				// a trip closed before its planned end (actual return date) is over on that day: Home and the calendar stop saying "On trip" (QA 11-12-2026)
+				"active_end" => isset($trip->finished_at) && filled($trip->actual_return_date) ? $trip->actual_return_date : $trip->end_date])->values()->toArray());
 
 		$trn_medical_all = TrnMedicalModel::with([
 			'detail.expense',
@@ -2015,7 +2019,7 @@ class GeneralController extends BaseController
 				$dinas_result = array_filter($trn_dinas_all, function ($item) use ($temp_date) {
 
 					$start = Carbon::parse($item['start_date']);
-					$end = Carbon::parse($item['end_date']);
+					$end = Carbon::parse($item['active_end'] ?? $item['end_date']);
 					$target = Carbon::parse($temp_date);
 
 					return $target->gte($start) && $target->lte($end) && ($item["status"] != "Canceled" && $item["status"] != "Rejected");
@@ -2082,7 +2086,7 @@ class GeneralController extends BaseController
 		$today_activity = $trn_activity->where('date', $today_str)->first();
 		$on_today = function ($items) use ($today_str) {
 			return count(array_filter($items, function ($item) use ($today_str) {
-				return substr((string)$item['start_date'], 0, 10) <= $today_str && substr((string)$item['end_date'], 0, 10) >= $today_str
+				return substr((string)$item['start_date'], 0, 10) <= $today_str && substr((string)($item['active_end'] ?? $item['end_date']), 0, 10) >= $today_str
 					&& $item["status"] != "Canceled" && $item["status"] != "Rejected";
 			})) > 0;
 		};
@@ -2136,18 +2140,7 @@ class GeneralController extends BaseController
 				"leave" => $leave,
 				"percent" => $work_day - $leave - $today_pending == 0 ? 0 : (int)bcdiv($present / ($work_day - $leave - $today_pending) * 100, 1, 0)
 			],
-			"leave" => [
-				"remainder" => $leave_saldo["remainder"],
-				"used" => $leave_saldo["used"],
-				"pending" => $leave_saldo["pending"],
-				"borrowed" => $leave_saldo["debt"],
-				"borrow_left" => $leave_saldo["borrow_left"],
-				"amount" => $leave_saldo["amount"],
-				"percent" => $leave_saldo["amount"] > 0 ? (int)bcdiv(max($leave_saldo["remainder"], 0) / $leave_saldo["amount"] * 100, 1, 0) : 0,
-				"periods" => $leave_saldo["periods"],
-				// plafon 3 tahun terakhir termasuk yang sudah hangus, dengan pinjam cuti per periode
-				"history" => app(LeaveSaldoService::class)->history((string)$nik)
-			],
+			"leave" => app(LeaveSaldoService::class)->block((string)$nik, $leave_saldo),
 			"medical" => [
 				"rawat_jalan" => $medical_type_rj,
 				"rawat_inap" => $medical_type_ri

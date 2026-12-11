@@ -1301,7 +1301,7 @@ class PsikotesScoreController extends BaseController
 					$istra_score = [
 						"score" => $score["IST-RA"],
 						"iq" => $p->title,
-						"text" => ucwords(strtolower($peserta->nama_lengkap)). " memiliki kemampuan arimatika yang ".strtolower($p->deskripsi).". Kandidat memiliki nilai mentah yakni ". $score["IST-RA"] . "/20 soal dan nilai yang telah dikalibrasi yakni ". $p->title.". Hal ini yang menyebabkan kandidat mendapatkan predikat ". strtolower($p->deskripsi)."."
+						"text" => ucwords(strtolower($peserta->nama_lengkap)). " memiliki kemampuan aritmatika yang ".strtolower($p->deskripsi).". Kandidat memiliki nilai mentah yakni ". $score["IST-RA"] . "/20 soal dan nilai yang telah dikalibrasi yakni ". $p->title.". Hal ini yang menyebabkan kandidat mendapatkan predikat ". strtolower($p->deskripsi)."."
 					];
 					break;
 				}
@@ -1664,7 +1664,7 @@ class PsikotesScoreController extends BaseController
 					$istra_score = [
 						"score_istra" => $score["IST-RA"],
 						"iq_istra" => $p->title,
-						"text_istra" => ucwords(strtolower($peserta->nama_lengkap)). " memiliki kemampuan arimatika yang ".strtolower($p->deskripsi).". Kandidat memiliki nilai mentah yakni ". $score["IST-RA"] . "/20 soal dan nilai yang telah dikalibrasi yakni ". $p->title.". Hal ini yang menyebabkan kandidat mendapatkan predikat ". strtolower($p->deskripsi)."."
+						"text_istra" => ucwords(strtolower($peserta->nama_lengkap)). " memiliki kemampuan aritmatika yang ".strtolower($p->deskripsi).". Kandidat memiliki nilai mentah yakni ". $score["IST-RA"] . "/20 soal dan nilai yang telah dikalibrasi yakni ". $p->title.". Hal ini yang menyebabkan kandidat mendapatkan predikat ". strtolower($p->deskripsi)."."
 					];
 					break;
 				}

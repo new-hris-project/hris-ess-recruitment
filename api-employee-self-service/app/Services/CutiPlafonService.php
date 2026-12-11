@@ -15,7 +15,8 @@ use Illuminate\Support\Collection;
 class CutiPlafonService
 {
 	/**
-	 * Jatah cuti tiap periode di [plafon_cuti] (Collection PlafonCutiModel milik [nik]), keyed by id plafon.
+	 * Jatah cuti tiap periode di [plafon_cuti] (Collection PlafonCutiModel milik [nik]), keyed by id plafon: hasil regulasi
+	 * ditambah kolom penyesuaian (Adjust Leave Entitlement HRIS).
 	 */
 	public function amounts(string $nik, Collection $plafon_cuti): Collection
 	{
@@ -38,11 +39,13 @@ class CutiPlafonService
 
 		return $plafon_cuti->mapWithKeys(function ($item) use ($biodata, $grup, $regulasi) {
 			// grup tingkat jabatan, tanggal bergabung, atau tanggal periode tidak diketahui: pakai jumlah yang sudah di-generate HRIS
+			// + penyesuaian: Adjust Leave Entitlement dari HRIS (hari, boleh minus; keputusan pengguna 11-12-2026)
+			$adjust = (int)($item->penyesuaian ?? 0);
 			if (!isset($grup) || !isset($biodata->tanggal_bergabung) || !isset($item->date)) {
-				return [$item->id => (int)$item->amount];
+				return [$item->id => (int)$item->amount + $adjust];
 			}
 
-			return [$item->id => $this->hitung($regulasi, $grup, Carbon::parse($biodata->tanggal_bergabung)->startOfDay(), Carbon::parse($item->date)->startOfDay())];
+			return [$item->id => $this->hitung($regulasi, $grup, Carbon::parse($biodata->tanggal_bergabung)->startOfDay(), Carbon::parse($item->date)->startOfDay()) + $adjust];
 		});
 	}
 

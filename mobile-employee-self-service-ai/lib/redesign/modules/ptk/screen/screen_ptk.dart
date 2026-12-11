@@ -328,6 +328,7 @@ class ScreenPtkForm extends StatelessWidget {
               value: c.internPosition.value?.positionName,
               placeholder: c.internPositionsLoading.value ? 'Loading positions...'.tr : 'Pick a position below you'.tr,
               caption: c.internPosition.value == null ? 'From the structure under @positionName'.trWith({'positionName': v.positionName}) : 'Level @level below you'.trWith({'level': '${c.internPosition.value!.level}'}),
+              key: c.fieldKey('internPosition'),
               error: e['internPosition'],
               onTap: () => _pickInternPosition(c),
             )
@@ -366,6 +367,7 @@ class ScreenPtkForm extends StatelessWidget {
             caption: 'Today or later'.tr,
             placeholder: 'Select date'.tr,
             icon: Icons.calendar_today_outlined,
+            key: c.fieldKey('neededBy'),
             error: e['neededBy'],
             onTap: () => _date('Needed by'.tr, c.neededBy, 'neededBy', first: today, last: DateTime(today.year + 2, today.month, today.day)),
           ),
@@ -376,19 +378,23 @@ class ScreenPtkForm extends StatelessWidget {
               label: 'Kind of hire'.tr,
               options: c.hireTypeChoices,
               selected: c.hireType.value?.code,
+              key: c.fieldKey('hireType'),
               error: e['hireType'],
               onTap: (x) => c.pickHireType(x),
             ),
-          EssTextField(
-            label: 'Duration (months)'.tr,
-            optional: true,
-            controller: c.duration,
-            hint: 'Empty = no end date'.tr,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            error: e['duration'],
-            onChanged: (_) => _clear('duration'),
-          ),
+          // a permanent hire has no end date: no duration to ask (QA B7)
+          if (c.isIntern || c.hireType.value?.code != 'PMN')
+            EssTextField(
+              key: c.fieldKey('duration'),
+              label: 'Duration (months)'.tr,
+              optional: true,
+              controller: c.duration,
+              hint: 'Empty = no end date'.tr,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              error: e['duration'],
+              onChanged: (_) => _clear('duration'),
+            ),
           PtkLockedRow(
             label: 'Reason'.tr,
             value: c.isIntern ? 'Intern'.tr : (c.isReplacement ? 'Replacement'.tr : 'New position'.tr),
@@ -400,6 +406,7 @@ class ScreenPtkForm extends StatelessWidget {
               label: 'Why are they replaced'.tr,
               options: o.replacementReasons,
               selected: c.replacementReason.value,
+              key: c.fieldKey('replacementReason'),
               error: e['replacementReason'],
               onTap: (x) {
                 c.replacementReason.value = x.code;
@@ -422,6 +429,7 @@ class ScreenPtkForm extends StatelessWidget {
             controller: c.reason,
             hint: c.isReplacement ? 'Why does your team need this replacement?'.tr : 'Explain the new headcount'.tr,
             maxLines: 3,
+            key: c.fieldKey('reason'),
             error: e['reason'],
             onChanged: (_) => _clear('reason'),
           ),
@@ -459,6 +467,7 @@ class ScreenPtkForm extends StatelessWidget {
             controller: c.experience,
             hint: '0 if none'.tr,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            key: c.fieldKey('experience'),
             error: e['experience'],
             onChanged: (_) => _clear('experience'),
           ),
@@ -492,13 +501,14 @@ class ScreenPtkForm extends StatelessWidget {
               ),
             ),
           ]),
-          if (e['age'] != null) Padding(padding: EdgeInsets.only(top: 6.sp), child: Text(e['age']!, style: AppText.caption.copyWith(color: appDanger))),
+          if (e['age'] != null) Padding(key: c.fieldKey('age'), padding: EdgeInsets.only(top: 6.sp), child: Text(e['age']!, style: AppText.caption.copyWith(color: appDanger))),
           EssFormSection('Languages'.tr, note: 'optional', caption: 'Written and spoken level, only the languages this job needs'.tr),
           for (final lang in o.languages)
             _LanguageRow(
               language: lang,
               levels: o.levels,
               value: c.languages[lang.code],
+              key: c.fieldKey('lang_${lang.code}'),
               error: e['lang_${lang.code}'],
               onWritten: (x) => c.setLanguage(lang.code, written: x),
               onSpoken: (x) => c.setLanguage(lang.code, spoken: x),
@@ -631,7 +641,7 @@ class _ResetToMaster extends StatelessWidget {
 
 /// Label + chip pilihan (satu yang terpilih), garis bawah merah kalau [error].
 class _Choices extends StatelessWidget {
-  const _Choices({required this.label, required this.options, this.selected, this.error, this.required = true, required this.onTap});
+  const _Choices({super.key, required this.label, required this.options, this.selected, this.error, this.required = true, required this.onTap});
 
   final String label;
   final List<PtkOption> options;
@@ -684,6 +694,7 @@ class _YesNo extends StatelessWidget {
 /// Satu bahasa: level tertulis dan lisan. Tidak dipilih = bahasa itu tidak diminta.
 class _LanguageRow extends StatelessWidget {
   const _LanguageRow({
+    super.key,
     required this.language,
     required this.levels,
     this.value,

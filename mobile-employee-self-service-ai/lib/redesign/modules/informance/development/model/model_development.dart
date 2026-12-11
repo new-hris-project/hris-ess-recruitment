@@ -158,6 +158,7 @@ class InfTarget {
     required this.programId,
     required this.title,
     this.competency,
+    this.description,
     required this.period,
     this.quantity,
     this.due,
@@ -173,6 +174,9 @@ class InfTarget {
   final String programId;
   final String title;
   final String? competency;
+
+  /// Keterangan target: IDP `keterangan_target`, Talent Development `deskripsi` (diisi di HRIS).
+  final String? description;
   final TargetPeriod period;
 
   /// "1 report per day"
@@ -192,6 +196,7 @@ class InfTarget {
         programId: j['program_id'],
         title: j['title'],
         competency: j['competency'],
+        description: j['description'],
         period: TargetPeriod.values.byName(j['period']),
         quantity: j['quantity'],
         due: j['due'],
@@ -208,6 +213,7 @@ class InfTarget {
         'program_id': programId,
         'title': title,
         'competency': competency,
+        'description': description,
         'period': period.name,
         'quantity': quantity,
         'due': due,

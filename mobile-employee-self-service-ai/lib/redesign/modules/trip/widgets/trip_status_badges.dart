@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/model/model_dinas.dart';
 
 /// Badge trip dari server, misalnya "Trip Approved" dan "Reschedule Rejected".
-/// Teksnya apa adanya; warnanya mengikuti status yang sepadan.
+/// Teksnya diterjemahkan (kunci = teks Inggris); warnanya mengikuti status yang sepadan. "Finished" (trip ditutup) ditulis "Closed",
+/// sama dengan dashboard dan activity (pengguna 10-12-2026).
+String tripBadgeText(String badge) => dinasStatus(badge) == AppStatus.closed ? AppStatus.closed.label : badge.tr;
+
 class TripStatusBadges extends StatelessWidget {
   const TripStatusBadges(this.badges, {super.key});
 
@@ -19,7 +23,7 @@ class TripStatusBadges extends StatelessWidget {
         for (final badge in badges)
           switch (const [tripBadgeCheckBooking, tripBadgeRefund, tripBadgeCancelPending, tripBadgeRescheduleLeader, tripBadgeRescheduleOm].contains(badge) ? AppStatus.pending : dinasStatus(badge)) {
             AppStatus.unknown => EssBadge(label: badge),
-            final status => EssBadge(label: badge, color: status.color, background: status.background),
+            final status => EssBadge(label: tripBadgeText(badge), color: status.color, background: status.background),
           },
       ],
     );
@@ -48,7 +52,7 @@ class TripHeaderPill extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 7.sp, height: 7.sp, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
         SizedBox(width: 6.sp),
-        Text(label, style: AppText.caption.copyWith(color: appOnDark)),
+        Text(tripBadgeText(label), style: AppText.caption.copyWith(color: appOnDark)),
       ]),
     );
   }

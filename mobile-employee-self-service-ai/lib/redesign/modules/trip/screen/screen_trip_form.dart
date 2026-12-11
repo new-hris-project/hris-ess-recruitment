@@ -18,8 +18,9 @@ import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_
 import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_item_card.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_status_badges.dart';
 
-final _long = DateFormat('EEE d MMM y');
-final _short = DateFormat('EEE d MMM');
+// Getter, bukan final: DateFormat memakai bahasa saat dibuat, jadi harus ikut bahasa aplikasi yang aktif.
+DateFormat get _long => DateFormat('EEE d MMM y');
+DateFormat get _short => DateFormat('EEE d MMM');
 const _noPreference = DinasOption(kode: '', nama: 'No preference');
 
 String _day(DateTime? d) => d == null ? '-' : _long.format(d);
@@ -673,11 +674,13 @@ class ScreenTripForm extends StatelessWidget {
     final d = c.destinations[n];
     final round = c.hasReturn(t);
     final multi = c.tickets.length > 1;
+    // a message about the return time belongs on the Return box; it framed the Departure box (QA 11-12-2026)
+    final backError = round && (t.error == 'Pick the return time'.tr || t.error == 'The return time must be after the departure time'.tr);
     final departure = _Group(
       key: c.fieldKey(t),
       title: round ? 'Departure transport'.tr : (multi ? '${t.type.ticketWord} ${n + 1}' : t.type.ticketWord),
       subtitle: d.route,
-      error: t.error,
+      error: backError ? null : t.error,
       margin: 12.sp,
       children: [
         if (multi)
@@ -734,6 +737,7 @@ class ScreenTripForm extends StatelessWidget {
       if (round) _Group(
         title: 'Return transport'.tr,
         subtitle: '${d.to?.nama ?? '-'} → ${d.from?.nama ?? '-'}',
+        error: backError ? t.error : null,
         margin: 12.sp,
         children: [
           if (t.toText.trim().isNotEmpty && t.fromText.trim().isNotEmpty) EssKeyValue(label: 'Route'.tr, value: '${t.toText} → ${t.fromText}'),
@@ -810,7 +814,7 @@ class ScreenTripForm extends StatelessWidget {
     return _Group(
         key: c.fieldKey(s),
         title: c.stays.length > 1 ? 'Hotel @value'.trWith({'value': '${n + 1}'}) : 'Hotel'.tr,
-        subtitle: city == null && (nights ?? 0) <= 0 ? null : [if (city != null) city.nama, if (nights != null && nights > 0) '$nights ${nights == 1 ? 'night' : 'nights'}'].join(' · '),
+        subtitle: city == null && (nights ?? 0) <= 0 ? null : [if (city != null) city.nama, if (nights != null && nights > 0) Format.nights(nights)].join(' · '),
         trailing: c.stays.length > 1 ? IconButton(tooltip: 'Remove hotel'.tr, onPressed: () => c.removeStay(n), icon: Icon(Icons.delete_outline_rounded, size: 18.sp, color: appDanger)) : null,
         error: s.error,
         margin: 12.sp,
@@ -1051,7 +1055,7 @@ class TripSummary extends StatelessWidget {
                 ('Hotel'.tr, s.hotelName),
                 (
                   'Dates'.tr,
-                  '${s.checkIn == null ? '-' : _short.format(s.checkIn!)} – ${s.checkOut == null ? '-' : _short.format(s.checkOut!)}${s.nights == null ? '' : ' · ${s.nights} ${s.nights == 1 ? 'night' : 'nights'}'}'
+                  '${s.checkIn == null ? '-' : _short.format(s.checkIn!)} – ${s.checkOut == null ? '-' : _short.format(s.checkOut!)}${s.nights == null ? '' : ' · ${Format.nights(s.nights!)}'}'
                 ),
                 ('Rooms'.tr, '${s.rooms}'),
                 ('Room'.tr, s.smoking ? 'Smoking'.tr : 'Non-smoking'.tr),
@@ -1067,17 +1071,20 @@ class TripSummary extends StatelessWidget {
   /// Baris satu tiket di kartu Transport. [round] hanya untuk tiket utama.
   List<(String, String)> _ticketRows(TripTicket t, String type, TripDestination d, {bool round = false}) {
     final day = t.date ?? d.depart;
+    // "Any" airport/station leaves the place empty: show the trip city like the form does; the route read "→" alone (QA 11-12-2026)
+    final from = t.fromText.isNotEmpty ? t.fromText : (d.from?.nama ?? '');
+    final to = t.toText.isNotEmpty ? t.toText : (d.to?.nama ?? '');
     return [
       ('Transport'.tr, t.operatorText.isEmpty ? type : '$type · ${t.operatorText}'),
       if (t.isRental) ...[
-        ('Pickup'.tr, '${t.fromText} · ${day == null ? '' : _short.format(day)} ${_time(t.departTime)}'),
-        ('Dropoff'.tr, '${t.toText} · ${t.dropDate == null ? '' : _short.format(t.dropDate!)} ${_time(t.dropTime)}'),
+        ('Pickup'.tr, '$from · ${day == null ? '' : _short.format(day)} ${_time(t.departTime)}'),
+        ('Dropoff'.tr, '$to · ${t.dropDate == null ? '' : _short.format(t.dropDate!)} ${_time(t.dropTime)}'),
       ] else ...[
-        ('Route'.tr, '${t.fromText} → ${t.toText}'),
+        ('Route'.tr, '$from → $to'),
         ('Depart'.tr, '${day == null ? '' : _short.format(day)} ${_time(t.departTime)}'.trim()),
       ],
-      if (t.isRoundExtra) ('Return'.tr, '${t.toText} → ${t.fromText} · ${t.backDate == null ? '' : _short.format(t.backDate!)} ${_time(t.backTime)}'),
-      if (round && t.type.isIntercity) ('Return'.tr, '${t.toText} → ${t.fromText} · ${(t.backDate ?? d.back) == null ? '' : _short.format((t.backDate ?? d.back)!)} ${_time(t.backTime)}'),
+      if (t.isRoundExtra) ('Return'.tr, '$to → $from · ${t.backDate == null ? '' : _short.format(t.backDate!)} ${_time(t.backTime)}'),
+      if (round && t.type.isIntercity) ('Return'.tr, '$to → $from · ${(t.backDate ?? d.back) == null ? '' : _short.format((t.backDate ?? d.back)!)} ${_time(t.backTime)}'),
       if (guests.length > 1) ('On ticket'.tr, t.passengers.join(', ')),
       if (t.note.text.trim().isNotEmpty) ('Notes'.tr, t.note.text.trim()),
     ];
@@ -1164,6 +1171,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
         // Tombol bawah milik tab Trip (canvas TripTabNotes "Bottom buttons").
         final actions = tab == 0 ? _bottomActions(c, t) : const <Widget>[];
         return EssScaffold(
+          // Tarik ke bawah memuat ulang trip (booking/issue dari OM HRIS).
+          onRefresh: c.load,
           header: EssHeader(
             bright: true,
             eyebrow: 'Business Trip · @id'.trWith({'id': t.id}),
@@ -1234,6 +1243,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if (t.rescheduleRejected) EssInfoNote('A reschedule was rejected. The current ticket stays valid, and that item cannot be rescheduled again.'.tr, icon: Icons.block_rounded),
       if ((t.rejectedReason ?? '').isNotEmpty) EssInfoNote('Rejected: @rejectedReason. Create a new request if you still need to travel.'.trWith({'rejectedReason': '${t.rejectedReason}'}), icon: Icons.block_rounded),
       if (t.appStatus == AppStatus.canceled || (t.canceledReason ?? '').isNotEmpty) EssInfoNote(_withReason('Trip was canceled.'.tr, t.canceledReason), icon: Icons.cancel_outlined),
+      if (t.isFinished) EssInfoNote(_closedText(t), icon: Icons.flag_outlined),
       if ((t.lateReturnDays ?? 0) > 0)
         EssInfoNote('You came back @lateReturnDays @value after the planned end date. Those days count as absent, not business trip.'.trWith({'lateReturnDays': '${t.lateReturnDays}', 'value': t.lateReturnDays == 1 ? 'day'.tr : 'days'.tr}),
             icon: Icons.event_busy_outlined),
@@ -1288,8 +1298,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
         ('Purpose'.tr, t.purpose),
         ('Return date'.tr, '${_shortDate(t.endDate)}${t.endDateEstimated ? ' (${'estimated'.tr})' : ''}'),
         if ((t.actualReturnDate ?? '').isNotEmpty) ('Back on'.tr, _shortDate(t.actualReturnDate)),
-        ('Trip type'.tr, t.tripType),
-        ('Route'.tr, t.routeType),
+        ('Trip type'.tr, t.tripType.tr),
+        ('Route'.tr, t.routeType.tr),
         ('Request'.tr, _requestLabel(t)),
         if ((t.description ?? '').isNotEmpty) ('Description'.tr, t.description!),
       ]),
@@ -1319,6 +1329,17 @@ class ScreenTripDinasDetail extends StatelessWidget {
             ),
         ]),
     ];
+  }
+
+  /// Catatan trip yang sudah ditutup (Finish trip), dengan tanggal dan siapa yang menutup bila server mengirimnya.
+  String _closedText(DinasDetail t) {
+    final at = DateTime.tryParse(t.finishedAt ?? '');
+    if (at == null) return 'This business trip is closed.'.tr;
+    final date = DateFormat('d MMM y').format(at);
+    final by = t.finishedByName ?? '';
+    return by.isEmpty
+        ? 'This business trip was closed on @date.'.trWith({'date': date})
+        : 'This business trip was closed on @date by @name.'.trWith({'date': date, 'name': by});
   }
 
   String _shortDate(String? v) {
@@ -1527,7 +1548,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
         if (r.second != null) 'return_at': at(r.second!, r.time!),
       },
     };
-    await c.run(() => c.api.requestReschedule(hotel: hotel, body: body), failure: 'Failed to request the reschedule'.tr, success: 'Reschedule requested. Your ticket stays valid for now.'.tr);
+    await c.run(() => c.api.requestReschedule(hotel: hotel, body: body), failure: 'Failed to request the reschedule'.tr, success: (hotel ? 'Reschedule requested. Your booking stays valid for now.' : 'Reschedule requested. Your ticket stays valid for now.').tr);
   }
 
   /// Tombol di bawah satu transport / hotel (canvas TripTabItinerary).
