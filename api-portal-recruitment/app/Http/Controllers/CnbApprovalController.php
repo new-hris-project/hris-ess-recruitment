@@ -134,8 +134,6 @@ class CnbApprovalController extends BaseController
 		$candidate = $p->candidate;
 		if (!$candidate) return ['nama' => null, 'posisi' => null, 'perusahaan' => null, 'thp_diharapkan' => null];
 		$ptk = CnbProposalSheet::ptkInfo($candidate);
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
 		$name = fn(string $table, ?string $kode) => HrisMasters::any($table, $kode);
 		$form = $candidate->cnb;
 

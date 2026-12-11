@@ -36,7 +36,7 @@ class OmByRoleTest extends TestCase
     public function test_with_hris_the_om_email_readers_come_from_hris_user_group(): void
     {
         // the user, 10-12-2026: api-users-new has no /api/access/holders, so the OM emails reached nobody; HRIS answers now
-        config(['services.hris_ess.url' => 'https://hris.test/hris-ess', 'services.hris_ess.service_key' => 'svc-secret',
+        config(['services.hris_api_v1.url' => '', 'services.hris_ess.url' => 'https://hris.test/hris-ess', 'services.hris_ess.service_key' => 'svc-secret',
             'services.users_api.url' => 'https://users.test', 'services.users_api.service_token' => 'tok']);
         \Illuminate\Support\Facades\Http::fake(['hris.test/*' => \Illuminate\Support\Facades\Http::response(['success' => true, 'data' => ['niks' => ['9969863458']]])]);
         $key = 'hris_web.om.ess_transport_accommodation.send_email';
@@ -48,9 +48,24 @@ class OmByRoleTest extends TestCase
         \Illuminate\Support\Facades\Http::assertNotSent(fn ($r) => str_contains($r->url(), 'users.test'));
     }
 
+    public function test_with_the_hris_api_v1_the_readers_come_from_org_role_holders(): void
+    {
+        // full-api (12-12-2026): HRIS API v1 org/role-holders answers data.employee_no, the same list as hris-ess/role-holders
+        config(['services.hris_api_v1.url' => 'https://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'v1-key',
+            'services.hris_ess.url' => 'https://hris.test/hris-ess', 'services.hris_ess.service_key' => 'svc-secret']);
+        \Illuminate\Support\Facades\Http::fake(['hris.test/*' => \Illuminate\Support\Facades\Http::response(['data' => ['key' => 'x', 'employee_no' => ['9969863458']]])]);
+        $key = 'hris_web.om.ess_transport_accommodation.send_email';
+        Cache::forget('access_holders:' . $key);
+
+        $this->assertSame(['9969863458'], app(\App\Services\AccessKeyService::class)->holders($key));
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_starts_with($r->url(), 'https://hris.test/hris-api/v1/org/role-holders?key=')
+            && $r->hasHeader('X-Service-Key', 'v1-key'));
+        \Illuminate\Support\Facades\Http::assertNotSent(fn ($r) => str_contains($r->url(), '/hris-ess/'));
+    }
+
     public function test_with_hris_but_no_service_key_nobody_is_asked(): void
     {
-        config(['services.hris_ess.url' => 'https://hris.test/hris-ess', 'services.hris_ess.service_key' => '']);
+        config(['services.hris_api_v1.url' => '', 'services.hris_ess.url' => 'https://hris.test/hris-ess', 'services.hris_ess.service_key' => '']);
         \Illuminate\Support\Facades\Http::fake();
         Cache::forget('access_holders:hris_web.ess.ess_medical_claim.send_email');
 
@@ -61,7 +76,7 @@ class OmByRoleTest extends TestCase
     public function test_a_failed_users_api_is_not_asked_again_for_a_while(): void
     {
         // without HRIS (HRIS_ESS_URL empty) the holders still come from api-users-new
-        config(['services.hris_ess.url' => '', 'services.users_api.url' => 'https://users.test', 'services.users_api.service_token' => 'svc']);
+        config(['services.hris_api_v1.url' => '', 'services.hris_ess.url' => '', 'services.users_api.url' => 'https://users.test', 'services.users_api.service_token' => 'svc']);
         \Illuminate\Support\Facades\Http::fake(['users.test/*' => \Illuminate\Support\Facades\Http::response([], 500)]);
         $this->app['request']->headers->set('Authorization', 'Bearer user-token');
         $access = app(\App\Services\AccessKeyService::class);

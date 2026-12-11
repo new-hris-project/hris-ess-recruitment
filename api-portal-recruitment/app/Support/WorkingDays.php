@@ -3,11 +3,10 @@
 namespace App\Support;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Working days for the recruitment lead time: the days of the location's shift (ess_master mst_shift + mst_shift_detail, a day
- * with a start time), Monday to Friday when the location has no shift, never a holiday (hr_transaksi trn_hari_libur).
+ * Working days for the recruitment lead time: the days of the location's shift (ESS mst_shift + mst_shift_detail, a day with a
+ * start time, through EssApi), Monday to Friday when the location has no shift, never a holiday (HRIS holidays master).
  */
 class WorkingDays
 {
@@ -38,9 +37,8 @@ class WorkingDays
 		$key = (string) $lokasi;
 		if (isset(self::$days[$key])) return self::$days[$key];
 
-		$mst = resolve('db_prefix') . resolve('db_ess_mst');
-		$shift = $lokasi ? DB::table($mst . 'mst_shift')->where('kode_lokasi', $lokasi)->orderBy('kode')->value('kode') : null;
-		$days = $shift ? DB::table($mst . 'mst_shift_detail')->where('kode_shift', $shift)->whereNotNull('waktu_masuk')->pluck('hari')->all() : [];
+		// full-api: the location's shift days from ESS (GET portal/shift_days), never the ESS database
+		$days = $lokasi ? (EssApi::get('shift_days', ['lokasi' => $lokasi])['hari'] ?? []) : [];
 
 		return self::$days[$key] = $days ?: self::WEEKDAYS;
 	}
@@ -48,7 +46,8 @@ class WorkingDays
 	/** @return array<string, true> */
 	private static function holidays(): array
 	{
-		return self::$holidays ??= DB::table(resolve('db_prefix') . resolve('db_hr_transaksi') . 'trn_hari_libur')
-			->pluck('date')->mapWithKeys(fn($d) => [substr((string) $d, 0, 10) => true])->all();
+		// full-api: the HRIS holidays master (API v1 holidays, tanggal)
+		return self::$holidays ??= HrisMasters::rows('trn_hari_libur')
+			->mapWithKeys(fn($r) => [substr((string) ($r->tanggal ?? ''), 0, 10) => true])->all();
 	}
 }

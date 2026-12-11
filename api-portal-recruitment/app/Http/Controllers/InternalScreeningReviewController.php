@@ -59,7 +59,6 @@ class InternalScreeningReviewController extends BaseController
 		$review = $this->mine($request, $id);
 		$candidate = $review->candidate;
 		$detail = $candidate->detail;
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$name = fn(string $table, ?string $kode) => HrisMasters::any($table, $kode);
 		// The profile form the candidate filled in when applying (trn_applied_candidate). trn_candidate holds the fields HR or a
 		// resubmit can change, so those win; the rest only lives on the application. HR-sourced candidates have no application.

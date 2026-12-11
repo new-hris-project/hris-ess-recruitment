@@ -94,7 +94,8 @@ class HrisCacheSync extends Command
 			'parent' => $at($r, 'parent_code') ?? $r['parent_code'] ?? null], $m('departments')), 'kode');
 		$this->replace('mst_tingkat_jabatan', array_map(fn ($r) => $base($r) + ['kode_grup_tingkat_jabatan' => $at($r, 'kode_jl_group')], $m('job-levels')), 'kode');
 		$this->replace('mst_grup_tingkat_jabatan', array_map(fn ($r) => ['kode' => $r['code'], 'nama' => $this->s($r['name'] ?? '', 100),
-			'urutan_ptk' => $at($r, 'urutan_ptk')], $m('job-level-groups')), 'kode');
+			// full-api: HRIS sends ptk_order (1 = lowest group) instead of the typed urutan_ptk; kept as its letter (1 = A, ...)
+			'urutan_ptk' => is_numeric($o = $at($r, 'ptk_order')) && (int) $o >= 1 && (int) $o <= 26 ? chr(64 + (int) $o) : $at($r, 'urutan_ptk')], $m('job-level-groups')), 'kode');
 		$this->replace('mst_tipe_karyawan', array_map(fn ($r) => $base($r) + ['bulan' => is_numeric($at($r, 'bulan')) ? (int) $at($r, 'bulan') : null,
 			'is_ptk' => $this->yn($at($r, 'allow_ptk')), 'check_so' => $this->yn($at($r, 'check_so'))], $m('employee-types')), 'kode');
 		$this->replace('mst_bank', array_map(fn ($r) => $base($r) + ['kode_bi' => $at($r, 'kode_bi') ?? ''], $m('banks')), 'kode');

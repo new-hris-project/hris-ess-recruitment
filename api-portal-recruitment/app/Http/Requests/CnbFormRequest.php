@@ -18,7 +18,7 @@ class CnbFormRequest extends ApiRequest
 		$money = ['nullable', 'numeric', 'min:0', 'max:9999999999999'];
 
 		return [
-			'kode_tipe_ptkp' => ['sometimes', 'nullable', 'string', Rule::exists('hr_master_2026.mst_tipe_ptkp', 'kode')],
+			'kode_tipe_ptkp' => ['sometimes', 'nullable', 'string', new \App\Rules\HrisMasterExists('mst_tipe_ptkp')],
 			'posisi_saat_ini' => ['sometimes', 'nullable', 'string', 'max:150'],
 			'perusahaan_saat_ini' => ['sometimes', 'nullable', 'string', 'max:150'],
 			'thp_saat_ini' => ['sometimes', ...$money],

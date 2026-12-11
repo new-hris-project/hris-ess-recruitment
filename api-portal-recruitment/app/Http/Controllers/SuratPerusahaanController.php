@@ -16,7 +16,8 @@ class SuratPerusahaanController extends BaseController
 	/** Active companies joined to their entry (alias p company, s entry). */
 	private function companies()
 	{
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_perusahaan as p')
+		// full-api: the companies from the HRIS API v1 (a derived table with the old columns, \App\Support\SqlRows)
+		return DB::query()->fromSub(\App\Support\SqlRows::master('mst_perusahaan', ['kode', 'nama', 'inisial', 'aktif']), 'p')
 			->leftJoin((new MstSuratPerusahaanModel)->getTable() . ' as s', 's.kode_perusahaan', '=', 'p.kode')
 			->where('p.aktif', 1)
 			->select(['p.kode as kode_perusahaan', 'p.nama', 'p.inisial', 's.alamat', 's.no_kontak', 's.nama_recruitment_manager', 's.kop', 's.kode_perusahaan as entry']);

@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
-
 /**
  * "Report To" on the offering letter (spec 2026-11-20-offering-letter-generate-design.md): from the PTK slot, go up the organisation
  * structure (mst_struktur_organisasi_detail.id_so_detail) to the first superior slot whose grade group is E or higher (A lowest …
@@ -43,14 +41,13 @@ class ReportTo
 	/** The superiors of a slot, nearest first, as ['id', 'grup', 'nama' (the position name; a slot alias is not shown, the user 10-12-2026)]. */
 	private static function chainAbove(int $slotId): array
 	{
-		$prefix = resolve('db_prefix');
-		$master = $prefix . resolve('db_hr_master');
-		$trn = $prefix . resolve('db_hr_transaksi');
-		$read = fn(int $id) => DB::table($master . 'mst_struktur_organisasi_detail as d')
-			->leftJoin($trn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->leftJoin($master . 'mst_posisi as m', 'm.kode', '=', 'p.kode_posisi')
-			->where('d.id', $id)
-			->first(['d.id', 'd.id_so_detail', 'd.kode_group_tingkat_jabatan', 'm.nama']);
+		// full-api (12-12-2026): the structure from the HRIS API v1 (HrisOrg); the name is the slot's job title (old inner join: none = null)
+		$read = function (int $id) {
+			$s = HrisOrg::slot($id);
+
+			return $s ? (object) ['id' => (int) $s['so_detail_id'], 'id_so_detail' => $s['parent_so_detail_id'],
+				'kode_group_tingkat_jabatan' => $s['job_level_group_code'], 'nama' => $s['position_id'] !== null ? HrisOrg::titleName($s) : null] : null;
+		};
 
 		$chain = [];
 		$seen = [$slotId => true];

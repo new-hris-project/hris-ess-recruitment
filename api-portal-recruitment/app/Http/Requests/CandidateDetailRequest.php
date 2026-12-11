@@ -124,7 +124,7 @@ class CandidateDetailRequest extends ApiRequest
 	private function addressRules(string $kind): array
 	{
 		return [
-			"kode_kecamatan_$kind" => ['nullable', 'string', Rule::exists('hr_master_2026.mst_kecamatan', 'kode')],
+			"kode_kecamatan_$kind" => ['nullable', 'string', new \App\Rules\HrisMasterExists('mst_kecamatan')],
 			"kecamatan_{$kind}_lainnya" => ['nullable', 'string', 'max:100'],
 			"kode_kota_$kind" => ['nullable', 'string', new HrisMasterExists('mst_kota')],
 			"kota_{$kind}_lainnya" => ['nullable', 'string', 'max:100'],

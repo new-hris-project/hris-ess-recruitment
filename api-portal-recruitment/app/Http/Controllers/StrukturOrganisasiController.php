@@ -6,7 +6,7 @@ use App\Support\OrgChain;
 use App\Support\OrgSlots;
 use Illuminate\Http\Request;
 
-/** Org-structure slots (hr_master.mst_struktur_organisasi_detail), read-only. */
+/** Org-structure slots, read-only (full-api: from the HRIS API v1, OrgSlots). */
 class StrukturOrganisasiController extends BaseController
 {
 	/**
@@ -17,12 +17,9 @@ class StrukturOrganisasiController extends BaseController
 	public function dropdown(Request $request)
 	{
 		$today = now(resolve('app_timezone'))->toDateString();
-		$slots = OrgSlots::query()
-			->where(fn($q) => $q->whereNull('d.end_date')->orWhere('d.end_date', '>=', $today))
-			->when($request->query('search'), fn($q, $search) => OrgSlots::search($q, $search))
-			->orderBy('so.nama')
-			->orderBy('nama')
-			->get();
+		$slots = OrgSlots::all()->filter(fn($slot) => $slot->end_date === null || $slot->end_date >= $today);
+		if ($search = $request->query('search')) $slots = OrgSlots::search($slots, (string) $search);
+		$slots = $slots->sortBy(fn($slot) => [mb_strtolower((string) $slot->struktur), mb_strtolower((string) $slot->nama)])->values();
 
 		$held = array_count_values(array_column(OrgChain::holdersOf($slots->pluck('id')->map(fn($id) => (int) $id)->all()), 'slot'));
 		$left = fn($slot) => max(0, (int) $slot->budget - ($held[$slot->id] ?? 0));

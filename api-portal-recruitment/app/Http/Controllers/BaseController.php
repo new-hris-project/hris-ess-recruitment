@@ -24,8 +24,6 @@ class BaseController extends Controller
 
     protected $tz;
     public $db_prefix;
-    public $db_hr_master;
-    public $db_hr_transaksi;
     protected $utc_format;
     protected $utc_format_micro;
     protected $encoding;

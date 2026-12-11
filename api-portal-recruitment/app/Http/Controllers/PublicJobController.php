@@ -45,11 +45,10 @@ class PublicJobController extends BaseController
 	/** Posted vacancies that may be published, with the public columns only. kt city, pv province of the location. */
 	private function query(): Builder
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-
+		// full-api: city and province from the HRIS API v1 masters (derived tables, SqlRows), like the rest of TalentRequest::query()
 		return TalentRequest::query()
-			->leftJoin($hrMaster . 'mst_kota as kt', 'kt.kode', '=', 'l.kode_kota')
-			->leftJoin($hrMaster . 'mst_provinsi as pv', 'pv.kode', '=', 'kt.kode_provinsi')
+			->leftJoinSub(\App\Support\SqlRows::master('mst_kota', ['kode', 'nama', 'kode_provinsi']), 'kt', 'kt.kode', '=', 'l.kode_kota')
+			->leftJoinSub(\App\Support\SqlRows::master('mst_provinsi', ['kode', 'nama']), 'pv', 'pv.kode', '=', 'kt.kode_provinsi')
 			->whereNotNull('v.posted_at')
 			->where('r.is_rahasia', 0)
 			->where('r.is_diiklankan', 1)

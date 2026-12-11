@@ -20,11 +20,13 @@ class TalentRequestStoreRequest extends ApiRequest
 
 	public function rules(): array
 	{
-		$hrMaster = 'hr_master_2026.';
 		$today = now(resolve('app_timezone'))->toDateString();
 
 		return [
-			'id_struktur_organisasi_detail' => ['required_if:alasan_kebutuhan,posisi_baru', 'nullable', 'integer', Rule::exists($hrMaster . 'mst_struktur_organisasi_detail', 'id')],
+			'id_struktur_organisasi_detail' => ['required_if:alasan_kebutuhan,posisi_baru', 'nullable', 'integer', function (string $attribute, mixed $value, \Closure $fail) {
+				// full-api: the slot from the HRIS API v1 (org/slots), as Rule::exists on mst_struktur_organisasi_detail
+				if (is_numeric($value) && !\App\Support\HrisOrg::slot((int) $value)) $fail(__('validation.exists', ['attribute' => str_replace('_', ' ', $attribute)]));
+			}],
 			// optional: the recruitment template of the PTK's candidates (else its recruiter's, else the default)
 			'kode_recruitment_template' => ['nullable', 'string', Rule::exists('talent_recruitment.mst_recruitment_template', 'kode')->where('aktif', 1)],
 			'tanggal_dibutuhkan' => ['required', 'date_format:Y-m-d', "after_or_equal:$today"],
@@ -34,7 +36,7 @@ class TalentRequestStoreRequest extends ApiRequest
 			// a kind of hire HRIS allows for a PTK (is_ptk = 1); filing here takes a vacant slot, so it must be one with check_so = 1
 			// (a kind outside the structure budget, check_so = 0, is filed in ESS)
 			'kode_tipe_karyawan' => ['required', new HrisMasterExists('mst_tipe_karyawan', ['is_ptk' => 1, 'aktif' => 1]),
-				function (string $attribute, mixed $value, \Closure $fail) use ($hrMaster) {
+				function (string $attribute, mixed $value, \Closure $fail) {
 					$checkSo = \App\Support\HrisMasters::value('mst_tipe_karyawan', (string) $value, 'check_so');
 					if ($checkSo !== null && (int) $checkSo === 0) {
 						$fail('This kind of hire is outside the org structure: file it in ESS.');

@@ -22,15 +22,26 @@ class TalentRequestApproverPicker
         if (self::$ranks === null) {
             self::$ranks = [];
             try {
-                foreach (\Illuminate\Support\Facades\DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_grup_tingkat_jabatan')
-                    ->whereNotNull('urutan_ptk')->where('urutan_ptk', '<>', '')->get(['kode', 'urutan_ptk']) as $row) {
-                    self::$ranks[strtoupper((string)$row->kode)] = strtoupper((string)$row->urutan_ptk);
+                // full-api: the job level groups of the HRIS API v1 (job-level-groups). urutan_ptk is not typed any more: HRIS sends
+                // ptk_order, 1 = the lowest group (by the lowest point of its job levels), which is the letter A, 2 = B, ...
+                foreach (\App\Support\HrisMasters::rows('mst_grup_tingkat_jabatan') as $row) {
+                    $letter = self::orderLetter($row->ptk_order ?? null);
+                    if ($letter !== null) self::$ranks[strtoupper((string)$row->kode)] = $letter;
                 }
             } catch (\Throwable) {
                 self::$ranks = [];
             }
         }
         return self::$ranks[$g] ?? $g;
+    }
+
+    /** ptk_order of the HRIS API (1, 2, ...) as the letter the picker counts with (A, B, ...); null when none or out of A-Z. */
+    public static function orderLetter($order): ?string
+    {
+        if ($order === null || $order === '' || !is_numeric($order)) return null;
+        $n = (int) $order;
+
+        return $n >= 1 && $n <= 26 ? chr(ord('A') + $n - 1) : null;
     }
 
 	/** Grade-group letter of the lowest eligible node: [requester_group] moved up by [levels_above] letters. Null when unknown. */

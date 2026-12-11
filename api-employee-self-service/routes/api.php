@@ -42,6 +42,16 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::post('/leave_balances', [LeaveController::class, 'hris_leave_balances']);
 		// Adjust Leave Entitlement (HRIS Post / Unpost): penyesuaian jatah cuti satu tahun
 		Route::post('/leave_adjust', [LeaveController::class, 'hris_leave_adjust']);
+		// full-api (12-12-2026): HRIS Time Management reads the shifts and daily activities of ESS here, not in the ESS databases
+		Route::get('/time_masters', [\App\Http\Controllers\Hris\HrisTimeController::class, 'masters']);
+		Route::post('/time_rows', [\App\Http\Controllers\Hris\HrisTimeController::class, 'rows']);
+		Route::post('/shift_change', [\App\Http\Controllers\Hris\HrisTimeController::class, 'shiftChange']);
+	});
+	// full-api (12-12-2026): the recruitment portal server (header X-Internal-Key = INTERNAL_API_KEY, as internal/notification), ESS data of the C&B proposal
+	Route::middleware(['portalService'])->prefix('portal')->group(function () {
+		Route::get('/medical_templates', [\App\Http\Controllers\Portal\PortalDataController::class, 'medical_templates']);
+		Route::get('/leave_quota', [\App\Http\Controllers\Portal\PortalDataController::class, 'leave_quota']);
+		Route::get('/shift_days', [\App\Http\Controllers\Portal\PortalDataController::class, 'shift_days']);
 	});
 	// - New Leave / Absence: HR picks an employee and HRIS asks here for that employee (X-Nik), with the same code, checks and
 	//   approval by the leader as the mobile app

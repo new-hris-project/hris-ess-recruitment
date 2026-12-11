@@ -726,7 +726,6 @@ class OnboardingController extends BaseController
 		$candidate = $onboarding->candidate;
 		$proposal = $onboarding->terms();
 		$detail = $candidate->detail;
-		$prefix = resolve('db_prefix') . resolve('db_hr_master');
 		$locale = fn($date) => $date?->copy()->locale('id');
 
 		$fixedTerm = $proposal?->kode_tipe_karyawan ? TrnOnboardingModel::isFixedTerm($proposal->kode_tipe_karyawan) : null;
@@ -734,10 +733,11 @@ class OnboardingController extends BaseController
 		$start = $onboarding->startDate();
 		$end = TrnOnboardingModel::contractEnd($start, $proposal?->kode_tipe_karyawan, $proposal?->durasi_kontrak_bulan);
 
-		$company = $proposal?->kode_perusahaan ? DB::table($prefix . 'mst_perusahaan as p')
-			->leftJoin((new MstSuratPerusahaanModel)->getTable() . ' as s', 's.kode_perusahaan', '=', 'p.kode')
-			->where('p.kode', $proposal->kode_perusahaan)
-			->first(['p.kode', 'p.nama', 'p.inisial', 's.alamat', 's.no_kontak', 's.kop']) : null;
+		// full-api: the company from the HRIS API v1, its letter details from our mst_surat_perusahaan
+		$hrisCompany = $proposal?->kode_perusahaan ? HrisMasters::find('mst_perusahaan', $proposal->kode_perusahaan) : null;
+		$letter = $hrisCompany ? MstSuratPerusahaanModel::where('kode_perusahaan', $hrisCompany->kode)->first() : null;
+		$company = $hrisCompany ? (object) ['kode' => $hrisCompany->kode, 'nama' => $hrisCompany->nama, 'inisial' => $hrisCompany->inisial,
+			'alamat' => $letter?->alamat, 'no_kontak' => $letter?->no_kontak, 'kop' => $letter?->kop] : null;
 
 		// the signer is the current holder of the VP HR slot (looked up by its position, see OfferingRoles::vpHrSlot)
 		$slot = OfferingRoles::vpHrSlot();

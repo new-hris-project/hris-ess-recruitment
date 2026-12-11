@@ -60,9 +60,6 @@ class TrnOfferingModel extends ParentModel
 	 */
 	public function suggestion(): array
 	{
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
 		$candidate = $this->candidate;
 
 		$talentRequest = DB::table(TalentRequest::table() . ' as r')
@@ -70,11 +67,10 @@ class TrnOfferingModel extends ParentModel
 			->where('r.kode', $candidate->kode_talent_request)
 			->first(['r.id_struktur_organisasi_detail', 'r.kode_tipe_karyawan', 'r.durasi_bulan', 'v.kode_perusahaan']);
 		$soDetailId = $talentRequest?->id_struktur_organisasi_detail;
-		$position = $soDetailId ? DB::table($hrMaster . 'mst_struktur_organisasi_detail as d')
-			->leftJoin($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->leftJoin($hrTrn . 'trn_department as dep', 'dep.id', '=', 'p.id_trn_department')
-			->where('d.id', $soDetailId)
-			->first(['p.kode_posisi', 'dep.kode_lokasi']) : null;
+		// full-api: the slot from the HRIS API v1 (org/slots); no position = no position and location (the old left joins)
+		$s = $soDetailId ? \App\Support\HrisOrg::slot((int) $soDetailId) : null;
+		$position = $s ? (object) ['kode_posisi' => $s['position_id'] !== null ? $s['position_code'] : null,
+			'kode_lokasi' => $s['position_id'] !== null ? $s['location_code'] : null] : null;
 
 		// the company HR picked when posting the vacancy, else the slot location's only company (a location often has several)
 		$company = $candidate->kode_perusahaan ?: $talentRequest?->kode_perusahaan;

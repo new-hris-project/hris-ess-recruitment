@@ -284,51 +284,58 @@ class PayrollRates
 	}
 
 	/**
-	 * The PPh template of a candidate: C&B Proposal Settings > PPh Template of the company, location and employee type, when that
-	 * template is active and started by $date. {id (its code), nama}; null when one of them is unknown or nothing matches.
+	 * full-api (12-12-2026, the user: "use the rules of HRIS, no own setting"): the KPP, BU BPJS TK, BU BPJS Kesehatan and PPh 21
+	 * template HRIS gives an employee of this job, by the same rules as New Employee and PCN (KPP Master / BU BPJS TK / BU BPJS
+	 * Kesehatan › Members by company, work location, payroll location and job level; PPh 21 Template › Members by company), through
+	 * API v1 POST payroll/memberships. Each {kode, nama} or null when HRIS has no matching setting (the reason is logged by HRIS).
+	 * @return array{kpp: ?array, npp_tk: ?array, npp_kes: ?array, pph: ?array}
+	 */
+	public static function memberships(?string $company, ?string $location, ?string $payrollLocation, ?string $jobLevel): array
+	{
+		$none = ['kpp' => null, 'npp_tk' => null, 'npp_kes' => null, 'pph' => null];
+		if (!$company) return $none;
+		$body = ['company_code' => $company, 'location_code' => (string) $location, 'payroll_location_code' => (string) $payrollLocation, 'job_level_code' => (string) $jobLevel];
+		$key = 'hris-api:memberships:' . md5(json_encode($body));
+		if (isset(self::$memberships[$key])) return self::$memberships[$key];
+		$d = \Illuminate\Support\Facades\Cache::remember($key, 60, fn() => HrisApi::post('payroll/memberships', $body)['data'] ?? []);
+		$pair = fn($x) => is_array($x) && filled($x['code'] ?? null) ? ['kode' => (string) $x['code'], 'nama' => filled($x['name'] ?? null) ? (string) $x['name'] : null] : null;
+
+		return self::$memberships[$key] = ['kpp' => $pair($d['tax_office'] ?? null), 'npp_tk' => $pair($d['bpjs_employment'] ?? null),
+			'npp_kes' => $pair($d['bpjs_health'] ?? null), 'pph' => $pair($d['tax_template'] ?? null)];
+	}
+
+	/** @var array<string, array> within one request */
+	private static array $memberships = [];
+
+	/**
+	 * The PPh template of a candidate: the HRIS PPh 21 template that has the company as a member (memberships()), when that template
+	 * is active and started by $date. {id (its code), nama}; null when none.
 	 */
 	public static function pphTemplate(?string $kodePerusahaan, ?string $kodeLokasi, ?string $kodeTipeKaryawan, string $date): ?object
 	{
-		if (!$kodePerusahaan || !$kodeLokasi || !$kodeTipeKaryawan) return null;
-		$map = HrisPayroll::find('cnb-tax-template-map', "$kodePerusahaan|$kodeLokasi|$kodeTipeKaryawan");
-		$t = $map && $map['aktif'] ? HrisPayroll::find('tax-templates', $map['kode_pph_template'] ?? null) : null;
+		$m = self::memberships($kodePerusahaan, null, $kodeLokasi, null)['pph'];
+		$t = $m ? HrisPayroll::find('tax-templates', $m['kode']) : null;
 		if (!$t || !$t['aktif'] || (string) ($t['start_date'] ?? '') > $date) return null;
 
 		return (object) ['id' => $t['kode'], 'nama' => $t['nama'] ?: $t['kode']];
 	}
 
-	/** A mapping row of C&B Proposal Settings pointing at an active master record: {kode, nama}, or null when not mapped. */
-	private static function mapped(string $map, string $key, string $field, string $master, ?string $company = null): ?array
+	/** The candidate's BPJS Ketenagakerjaan NPP (HRIS BU BPJS TK › Members), as {kode, nama}, or null. */
+	public static function nppTk(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null): ?array
 	{
-		$m = HrisPayroll::find($map, $key);
-		$r = $m && $m['aktif'] ? HrisPayroll::find($master, $m[$field] ?? null) : null;
-		if (!$r || !$r['aktif'] || ($company !== null && ($r['kode_perusahaan'] ?? $company) !== $company)) return null;
-
-		return ['kode' => $r['kode'], 'nama' => $r['nama'] ?: null];
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['npp_tk'];
 	}
 
-	/** The company's BPJS Ketenagakerjaan NPP for a payroll location and job level (C&B NPP BPJS TK), as {kode, nama}, or null. */
-	public static function nppTk(?string $company, ?string $location, ?string $jobLevel): ?array
+	/** The candidate's KPP (HRIS KPP Master › Members), as {kode, nama}, or null. */
+	public static function kpp(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null): ?array
 	{
-		if (!$company || !$location || !$jobLevel) return null;
-
-		return self::mapped('cnb-npp-employment-map', "$company|$location|$jobLevel", 'kode_npp', 'bpjs-employment-npp', $company);
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['kpp'];
 	}
 
-	/** The candidate's KPP (tax office) of the company, payroll location and job level (C&B KPP), as {kode, nama}, or null. */
-	public static function kpp(?string $company, ?string $location, ?string $jobLevel): ?array
+	/** The candidate's BPJS Kesehatan NPP (HRIS BU BPJS Kesehatan › Members), as {kode, nama}, or null. */
+	public static function nppKes(?string $company, ?string $jobLevel, ?string $workLocation = null, ?string $payrollLocation = null): ?array
 	{
-		if (!$company || !$location || !$jobLevel) return null;
-
-		return self::mapped('cnb-tax-office-map', "$company|$location|$jobLevel", 'kode_kpp', 'tax-offices');
-	}
-
-	/** The company's BPJS Kesehatan NPP for a job level (C&B NPP BPJS Kesehatan), as {kode, nama}, or null. */
-	public static function nppKes(?string $company, ?string $jobLevel): ?array
-	{
-		if (!$company || !$jobLevel) return null;
-
-		return self::mapped('cnb-npp-health-map', "$company|$jobLevel", 'kode_npp', 'bpjs-health-npp', $company);
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['npp_kes'];
 	}
 
 	/**

@@ -130,8 +130,10 @@ class BaseController extends Controller
         if (stripos(strtolower($userAgent), 'postman') === false) {
             $encrypt = true;
         }
-        // the HRIS server asking on behalf of an employee (HrisOnBehalf) reads plain JSON; the encryption is for the app
-        if (request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::NIK) || request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::SERVICE)) {
+        // the HRIS server asking on behalf of an employee (HrisOnBehalf) and the portal server (PortalService) read plain JSON;
+        // the encryption is for the app
+        if (request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::NIK) || request()?->attributes->has(\App\Http\Middleware\HrisOnBehalf::SERVICE)
+            || request()?->attributes->has(\App\Http\Middleware\PortalService::SERVICE)) {
             $encrypt = false;
         }
 

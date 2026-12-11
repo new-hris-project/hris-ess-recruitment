@@ -76,7 +76,6 @@ final class CandidateAddress
 	/** Hierarchy errors of one address (field => message): the kecamatan in the kota, the kota in the provinsi, the provinsi in the negara. */
 	public static function errors(array $v, string $kind): array
 	{
-		$master = resolve('db_prefix') . resolve('db_hr_master');
 		$parent = fn(string $table, string $column, ?string $kode) => HrisMasters::any($table, $kode, $column);
 		$negara = $v["kode_negara_$kind"] ?? null;
 		$provinsi = $v["kode_provinsi_$kind"] ?? null;
@@ -122,7 +121,6 @@ final class CandidateAddress
 	/** The names of the kecamatan, kota, provinsi and negara of one address (the typed text abroad). */
 	public static function names(TrnCandidateDetailModel $detail, string $kind): array
 	{
-		$master = resolve('db_prefix') . resolve('db_hr_master');
 		// lists (Candidate Database) join many addresses: each master name is read once per request
 		$name = fn(string $table, ?string $kode) => filled($kode)
 			? (self::$names[$table][$kode] ??= HrisMasters::any($table, $kode))

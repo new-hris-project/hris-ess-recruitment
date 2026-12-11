@@ -2,53 +2,54 @@
 
 namespace App\Support;
 
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Org-structure slots (hr_master.mst_struktur_organisasi_detail): the position a PTK asks for. A slot's name is its
- * alias, else the name of its position (trn_posisi -> mst_posisi); it also shows its department and structure.
+ * Org-structure slots: the position a PTK asks for. A slot's name is its alias, else the name of its position (trn_posisi ->
+ * mst_posisi); it also shows its department and structure.
+ *
+ * full-api (12-12-2026): from the HRIS API v1 (HrisOrg, org/slots) instead of hr_master / hr_transaksi; same rows.
  */
 class OrgSlots
 {
-	/** Slots with {id, nama, posisi, department, struktur, end_date, budget}; budget is the number of seats. */
-	public static function query(): Builder
+	/**
+	 * Every slot (also the ones that ended) as {id, nama, posisi, department, struktur, end_date, budget, alias}; budget is the
+	 * number of seats. Keyed by id.
+	 */
+	public static function all(): Collection
 	{
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
+		return collect(HrisOrg::slots())->map(function (array $s) {
+			$posisi = HrisOrg::titleName($s);
+			$alias = trim((string) ($s['alias'] ?? ''));
 
-		return DB::table($hrMaster . 'mst_struktur_organisasi_detail as d')
-			->leftJoin($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->leftJoin($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
-			->leftJoin($hrTrn . 'trn_department as td', 'td.id', '=', 'p.id_trn_department')
-			->leftJoin($hrMaster . 'mst_department as md', 'md.kode', '=', 'td.kode_department')
-			->leftJoin($hrMaster . 'mst_struktur_organisasi as so', 'so.id', '=', 'd.id_so')
-			->select([
-				'd.id',
-				DB::raw("COALESCE(NULLIF(d.alias, ''), mp.nama) as nama"),
-				'mp.nama as posisi',
-				'md.nama as department',
-				'so.nama as struktur',
-				'd.end_date',
-				'd.budget',
-			]);
+			return (object) [
+				'id' => (int) $s['so_detail_id'],
+				'nama' => $alias !== '' ? $s['alias'] : $posisi,
+				'posisi' => $posisi,
+				'department' => $s['department_code'] ? HrisMasters::value('mst_department', $s['department_code']) : null,
+				'struktur' => $s['so_name'] ?? null,
+				'end_date' => $s['end_date'],
+				'budget' => $s['budget'],
+				'alias' => $s['alias'],
+			];
+		});
 	}
 
-	/** Narrows query() to slots whose name, position or department matches. */
-	public static function search(Builder $query, string $search): Builder
+	/** Narrows the slots to those whose alias, position or department contains $search (no letter case). */
+	public static function search(Collection $slots, string $search): Collection
 	{
-		return $query->where(fn($q) => $q
-			->where('d.alias', 'like', "%$search%")
-			->orWhere('mp.nama', 'like', "%$search%")
-			->orWhere('md.nama', 'like', "%$search%"));
+		$has = fn($v) => $v !== null && mb_stripos((string) $v, $search) !== false;
+
+		return $slots->filter(fn($s) => $has($s->alias) || $has($s->posisi) || $has($s->department));
 	}
 
 	/** Slots by id. */
 	public static function find(array $ids): Collection
 	{
-		return $ids ? self::query()->whereIn('d.id', array_unique($ids))->get()->keyBy('id') : collect();
+		$ids = array_flip(array_map('intval', array_filter($ids)));
+
+		return $ids ? self::all()->filter(fn($s) => isset($ids[$s->id])) : collect();
 	}
 
 	/** The slot a PTK asks for, or null. */

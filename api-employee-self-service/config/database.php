@@ -62,7 +62,7 @@ return [
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             // full-api: HRIS_CACHE_DATABASE = the HRIS copy of api-ess (php artisan hris:cache-sync); the old database only without it
-            'database' => env('DB_PREFIX', '').(env('HRIS_CACHE_DATABASE') ?: env('DB_HR_MASTER_DATABASE', 'hr_master_2026')),
+            'database' => env('DB_PREFIX', '').env('HRIS_CACHE_DATABASE', ''),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
@@ -84,7 +84,7 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_PREFIX', '').(env('HRIS_CACHE_DATABASE') ?: env('DB_HR_TRANSAKSI_DATABASE', 'hr_transaksi_2026')),
+            'database' => env('DB_PREFIX', '').env('HRIS_CACHE_DATABASE', ''),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),

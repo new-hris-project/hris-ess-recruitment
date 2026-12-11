@@ -30,17 +30,17 @@ class HrisPreview
 		'bpjs_kes' => ['kode_npp', 'kode_bpjs'],
 	];
 
-	/** field => [database, table]: the master whose `nama` is shown next to a code. */
+	/** field => [hris|payroll, table]: the master (HRIS API v1) whose `nama` is shown next to a code. */
 	private const MASTERS = [
-		'kode_kota' => ['db_hr_master', 'mst_kota'], 'kode_agama' => ['db_hr_master', 'mst_agama'],
-		'kode_negara' => ['db_hr_master', 'mst_negara'], 'kode_status_pernikahan' => ['db_hr_master', 'mst_status_pernikahan'],
-		'kode_perusahaan' => ['db_hr_master', 'mst_perusahaan'], 'kode_lokasi_payroll' => ['db_hr_master', 'mst_lokasi'],
-		'kode_lokasi_fisik' => ['db_hr_master', 'mst_lokasi'], 'kode_department' => ['db_hr_master', 'mst_department'],
-		'kode_posisi' => ['db_hr_master', 'mst_posisi'], 'kode_tingkat_jabatan' => ['db_hr_master', 'mst_tingkat_jabatan'],
-		'kode_tipe_karyawan' => ['db_hr_master', 'mst_tipe_karyawan'], 'kode_institusi' => ['db_hr_master', 'mst_institusi_pendidikan'],
-		'kode_jurusan_pendidikan' => ['db_hr_master', 'mst_jurusan_pendidikan'], 'kode_provinsi' => ['db_hr_master', 'mst_provinsi'],
-		'kode_bank' => ['db_hr_master', 'mst_bank'], 'kode_template_gaji' => ['db_payroll', 'mst_template_gaji'],
-		'kode_komponen_gaji' => ['db_payroll', 'mst_komponen_gaji'],
+		'kode_kota' => ['hris', 'mst_kota'], 'kode_agama' => ['hris', 'mst_agama'],
+		'kode_negara' => ['hris', 'mst_negara'], 'kode_status_pernikahan' => ['hris', 'mst_status_pernikahan'],
+		'kode_perusahaan' => ['hris', 'mst_perusahaan'], 'kode_lokasi_payroll' => ['hris', 'mst_lokasi'],
+		'kode_lokasi_fisik' => ['hris', 'mst_lokasi'], 'kode_department' => ['hris', 'mst_department'],
+		'kode_posisi' => ['hris', 'mst_posisi'], 'kode_tingkat_jabatan' => ['hris', 'mst_tingkat_jabatan'],
+		'kode_tipe_karyawan' => ['hris', 'mst_tipe_karyawan'], 'kode_institusi' => ['hris', 'mst_institusi_pendidikan'],
+		'kode_jurusan_pendidikan' => ['hris', 'mst_jurusan_pendidikan'], 'kode_provinsi' => ['hris', 'mst_provinsi'],
+		'kode_bank' => ['hris', 'mst_bank'], 'kode_template_gaji' => ['payroll', 'mst_template_gaji'],
+		'kode_komponen_gaji' => ['payroll', 'mst_komponen_gaji'],
 	];
 
 	/**
@@ -129,7 +129,7 @@ class HrisPreview
 		foreach ($codes as $field => $set) {
 			[$db, $table] = self::MASTERS[$field];
 			// full-api: the HRIS masters and the payroll masters (template gaji, komponen gaji) from the HRIS API v1
-			$names[$field] = $db === 'db_payroll'
+			$names[$field] = $db === 'payroll'
 				? array_filter(array_combine(array_keys($set), array_map(fn($k) => (string) PayrollRates::name($table, (string) $k), array_keys($set))), fn($n) => $n !== '')
 				: (HrisMasters::has($table) ? array_map(fn($n) => (string) $n, HrisMasters::pluck($table, array_keys($set))) : []);
 		}

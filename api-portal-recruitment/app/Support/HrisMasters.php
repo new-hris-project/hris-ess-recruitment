@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Cache;
  * full-api: the HRIS masters from the HRIS API v1 (GET masters/{name}) instead of the hr_master tables. Asked by the old
  * table name; each row is an object with the old columns: kode, nama, aktif (1/0) and the record's attributes (most keep
  * the old column names; the ones that differ are copied under the old name, see ALIAS). Kept 5 minutes
- * (Cache-Control max-age=300 of the API). Masters HRIS does not give (kecamatan, tipe_ptkp, kop surat, logo, shift) are
- * not here: they still wait for the colleague's part. @throws \RuntimeException when HRIS cannot answer
+ * (Cache-Control max-age=300 of the API). The PTKP statuses are a fixed list (FIXED). Kecamatan, kop surat and logo come with the
+ * HRIS masters of point B (12-12-2026). @throws \RuntimeException when HRIS cannot answer
  */
 class HrisMasters
 {
@@ -23,6 +23,22 @@ class HrisMasters
 		'mst_tipe_lokasi' => 'location-types', 'mst_unit_bisnis' => 'business-units', 'mst_tipe_organisasi' => 'organization-types',
 		// the payroll locations of a company (hr_transaksi.trn_detail_perusahaan): kode = company|location, attributes kode_perusahaan, kode_lokasi
 		'trn_detail_perusahaan' => 'company-locations',
+		// the public holidays (hr_transaksi.trn_hari_libur): tanggal, deskripsi
+		'trn_hari_libur' => 'holidays',
+		// full-api B (12-12-2026): the kecamatan of a candidate address, and the letterhead (kop surat + logo) of a company:
+		// kode = company code, attributes kota_alamat_1, alamat_1, kota_alamat_2, alamat_2, show_alamat_di_kop, logo (data URI)
+		'mst_kecamatan' => 'districts', 'mst_kop_surat' => 'letterheads',
+	];
+
+	/**
+	 * Masters that are a fixed list in HRIS too, not a master of the API: the PTKP statuses (HRIS New Employee / PTKP use the same
+	 * eight codes, config/hris_new_employee.php; names as hr_master.mst_tipe_ptkp had them).
+	 */
+	private const FIXED = [
+		'mst_tipe_ptkp' => [
+			'K/0' => 'Kawin, tanpa tanggungan', 'K/1' => 'Kawin, 1 tanggungan', 'K/2' => 'Kawin, 2 tanggungan', 'K/3' => 'Kawin, 3 tanggungan',
+			'TK/0' => 'Tidak kawin, tanpa tanggungan', 'TK/1' => 'Tidak kawin, 1 tanggungan', 'TK/2' => 'Tidak kawin, 2 tanggungan', 'TK/3' => 'Tidak kawin, 3 tanggungan',
+		],
 	];
 
 	/** old column => attribute of the API record, where the names differ */
@@ -34,7 +50,7 @@ class HrisMasters
 	];
 
 	/** old columns that were 1/0 and come as Yes/No */
-	private const FLAGS = ['is_kota_besar', 'tampil_regional', 'is_ptk', 'check_so', 'pkwt'];
+	private const FLAGS = ['is_kota_besar', 'tampil_regional', 'is_ptk', 'check_so', 'pkwt', 'show_alamat_di_kop'];
 
 	/** @var array<string, Collection> within one request */
 	private static array $memo = [];
@@ -42,10 +58,16 @@ class HrisMasters
 	/** Every row of the master, active and inactive. */
 	public static function rows(string $table): Collection
 	{
-		$name = self::NAMES[$table] ?? throw new \InvalidArgumentException("HRIS API v1 has no master for $table");
 		if (isset(self::$memo[$table])) {
 			return self::$memo[$table];
 		}
+		if (isset(self::FIXED[$table])) {
+			$fixed = [];
+			foreach (self::FIXED[$table] as $kode => $nama) $fixed[$kode] = (object) ['kode' => $kode, 'nama' => $nama, 'aktif' => 1];
+
+			return self::$memo[$table] = collect($fixed);
+		}
+		$name = self::NAMES[$table] ?? throw new \InvalidArgumentException("HRIS API v1 has no master for $table");
 		$rows = Cache::get('hris-api:master:' . $name);
 		if ($rows === null) {
 			$rows = array_map(fn ($r) => self::row($table, $r), HrisApi::all('masters/' . $name));
@@ -99,12 +121,12 @@ class HrisMasters
 
 	public static function has(string $table): bool
 	{
-		return isset(self::NAMES[$table]);
+		return isset(self::NAMES[$table]) || isset(self::FIXED[$table]);
 	}
 
 	/**
-	 * $column of a code of any master: from the API when HRIS gives the master, else still from the old hr_master table (the
-	 * masters that wait for the colleague: kecamatan, tipe_ptkp, ...).
+	 * $column of a code of any master the portal reads (kept for the old callers; the same as value() since every master comes
+	 * from the HRIS API or is fixed).
 	 */
 	public static function any(string $table, ?string $kode, string $column = 'nama')
 	{
@@ -112,8 +134,8 @@ class HrisMasters
 			return null;
 		}
 
-		return self::has($table) ? self::value($table, $kode, $column)
-			: \Illuminate\Support\Facades\DB::table(resolve('db_prefix') . resolve('db_hr_master') . $table)->where('kode', $kode)->value($column);
+		// full-api: every master the portal reads is in the HRIS API (or fixed); an unknown table is a coding error
+		return self::value($table, $kode, $column);
 	}
 
 	public static function exists(string $table, ?string $kode, array $where = []): bool
@@ -146,6 +168,10 @@ class HrisMasters
 				// the old columns were 0/1 with 0 as default
 				$row[$f] = in_array(strtolower(trim((string) $row[$f])), ['yes', '1', 'y', 'true'], true) ? 1 : 0;
 			}
+		}
+		// LegacySync filled mst_perusahaan.inisial with the company code; HRIS has no initials of its own
+		if ($table === 'mst_perusahaan') {
+			$row['inisial'] = $row['kode'];
 		}
 		// the old tables had the names trimmed
 		$row['nama'] = is_string($row['nama']) ? trim($row['nama']) : $row['nama'];

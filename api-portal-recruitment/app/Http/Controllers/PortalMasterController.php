@@ -25,10 +25,9 @@ class PortalMasterController extends BaseController
 	 */
 	public function index()
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$list = fn(string $table, ?callable $where = null) => DB::table($table)->where('aktif', 1)
 			->when($where, $where)->orderBy('nama')->get(['kode', 'nama']);
-		// full-api: the HRIS masters from the HRIS API v1 (tipe_ptkp still from hr_master: not in the API yet)
+		// full-api: the HRIS masters from the HRIS API v1; tipe_ptkp is the fixed list of HRIS (HrisMasters::FIXED)
 		$hris = fn(string $table, ?callable $where = null) => HrisMasters::list($table, $where);
 
 		return $this->jsonTrue(['data' => [
@@ -42,7 +41,7 @@ class PortalMasterController extends BaseController
 			'hubungan_darurat' => $list((new \App\Models\MstHubunganModel)->getTable(), fn($q) => $q->whereIn('kode', \App\Support\HrisTransfer::emergencyRelationCodes())),
 			// mst_jurusan_pendidikan also holds certifications (C... codes); majors are the E... codes
 			'jurusan' => $hris('mst_jurusan_pendidikan', fn($r) => str_starts_with($r->kode, 'E')),
-			'tipe_ptkp' => $list($hrMaster . 'mst_tipe_ptkp'),
+			'tipe_ptkp' => $hris('mst_tipe_ptkp'),
 			'cnb_komponen' => array_map(fn($c) => ['kode' => $c->value, 'seksi' => $c->section(), 'tipe' => $c->type()->value, 'kolom' => $c->columns(), 'maks_baris' => $c->maxLines(), 'basis_default' => $c->defaultBasis()], CnbComponent::cases()),
 		]]);
 	}

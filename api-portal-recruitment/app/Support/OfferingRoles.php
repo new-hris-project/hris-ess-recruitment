@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Who may draft (C&B/Payroll) and approve (VP HR) offering proposals, from the organisation structure: a NIK holds a
@@ -11,6 +9,8 @@ use Illuminate\Support\Facades\DB;
  * talentRequestApprovers in api-employee-self-service). Configured in config/recruitment.php.
  *
  * TODO: while a setting is empty its check is skipped and any HR login passes. Fill both in once HR confirms the ids.
+ *
+ * full-api (12-12-2026): the structure from the HRIS API v1 (HrisOrg) and the names from HrisPeople, no hr_master / hr_transaksi.
  */
 class OfferingRoles
 {
@@ -35,7 +35,7 @@ class OfferingRoles
 		$soId = config('recruitment.cnb_so_id');
 		if (!$soId) return true;
 
-		return $nik !== null && self::holders()->where('d.id_so', $soId)->where('t.nik', $nik)->exists();
+		return $nik !== null && self::holds($nik, fn(array $s) => (string) $s['so_id'] === (string) $soId);
 	}
 
 	/** The current VP HR may approve, revise or reject a version. */
@@ -45,7 +45,7 @@ class OfferingRoles
 		$soDetailId = self::vpHrSlot();
 		if (!$soDetailId) return true;
 
-		return $nik !== null && self::holders()->where('d.id', $soDetailId)->where('t.nik', $nik)->exists();
+		return $nik !== null && in_array($nik, self::holdersOf($soDetailId), true);
 	}
 
 	/**
@@ -56,16 +56,12 @@ class OfferingRoles
 	{
 		$kode = config('recruitment.vp_hr_kode_posisi');
 		if (!$kode) return null;
-		$prefix = resolve('db_prefix');
-		$today = now(resolve('app_timezone'))->toDateString();
+		foreach (HrisOrg::slots() as $id => $s) {
+			// the slot's position (inner join of trn_posisi): a slot without one never matches
+			if ($s['position_id'] !== null && (string) $s['position_code'] === (string) $kode && HrisOrg::open($s)) return (int) $id;
+		}
 
-		$id = DB::table($prefix . resolve('db_hr_master') . 'mst_struktur_organisasi_detail as d')
-			->join($prefix . resolve('db_hr_transaksi') . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->where('p.kode_posisi', $kode)
-			->where(fn($q) => $q->whereNull('d.end_date')->orWhere('d.end_date', '>=', $today))
-			->orderBy('d.id')->value('d.id');
-
-		return $id !== null ? (int) $id : null;
+		return null;
 	}
 
 	/** Only the current Talent Management Manager may post a vacancy to the web portal or edit a posted one. No holder = nobody. */
@@ -74,7 +70,9 @@ class OfferingRoles
 		// a call of HRIS 3200: who may post is set in HRIS (the button of its menu Job Vacancy in the User Group), HRIS has checked it
 		if (request()->attributes->get('via_hris') === true) return $nik !== null;
 
-		return $nik !== null &&self::holders()->where('d.id', config('recruitment.posting_so_detail_id'))->where('t.nik', $nik)->exists();
+		$slot = (int) config('recruitment.posting_so_detail_id');
+
+		return $nik !== null && $slot && in_array($nik, self::holdersOf($slot), true);
 	}
 
 	/**
@@ -85,13 +83,19 @@ class OfferingRoles
 	 */
 	public static function recruiters(?string $search = null, int $limit = 50): array
 	{
-		$prefix = resolve('db_prefix');
+		$niks = array_values(array_unique(array_column(self::recruiterHoldings(), 'nik')));
+		$names = HrisPeople::names($niks);
+		$rows = [];
+		foreach ($niks as $nik) {
+			// the old inner join with mst_biodata: a holder HRIS does not know is left out
+			if (!array_key_exists($nik, $names)) continue;
+			$nama = $names[$nik];
+			if ($search && mb_stripos($nik, $search) === false && mb_stripos((string) $nama, $search) === false) continue;
+			$rows[] = ['nik' => $nik, 'nama' => $nama];
+		}
+		usort($rows, fn($a, $b) => [mb_strtolower((string) $a['nama']), $a['nik']] <=> [mb_strtolower((string) $b['nama']), $b['nik']]);
 
-		return self::recruiterHolders()
-			->join($prefix . resolve('db_hr_master') . 'mst_biodata as b', 'b.nik', '=', 't.nik')
-			->when($search, fn($q) => $q->where(fn($q) => $q->where('t.nik', 'like', "%$search%")->orWhere('b.nama', 'like', "%$search%")))
-			->distinct()->orderBy('b.nama')->orderBy('t.nik')->limit($limit)
-			->get(['t.nik', 'b.nama'])->map(fn($row) => ['nik' => (string) $row->nik, 'nama' => $row->nama])->all();
+		return array_slice($rows, 0, $limit);
 	}
 
 	/** True when the NIK currently holds a slot of the recruitment tree. */
@@ -99,21 +103,21 @@ class OfferingRoles
 	{
 		// the recruiter of a PTK is a holder of the recruitment tree of the organisation structure, also through HRIS (the user,
 		// 10-12-2026: the list of Assign Recruiter comes from the structure, as the old app)
-		return self::recruiterHolders()->where('t.nik', $nik)->exists();
+		return in_array($nik, array_column(self::recruiterHoldings(), 'nik'), true);
 	}
 
 	/**
-	 * Holders of the recruitment tree (alias t = assignment, d = position): the slot recruiter_root_so_detail_id and every slot
-	 * below it that has not ended. No setting matches nobody.
+	 * Holdings of the recruitment tree: the slot recruiter_root_so_detail_id and every slot below it that has not ended. No setting
+	 * matches nobody. @return array<int, array{slot: int, nik: string}>
 	 */
-	private static function recruiterHolders(): Builder
+	private static function recruiterHoldings(): array
 	{
 		$root = (int) config('recruitment.recruiter_root_so_detail_id');
-		$today = now(resolve('app_timezone'))->toDateString();
+		if (!$root) return [];
+		$tree = array_flip(self::subtreeOf($root));
+		$slots = HrisOrg::slots();
 
-		return self::holders()
-			->whereIn('d.id', $root ? self::subtreeOf($root) : [])
-			->where(fn($q) => $q->whereNull('d.end_date')->orWhere('d.end_date', '>=', $today));
+		return array_values(array_filter(HrisOrg::holdings(), fn($h) => isset($tree[$h['slot']]) && isset($slots[$h['slot']]) && HrisOrg::open($slots[$h['slot']])));
 	}
 
 	/** $root and the ids of all slots below it (children point to their parent in id_so_detail), safe against loops. */
@@ -140,40 +144,31 @@ class OfferingRoles
 	/** NIKs currently holding the given position (mst_struktur_organisasi_detail.id), by NIK. */
 	public static function holdersOf(int $soDetailId): array
 	{
-		return self::holders()->where('d.id', $soDetailId)->orderBy('t.nik')->pluck('t.nik')->all();
+		return array_column(OrgChain::holdersOf([$soDetailId]), 'nik');
 	}
 
-	/** Name of a slot of the organisation structure: its alias, else the name of its position (mst_posisi), or null. */
+	/** Name of the position of a slot of the organisation structure (mst_posisi; a slot alias is not shown), or null. */
 	public static function positionNameOfSlot(?int $soDetailId): ?string
 	{
-		if (!$soDetailId) return null;
-		$prefix = resolve('db_prefix');
+		$s = HrisOrg::slot($soDetailId);
 
-		return DB::table($prefix . resolve('db_hr_master') . 'mst_struktur_organisasi_detail as d')
-			->join($prefix . resolve('db_hr_transaksi') . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->join($prefix . resolve('db_hr_master') . 'mst_posisi as m', 'm.kode', '=', 'p.kode_posisi')
-			->where('d.id', $soDetailId)
-			->value('m.nama');
+		return $s && $s['position_id'] !== null ? HrisOrg::titleName($s) : null;
 	}
-
 
 	/** Name of the position a NIK currently holds (the lowest slot id if several), or null. */
 	public static function positionNameOfNik(string $nik): ?string
 	{
-		$slot = self::holders()->where('t.nik', $nik)->orderBy('d.id')->value('d.id');
-
-		return self::positionNameOfSlot($slot);
+		return self::positionNameOfSlot(OrgChain::slotsOf($nik)[0] ?? null);
 	}
 
-	/** Current position holders joined to their position (alias d) and assignment (alias t). */
-	private static function holders()
+	/** Whether the NIK holds today a slot that $matches. */
+	private static function holds(string $nik, callable $matches): bool
 	{
-		$prefix = resolve('db_prefix');
-		$today = now(resolve('app_timezone'))->toDateString();
+		$slots = HrisOrg::slots();
+		foreach (HrisOrg::holdings() as $h) {
+			if ($h['nik'] === $nik && isset($slots[$h['slot']]) && $matches($slots[$h['slot']])) return true;
+		}
 
-		return DB::table($prefix . resolve('db_hr_transaksi') . 'trn_struktur_organisasi as t')
-			->join($prefix . resolve('db_hr_master') . 'mst_struktur_organisasi_detail as d', 'd.id', '=', 't.id_so_detail')
-			->where('t.start_date', '<=', $today)
-			->where(fn($q) => $q->whereNull('t.end_date')->orWhere('t.end_date', '>', $today));
+		return false;
 	}
 }

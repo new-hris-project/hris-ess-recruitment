@@ -18,7 +18,7 @@ class CnbPlacementRequest extends ApiRequest
 			'kode_tingkat_jabatan' => ['required', 'string', 'max:10', new HrisMasterExists('mst_tingkat_jabatan', ['aktif' => 1])],
 			'kode_template_gaji' => ['required', 'string', 'max:10'],
 			'tanggal_bergabung' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-			'kode_tipe_ptkp' => ['required', 'string', 'max:5', 'exists:hr_master_2026.mst_tipe_ptkp,kode'],
+			'kode_tipe_ptkp' => ['required', 'string', 'max:5', new HrisMasterExists('mst_tipe_ptkp')],
 		];
 	}
 }

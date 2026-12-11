@@ -126,26 +126,49 @@ class TalentRequest
 	 */
 	public static function query(): Builder
 	{
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
+		// full-api (12-12-2026): the slot, its position / department / location and the masters come from the HRIS API v1 (HrisOrg,
+		// HrisMasters) as derived tables with the old aliases and columns (SqlRows), so the screens' filters and search stay in SQL
+		$s = self::slotRows();
 
 		return DB::table(self::table() . ' as r')
 			->leftJoin((new TrnJobVacancyModel)->getTable() . ' as v', 'v.kode_talent_request', '=', 'r.kode')
-			->leftJoin($hrMaster . 'mst_struktur_organisasi_detail as d', 'd.id', '=', 'r.id_struktur_organisasi_detail')
-			->leftJoin($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->leftJoin($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
-			->leftJoin($hrTrn . 'trn_department as td', 'td.id', '=', 'p.id_trn_department')
-			->leftJoin($hrMaster . 'mst_department as md', 'md.kode', '=', 'td.kode_department')
-			->leftJoin($hrMaster . 'mst_lokasi as l', 'l.kode', '=', 'td.kode_lokasi')
-			->leftJoin($hrMaster . 'mst_lokasi_grup as lg', 'lg.kode', '=', 'l.kode_lokasi_grup')
+			->leftJoinSub($s['d'], 'd', 'd.id', '=', 'r.id_struktur_organisasi_detail')
+			->leftJoinSub(SqlRows::master('mst_posisi', ['kode', 'nama'], $s['posisi']), 'mp', 'mp.kode', '=', 'd.kode_posisi')
+			->leftJoinSub(SqlRows::master('mst_department', ['kode', 'nama'], $s['department']), 'md', 'md.kode', '=', 'd.kode_department')
+			->leftJoinSub(SqlRows::master('mst_lokasi', ['kode', 'nama', 'kode_lokasi_grup', 'kode_kota'], $s['lokasi']), 'l', 'l.kode', '=', 'd.kode_lokasi')
+			->leftJoinSub(SqlRows::master('mst_lokasi_grup', ['kode', 'nama']), 'lg', 'lg.kode', '=', 'l.kode_lokasi_grup')
 			// the PTK's company (copied to the vacancy when posted; older vacancies kept their own)
-			->leftJoin($hrMaster . 'mst_perusahaan as vp', 'vp.kode', '=', DB::raw('COALESCE(r.kode_perusahaan, v.kode_perusahaan)'))
-			->leftJoin($hrMaster . 'mst_grup_bisnis as vg', 'vg.kode', '=', 'vp.kode_grup_bisnis')
-			->leftJoin($hrMaster . 'mst_unit_bisnis as vu', 'vu.kode', '=', 'vg.kode_unit_bisnis')
-			->leftJoin($hrMaster . 'mst_tipe_karyawan as tk', 'tk.kode', '=', 'r.kode_tipe_karyawan')
-			->leftJoin($hrMaster . 'mst_grup_tingkat_jabatan as gtj', 'gtj.kode', '=', 'd.kode_group_tingkat_jabatan')
+			->leftJoinSub(SqlRows::master('mst_perusahaan', ['kode', 'nama', 'kode_grup_bisnis']), 'vp', 'vp.kode', '=', DB::raw('COALESCE(r.kode_perusahaan, v.kode_perusahaan)'))
+			->leftJoinSub(SqlRows::master('mst_grup_bisnis', ['kode', 'nama', 'kode_unit_bisnis']), 'vg', 'vg.kode', '=', 'vp.kode_grup_bisnis')
+			->leftJoinSub(SqlRows::master('mst_unit_bisnis', ['kode', 'nama']), 'vu', 'vu.kode', '=', 'vg.kode_unit_bisnis')
+			->leftJoinSub(SqlRows::master('mst_tipe_karyawan', ['kode', 'nama', 'check_so']), 'tk', 'tk.kode', '=', 'r.kode_tipe_karyawan')
+			->leftJoinSub(SqlRows::master('mst_grup_tingkat_jabatan', ['kode', 'nama']), 'gtj', 'gtj.kode', '=', 'd.kode_group_tingkat_jabatan')
 			->leftJoin((new MstAlasanModel)->getTable() . ' as ca', 'ca.kode', '=', 'r.kode_alasan_cancel');
+	}
+
+	/**
+	 * The slots of the PTKs as a derived table 'd' (id, alias, kode_group_tingkat_jabatan, id_trn_posisi, kode_posisi,
+	 * kode_department, kode_lokasi: the old slot joined to its trn_posisi / trn_department) and the codes it uses.
+	 *
+	 * @return array{d: string, posisi: list<string>, department: list<string>, lokasi: list<string>}
+	 */
+	private static function slotRows(): array
+	{
+		$ids = DB::table(self::table())->whereNotNull('id_struktur_organisasi_detail')->distinct()->pluck('id_struktur_organisasi_detail')->all();
+		$rows = [];
+		foreach ($ids as $id) {
+			$slot = HrisOrg::slot((int) $id);
+			if (!$slot) continue;
+			$hasPosition = $slot['position_id'] !== null;
+			$rows[] = ['id' => (int) $slot['so_detail_id'], 'alias' => $slot['alias'], 'kode_group_tingkat_jabatan' => $slot['job_level_group_code'],
+				'id_trn_posisi' => $slot['position_id'], 'kode_posisi' => $hasPosition ? $slot['position_code'] : null,
+				'kode_department' => $hasPosition ? $slot['department_code'] : null, 'kode_lokasi' => $hasPosition ? $slot['location_code'] : null];
+		}
+
+		return [
+			'd' => SqlRows::of(['id', 'alias', 'kode_group_tingkat_jabatan', 'id_trn_posisi', 'kode_posisi', 'kode_department', 'kode_lokasi'], $rows),
+			'posisi' => array_column($rows, 'kode_posisi'), 'department' => array_column($rows, 'kode_department'), 'lokasi' => array_column($rows, 'kode_lokasi'),
+		];
 	}
 
 	/** The columns the rows are built from, plus the derived status. */
@@ -390,11 +413,9 @@ class TalentRequest
 	/** The position (hr_master.mst_posisi.kode) of an org-structure slot, or null when the slot or its position is missing. */
 	public static function positionOfSlot(int $slot): ?string
 	{
-		$prefix = resolve('db_prefix');
+		$s = HrisOrg::slot($slot);
 
-		return DB::table($prefix . resolve('db_hr_master') . 'mst_struktur_organisasi_detail as d')
-			->join($prefix . resolve('db_hr_transaksi') . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->where('d.id', $slot)->value('p.kode_posisi');
+		return $s && $s['position_id'] !== null ? $s['position_code'] : null;
 	}
 
 	/**
@@ -431,14 +452,11 @@ class TalentRequest
 	public static function companyOf(?string $nik, ?string $date = null): ?string
 	{
 		if (!$nik) return null;
-		$prefix = resolve('db_prefix');
-		$query = fn() => DB::table($prefix . resolve('db_hr_transaksi') . 'trn_riwayat_detail_perusahaan as r')
-			->join($prefix . resolve('db_hr_transaksi') . 'trn_detail_perusahaan as d', 'd.id', '=', 'r.id_detail_perusahaan')
-			->where('r.nik', $nik)->orderByDesc('r.tanggal_awal')->orderByDesc('r.id');
-		$day = $date ? substr($date, 0, 10) : null;
+		// full-api (12-12-2026): HRIS keeps the employee's company of today only (API v1 employees, company_code; no history per date
+		// yet), which is what LegacySync copied to trn_riwayat_detail_perusahaan
+		$company = HrisPeople::find($nik)?->api['company_code'] ?? null;
 
-		return ($day ? $query()->where('r.tanggal_awal', '<=', $day)->where(fn($q) => $q->whereNull('r.tanggal_akhir')->orWhere('r.tanggal_akhir', '>=', $day))->value('d.kode_perusahaan') : null)
-			?? $query()->value('d.kode_perusahaan');
+		return $company === null || $company === '' ? null : (string) $company;
 	}
 
 	/**
@@ -487,8 +505,8 @@ class TalentRequest
 		if ($requesterNode === null) return [];
 
 		$above = array_values(array_slice($chain, 1, null, true));
-		$groups = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_struktur_organisasi_detail')
-			->whereIn('id', $chain)->pluck('kode_group_tingkat_jabatan', 'id');
+		$groups = [];
+		foreach ($chain as $id) $groups[$id] = HrisOrg::slot((int) $id)['job_level_group_code'] ?? null;
 		$holders = collect(OrgChain::holdersOf($above))->groupBy('slot');
 
 		$nodes = array_map(fn($id) => [
@@ -550,7 +568,7 @@ class TalentRequest
 	public static function pendingOnSlot(int $slot): ?string
 	{
 		return DB::table(self::table() . ' as r')
-			->join(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan as tks', 'tks.kode', '=', 'r.kode_tipe_karyawan')
+			->joinSub(SqlRows::master('mst_tipe_karyawan', ['kode', 'check_so']), 'tks', 'tks.kode', '=', 'r.kode_tipe_karyawan')
 			->where('tks.check_so', 1)
 			->where('r.id_struktur_organisasi_detail', $slot)->whereNull('r.canceled_at')
 			->whereRaw('(' . self::approvedCountSql() . ') < ' . self::requiredCountSql())
@@ -566,12 +584,17 @@ class TalentRequest
 		$kodePosisi = array_values(array_unique(array_filter($kodePosisi)));
 		if (!$kodePosisi) return [];
 
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_posisi_detail')
-			->whereIn('kode_posisi', $kodePosisi)->orderBy('id')
-			->get(['id', 'kode_posisi', 'main_desc', 'job_desc', 'job_req_general', 'job_req_core', 'job_req_managerial', 'job_req_teknikal', 'job_req_sertifikasi'])
-			->groupBy('kode_posisi')
-			->map(fn($rows) => $rows->map(fn($row) => collect((array) $row)->except('kode_posisi')->all())->values()->all())
-			->all();
+		// full-api (12-12-2026): the HRIS job title master (API v1 job-titles), one row per position, mapped as api-employee-self-service
+		// fills its mst_posisi_detail (HrisCacheSync): main_desc = jd_purpose, job_desc = jd_resp, job_req_general = js_skill,
+		// job_req_sertifikasi = js_cert, the others empty (id = null: HRIS gives no row id)
+		$out = [];
+		foreach (HrisMasters::pluck('mst_posisi', $kodePosisi, 'kode') as $kode => $_) {
+			$p = HrisMasters::find('mst_posisi', $kode);
+			$out[$kode] = [['id' => null, 'main_desc' => $p->jd_purpose ?? null, 'job_desc' => $p->jd_resp ?? null, 'job_req_general' => $p->js_skill ?? null,
+				'job_req_core' => null, 'job_req_managerial' => null, 'job_req_teknikal' => null, 'job_req_sertifikasi' => $p->js_cert ?? null]];
+		}
+
+		return $out;
 	}
 
 	/**
@@ -682,17 +705,18 @@ class TalentRequest
 	{
 		if ($kodeLokasi === null) return [];
 
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
+		// full-api (12-12-2026): HRIS company locations and companies (API v1), no hr_master / hr_transaksi
+		$out = [];
+		foreach (HrisMasters::rows('trn_detail_perusahaan') as $dp) {
+			if ((string) $dp->kode_lokasi !== $kodeLokasi) continue;
+			$p = HrisMasters::find('mst_perusahaan', $dp->kode_perusahaan);
+			if (!$p || (int) $p->aktif !== 1 || isset($out[$p->kode])) continue;
+			$g = HrisMasters::find('mst_grup_bisnis', $p->kode_grup_bisnis ?? null);
+			$out[$p->kode] = ['kode' => $p->kode, 'nama' => $p->nama, 'inisial' => $p->inisial, 'kode_grup_bisnis' => $p->kode_grup_bisnis ?? null,
+				'nama_grup_bisnis' => $g?->nama, 'kode_unit_bisnis' => $g ? (string) ($g->kode_unit_bisnis ?? '') : null, 'nama_unit_bisnis' => HrisMasters::value('mst_unit_bisnis', $g->kode_unit_bisnis ?? null)];
+		}
+		usort($out, fn($a, $b) => strcasecmp((string) $a['nama'], (string) $b['nama']));
 
-		return DB::table($prefix . resolve('db_hr_transaksi') . 'trn_detail_perusahaan as dp')
-			->join($hrMaster . 'mst_perusahaan as p', 'p.kode', '=', 'dp.kode_perusahaan')
-			->leftJoin($hrMaster . 'mst_grup_bisnis as g', 'g.kode', '=', 'p.kode_grup_bisnis')
-			->leftJoin($hrMaster . 'mst_unit_bisnis as u', 'u.kode', '=', 'g.kode_unit_bisnis')
-			->where('dp.kode_lokasi', $kodeLokasi)
-			->where('p.aktif', 1)
-			->orderBy('p.nama')
-			->get(['p.kode', 'p.nama', 'p.inisial', 'p.kode_grup_bisnis', 'g.nama as nama_grup_bisnis', 'g.kode_unit_bisnis', 'u.nama as nama_unit_bisnis'])
-			->map(fn($row) => (array) $row)->unique('kode')->values()->all();
+		return array_values($out);
 	}
 }

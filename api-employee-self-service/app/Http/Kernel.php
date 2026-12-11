@@ -76,5 +76,6 @@ class Kernel extends HttpKernel
         'rememberLanguage' => \App\Http\Middleware\RememberUserLanguage::class,
         // HRIS Request Leave: HR asks for an employee (X-Service-Key + X-Nik), the user 10-12-2026
         'hrisOnBehalf' => \App\Http\Middleware\HrisOnBehalf::class,
+        'portalService' => \App\Http\Middleware\PortalService::class,
     ];
 }

@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * full-api: webhook of the HRIS API v1 (hris-backend docs/KONTRAK-API-FULL-API.md part 6). No employee token: the body is
  * signed with the secret HRIS gave api-ess (header X-HRIS-Signature: sha256=<HMAC of the body>, env HRIS_WEBHOOK_SECRET).
- * employee.* fills the HRIS copy for that employee at once; master.changed and payslip.published need nothing here (the
- * copy takes the masters again every 10 minutes). The same delivery twice does nothing the second time.
+ * employee.* fills the HRIS copy for that employee at once; master.changed needs nothing here (the copy takes the masters again
+ * every 10 minutes); payslip.published drops the cached "payroll posted" answers of its month (attendance correction lock). The same delivery twice does nothing the second time.
  * Answers plain JSON (never jsonTrue/jsonFalse: HRIS reads the status code).
  */
 class HrisWebhookController extends Controller
@@ -39,6 +39,12 @@ class HrisWebhookController extends Controller
 
 				return response()->json(['message' => 'Try again later'], 503);
 			}
+		}
+
+		// a payroll was posted or paid: the attendance correction lock of that month is asked from HRIS again at once
+		$period = (string) ($event['data']['period'] ?? '');
+		if (($event['event'] ?? '') === 'payslip.published' && preg_match('/^\d{4}-\d{2}$/', $period)) {
+			\App\Models\TrnGajiFinalModel::postedVersionUp($period);
 		}
 
 		return response()->json(['ok' => true]);

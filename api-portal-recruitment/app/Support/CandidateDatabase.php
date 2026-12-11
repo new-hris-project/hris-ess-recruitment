@@ -227,22 +227,20 @@ class CandidateDatabase
 	/** Master names (kode => nama) for the codes on this page, one query per master. */
 	private static function names(Collection $applicants, Collection $candidates): array
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$all = $candidates->flatten(1);
 		$lookup = fn(string $table, Collection $kodes) => ($kodes = $kodes->filter()->unique()->values())->isEmpty() ? []
-			// full-api: the HRIS masters from the HRIS API v1, the portal's own tables (sumber kandidat, ...) from its database
-			: (str_starts_with($table, $hrMaster) && HrisMasters::has(substr($table, strlen($hrMaster)))
-				? HrisMasters::pluck(substr($table, strlen($hrMaster)), $kodes)
-				: DB::table($table)->whereIn('kode', $kodes)->pluck('nama', 'kode')->all());
+			: DB::table($table)->whereIn('kode', $kodes)->pluck('nama', 'kode')->all();
+		// full-api: the HRIS masters from the HRIS API v1, the portal's own tables (sumber kandidat, ...) from its database
+		$hris = fn(string $table, Collection $kodes) => ($kodes = $kodes->filter()->unique()->values())->isEmpty() ? [] : HrisMasters::pluck($table, $kodes);
 
 		$details = $all->pluck('detail')->filter();
 
 		return [
 			'sumber' => $lookup((new MstSumberKandidatModel)->getTable(), $all->pluck('kode_sumber_kandidat')->merge($applicants->flatten(1)->pluck('kode_sumber_kandidat'))),
-			'agama' => $lookup($hrMaster . 'mst_agama', $details->pluck('kode_agama')),
-			'pernikahan' => $lookup($hrMaster . 'mst_status_pernikahan', $details->pluck('kode_status_pernikahan')),
-			'institusi' => $lookup($hrMaster . 'mst_institusi_pendidikan', $details->pluck('kode_institusi_pendidikan')),
-			'provinsi' => $lookup($hrMaster . 'mst_provinsi', $all->pluck('kode_domisili')->merge($applicants->flatten(1)->pluck('kode_domisili'))),
+			'agama' => $hris('mst_agama', $details->pluck('kode_agama')),
+			'pernikahan' => $hris('mst_status_pernikahan', $details->pluck('kode_status_pernikahan')),
+			'institusi' => $hris('mst_institusi_pendidikan', $details->pluck('kode_institusi_pendidikan')),
+			'provinsi' => $hris('mst_provinsi', $all->pluck('kode_domisili')->merge($applicants->flatten(1)->pluck('kode_domisili'))),
 		];
 	}
 }

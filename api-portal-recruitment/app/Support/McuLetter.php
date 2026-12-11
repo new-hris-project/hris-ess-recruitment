@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Enums\Gender;
-use App\Models\MstKopSuratModel;
 use App\Models\MstMcuTemplateModel;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnJobVacancyModel;
@@ -16,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The MCU cover letter (surat pengantar MCU), generated as a PDF from current data each time (the user's design, 2026-11-03).
  * Only the number is stored (trn_candidate.nomor_mcu, made at the first letter). The letter reads:
- * - the letterhead of the candidate's company (hr_master mst_kop_surat); the place is its city of address 1, the date the
+ * - the letterhead of the candidate's company (HRIS master /kop_surat, App\Support\Letterhead); the place is its city of address 1, the date the
  *   day the letter is generated;
  * - the lab and the date of the MCU, the candidate with gender and age (at the MCU date);
  * - the examinations of the MCU template (an item with an age limit only for an older candidate);
@@ -67,7 +66,7 @@ class McuLetter
 
 		return array_filter([
 			'perusahaan' => $company ? null : 'The candidate has no company yet: payroll picks it on the C&B proposal (offering).',
-			'kop_surat' => !$company || MstKopSuratModel::where('kode_perusahaan', $company)->exists() ? null : "Company $company has no letterhead (hr_master.mst_kop_surat).",
+			'kop_surat' => !$company || Letterhead::exists($company) ? null : "Company $company has no letterhead (HRIS Recruitment > Configuration > Letterhead & District).",
 			'jenis_kelamin' => $detail?->jenis_kelamin ? null : "The candidate's gender is empty.",
 			'tanggal_lahir' => $detail?->tanggal_lahir ? null : "The candidate's birth date is empty.",
 			'template_mcu' => MstMcuTemplateModel::forTalentRequest($candidate->kode_talent_request) ? null : 'There is no MCU template (set a default).',
@@ -79,12 +78,10 @@ class McuLetter
 	{
 		$candidate = $mcu->candidate;
 		$detail = $candidate->detail;
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
 
 		$kodePerusahaan = $candidate->kode_perusahaan;
 		$namaPerusahaan = mb_strtoupper((string) HrisMasters::value('mst_perusahaan', $kodePerusahaan));
-		$kop = MstKopSuratModel::with('logo')->where('kode_perusahaan', $kodePerusahaan)->first();
+		$kop = Letterhead::of($kodePerusahaan);
 
 		$age = (int) abs($detail->tanggal_lahir->diffInYears($mcu->tanggal ?? now(resolve('app_timezone'))));
 		$template = MstMcuTemplateModel::forTalentRequest($candidate->kode_talent_request);
@@ -108,7 +105,7 @@ class McuLetter
 			'kop' => [
 				'perusahaan' => $namaPerusahaan,
 				'alamat' => $kop->headerAddresses(),
-				'logo' => self::dataUri($kop->logo?->logo),
+				'logo' => self::dataUri($kop->logo),
 			],
 			'lab' => ['nama' => $mcu->lab?->nama],
 			'tanggal_mcu' => $mcu->tanggal?->format('d/m/Y'),

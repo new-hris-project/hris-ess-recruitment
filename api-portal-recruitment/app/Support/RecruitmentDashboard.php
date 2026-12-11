@@ -180,13 +180,15 @@ class RecruitmentDashboard
 			->pluck('o.nik')->unique()->values()->all();
 		if (!$niks) return null;
 
-		$riwayat = resolve('db_prefix') . resolve('db_hr_transaksi') . 'trn_riwayat_tipe_karyawan';
+		// full-api: the employee type from the HRIS API v1. HRIS keeps no type history: trn_riwayat_tipe_karyawan held one row per
+		// employee (the current type, from the start date to the resign date, LegacySync), which this reads the same way: a
+		// probation that ended in the period is a current probation type whose resign date is in it; "passed" needs a later PMN row
 		$today = now(resolve('app_timezone'))->toDateString();
-		$ended = DB::table("$riwayat as p")->whereIn('p.nik', $niks)->where('p.kode_tipe_karyawan', \App\Models\TrnOnboardingModel::PROBATION)
-			->whereBetween('p.tanggal_akhir', [$this->from, min($this->to, $today)])
-			->select(['p.nik', 'p.tanggal_awal'])
-			->selectRaw("EXISTS (SELECT 1 FROM $riwayat n WHERE n.nik = p.nik AND n.kode_tipe_karyawan = 'PMN' AND n.tanggal_awal > p.tanggal_awal) AS lulus")
-			->get();
+		$until = min($this->to, $today);
+		$ended = collect(HrisPeople::many($niks))->map(fn($e) => (object) ['nik' => $e->nik, 'tipe' => $e->api['employee_type_code'] ?? null,
+			'akhir' => $e->api['termination_date'] ?? null, 'lulus' => 0])
+			->filter(fn($e) => $e->tipe === \App\Models\TrnOnboardingModel::PROBATION && $e->akhir !== null && $e->akhir >= $this->from && $e->akhir <= $until)
+			->values();
 		$passed = $ended->where('lulus', 1)->count();
 
 		return ['rate' => self::rate($passed, $ended->count()), 'end' => $ended->count(), 'passed' => $passed];

@@ -81,7 +81,6 @@ class DocumentData
 		if ($data === null && !array_filter(array_column($fields, 1))) return [null, []];
 		if (!is_array($data)) return [null, ['data' => ['The data of this document is required.']]];
 
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$clean = [];
 		$rules = [];
 		$messages = [];

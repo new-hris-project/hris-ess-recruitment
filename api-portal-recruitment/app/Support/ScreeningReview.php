@@ -204,7 +204,6 @@ class ScreeningReview
 		$kodes = $reviews->pluck('kode_talent_request')->filter()->unique()->values()->all();
 		$ptks = TalentRequest::select(TalentRequest::query())->whereIn('r.kode', $kodes)->get()->keyBy('kode');
 		$sla = PtkSla::of($ptks->values());
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$provinces = collect(HrisMasters::pluck('mst_provinsi', $reviews->pluck('candidate.kode_domisili')->filter()->unique()->all()));
 		$positions = collect(HrisMasters::pluck('mst_posisi', $reviews->map(fn($r) => $r->candidate->appliedCandidate?->kode_posisi)->filter()->unique()->all()));
 		$names = self::names([

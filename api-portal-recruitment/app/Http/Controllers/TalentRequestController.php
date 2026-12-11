@@ -549,7 +549,7 @@ class TalentRequestController extends BaseController
 			->when(!$scope->seesAll($request, 'recruitment_employee_request'), fn($q) => $q->whereIn('kode', $scope->ownPtkCodes($request)))
 			->when(!$request->boolean('all'), fn($q) => $q->where('aktif', 1)->whereNull('canceled_at'))
 			->when($request->query('search'), function ($q, $search) {
-				$slotIds = OrgSlots::search(OrgSlots::query(), $search)->pluck('d.id');
+				$slotIds = OrgSlots::search(OrgSlots::all(), $search)->pluck('id')->all();
 
 				return $q->where(fn($q) => $q->where('kode', 'like', "%$search%")->orWhereIn('id_struktur_organisasi_detail', $slotIds));
 			})

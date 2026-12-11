@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\MstKopSuratModel;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnCnbProposalModel;
 use App\Models\TrnOfferingModel;
@@ -129,7 +128,7 @@ class OfferingLetter
 	{
 		$missing = [];
 		$company = $version->kode_perusahaan ?: $version->offering->candidate->kode_perusahaan;
-		if (!$company || !MstKopSuratModel::where('kode_perusahaan', $company)->exists()) $missing[] = 'kop_surat';
+		if (!$company || !Letterhead::exists($company)) $missing[] = 'kop_surat';
 		if ($version->cnbProposal?->status !== TrnCnbProposalModel::STATUS_APPROVED) $missing[] = 'cnb_proposal';
 		if (!$version->tanggal_bergabung) $missing[] = 'tanggal_bergabung';
 		if (!$hasSignature) $missing[] = 'tanda_tangan';
@@ -156,13 +155,11 @@ class OfferingLetter
 	public static function content(TrnOfferingProposalModel $version, ?int $probation, string $signerNik): array
 	{
 		$candidate = $version->offering->candidate;
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
 		$name = fn(string $table, ?string $kode) => HrisMasters::any($table, $kode);
 		$now = now(resolve('app_timezone'));
 
 		$company = $version->kode_perusahaan ?: $candidate->kode_perusahaan;
-		$kop = MstKopSuratModel::with('logo')->where('kode_perusahaan', $company)->first();
+		$kop = Letterhead::of($company);
 		$companyName = (string) $name('mst_perusahaan', $company);
 		$tipeKode = $version->kode_tipe_karyawan;
 		$tipe = $tipeKode ? HrisMasters::find('mst_tipe_karyawan', $tipeKode) : null;
@@ -195,7 +192,7 @@ class OfferingLetter
 			'kop' => [
 				'perusahaan' => mb_strtoupper($companyName),
 				'alamat' => $kop?->headerAddresses() ?? [],
-				'logo' => McuLetter::dataUri($kop?->logo?->logo),
+				'logo' => McuLetter::dataUri($kop?->logo),
 			],
 			'kandidat' => $candidate->fullName(),
 			'perusahaan' => $companyName,

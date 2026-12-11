@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
-
 /**
  * Keep in sync: api-portal-recruitment and api-employee-self-service (app/Support/SlotLevelFit.php).
  *
@@ -11,6 +9,9 @@ use Illuminate\Support\Facades\DB;
  * (mst_struktur_organisasi_detail.kode_group_tingkat_jabatan, e.g. C) that is also inside the range of the slot's position
  * (mst_posisi kode_tingkat_jabatan_awal..akhir, the range HRIS New Employee checks at Pass Onboarding). The user (10-12-2026)
  * chose to refuse the PTK when they do not meet, so the master data is fixed before there is a candidate.
+ *
+ * full-api (12-12-2026): in the portal the slot comes from the HRIS API v1 (HrisOrg) and the job levels and positions from its
+ * masters (HrisMasters); the rule is the same as the api-employee-self-service copy.
  */
 class SlotLevelFit
 {
@@ -18,17 +19,15 @@ class SlotLevelFit
 	public static function problem(?int $slotId): ?string
 	{
 		if (!$slotId) return null;
-		$prefix = resolve('db_prefix');
-		$mst = $prefix . resolve('db_hr_master');
-		$trn = $prefix . resolve('db_hr_transaksi');
-		$slot = DB::table($mst . 'mst_struktur_organisasi_detail as d')
-			->leftJoin($trn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->leftJoin($mst . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
-			->where('d.id', $slotId)
-			->first(['d.kode_group_tingkat_jabatan as grup', 'p.kode_posisi', 'mp.nama as posisi', 'mp.kode_tingkat_jabatan_awal as awal', 'mp.kode_tingkat_jabatan_akhir as akhir']);
-		if (!$slot) return null;
+		$s = HrisOrg::slot($slotId);
+		if (!$s) return null;
+		$kodePosisi = $s['position_id'] !== null ? $s['position_code'] : null;
+		$posisi = $kodePosisi ? HrisMasters::find('mst_posisi', $kodePosisi) : null;
+		$slot = (object) ['grup' => $s['job_level_group_code'], 'kode_posisi' => $kodePosisi, 'posisi' => $posisi?->nama,
+			'awal' => $posisi?->kode_tingkat_jabatan_awal, 'akhir' => $posisi?->kode_tingkat_jabatan_akhir];
 
-		$levels = DB::table($mst . 'mst_tingkat_jabatan')->where('aktif', 1)->get(['kode', 'kode_grup_tingkat_jabatan']);
+		$levels = HrisMasters::rows('mst_tingkat_jabatan')->filter(fn($l) => (int) $l->aktif === 1)
+			->map(fn($l) => (object) ['kode' => $l->kode, 'kode_grup_tingkat_jabatan' => $l->kode_grup_tingkat_jabatan])->values();
 		$grup = trim((string) $slot->grup);
 		$allowed = $grup !== '' ? $levels->where('kode_grup_tingkat_jabatan', $grup)->pluck('kode')->all() : null;
 		if ($allowed === []) {

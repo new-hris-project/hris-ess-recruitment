@@ -84,11 +84,15 @@ class AccessKeyService
         $down = 'access_holders_down:' . $key;
         if (Cache::has($down)) return [];
 
+        // full-api (12-12-2026): HRIS API v1 org/role-holders (data.employee_no), the same answer as hris-ess/role-holders
+        $v1 = (string) config('services.hris_api_v1.url');
         $hris = (string) config('services.hris_ess.url');
-        [$who, $secret, $setting, $url, $header] = $hris !== ''
-            ? ['HRIS', (string) config('services.hris_ess.service_key'), 'HRIS_ESS_SERVICE_KEY', $hris . '/role-holders', 'X-Service-Key']
-            : ['users API', (string) config('services.users_api.service_token'), 'ACCESS_SERVICE_TOKEN',
-                config('services.users_api.url') . '/api/access/holders', 'X-Service-Token'];
+        [$who, $secret, $setting, $url, $header, $field] = $v1 !== ''
+            ? ['HRIS API v1', (string) config('services.hris_api_v1.key'), 'HRIS_API_V1_KEY', $v1 . '/org/role-holders', 'X-Service-Key', 'data.employee_no']
+            : ($hris !== ''
+                ? ['HRIS', (string) config('services.hris_ess.service_key'), 'HRIS_ESS_SERVICE_KEY', $hris . '/role-holders', 'X-Service-Key', 'data.niks']
+                : ['users API', (string) config('services.users_api.service_token'), 'ACCESS_SERVICE_TOKEN',
+                    config('services.users_api.url') . '/api/access/holders', 'X-Service-Token', 'data.niks']);
         if ($secret === '') {
             Log::warning("access holders: $setting is not set, nobody gets $key");
             return [];
@@ -100,7 +104,7 @@ class AccessKeyService
             Cache::put($down, true, self::DOWN_SECONDS);
             return [];
         }
-        $niks = $response->json('data.niks');
+        $niks = $response->json($field);
         if (!$response->ok() || !is_array($niks)) {
             Log::warning("access holders: $who answered HTTP {$response->status()} for $key");
             Cache::put($down, true, self::DOWN_SECONDS);

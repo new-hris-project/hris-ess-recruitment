@@ -448,8 +448,8 @@ class CnbProposalSheet
 		if (!$candidate->kode_talent_request) return null;
 		$slot = DB::table(TalentRequest::table())->where('kode', $candidate->kode_talent_request)->value('id_struktur_organisasi_detail');
 
-		return $slot ? (DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_struktur_organisasi_detail')->where('id', $slot)
-			->value('kode_group_tingkat_jabatan') ?: null) : null;
+		// full-api: the slot from the HRIS API v1 (org/slots)
+		return $slot ? ((HrisOrg::slot((int) $slot)['job_level_group_code'] ?? null) ?: null) : null;
 	}
 
 	/** The position's job level range (mst_posisi awal..akhir over the active levels in natural order), or null when it has none. */
@@ -475,20 +475,17 @@ class CnbProposalSheet
 	 */
 	public static function ptkInfo(TrnCandidateModel $candidate): array
 	{
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
 		$ptk = $candidate->kode_talent_request
 			? DB::table(TalentRequest::table())->where('kode', $candidate->kode_talent_request)->first(['id_struktur_organisasi_detail', 'kode_tipe_karyawan'])
 			: null;
-		$slot = $ptk?->id_struktur_organisasi_detail ? DB::table($hrMaster . 'mst_struktur_organisasi_detail as d')
-			->join($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
-			->join($hrTrn . 'trn_department as dep', 'dep.id', '=', 'p.id_trn_department')
-			->leftJoin($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
-			->leftJoin($hrMaster . 'mst_department as md', 'md.kode', '=', 'dep.kode_department')
-			->leftJoin($hrMaster . 'mst_lokasi as ml', 'ml.kode', '=', 'dep.kode_lokasi')
-			->where('d.id', $ptk->id_struktur_organisasi_detail)
-			->first(['p.kode_posisi', 'mp.nama as posisi', 'dep.kode_department', 'md.nama as department', 'dep.kode_lokasi', 'ml.nama as lokasi']) : null;
+		// full-api: the slot and its position / department / location from the HRIS API v1 (org/slots + masters); a slot without a
+		// position has none of them (the old inner joins)
+		$s = $ptk?->id_struktur_organisasi_detail ? HrisOrg::slot((int) $ptk->id_struktur_organisasi_detail) : null;
+		$slot = $s && $s['position_id'] !== null ? (object) [
+			'kode_posisi' => $s['position_code'], 'posisi' => HrisMasters::value('mst_posisi', $s['position_code']),
+			'kode_department' => $s['department_code'], 'department' => HrisMasters::value('mst_department', $s['department_code']),
+			'kode_lokasi' => $s['location_code'], 'lokasi' => HrisMasters::value('mst_lokasi', $s['location_code']),
+		] : null;
 		$tipe = $ptk?->kode_tipe_karyawan;
 		$pair = fn(?string $kode, ?string $nama): ?array => $kode ? ['kode' => $kode, 'nama' => $nama] : null;
 
@@ -508,15 +505,13 @@ class CnbProposalSheet
 	 */
 	public static function overview(TrnCandidateModel $candidate): array
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$ptk = self::ptkInfo($candidate);
 		$form = $candidate->cnb;
 		$name = fn(string $table, ?string $kode): ?string => HrisMasters::any($table, $kode);
 		$lokasi = fn(?string $kode) => HrisMasters::find('mst_lokasi', $kode);
-		$unit = $candidate->kode_perusahaan ? DB::table($hrMaster . 'mst_perusahaan as p')
-			->join($hrMaster . 'mst_grup_bisnis as g', 'g.kode', '=', 'p.kode_grup_bisnis')
-			->join($hrMaster . 'mst_unit_bisnis as u', 'u.kode', '=', 'g.kode_unit_bisnis')
-			->where('p.kode', $candidate->kode_perusahaan)->value('u.nama') : null;
+		// full-api: company -> business group -> business unit from the HRIS API v1 masters
+		$group = HrisMasters::find('mst_grup_bisnis', HrisMasters::value('mst_perusahaan', $candidate->kode_perusahaan, 'kode_grup_bisnis'));
+		$unit = $group ? HrisMasters::value('mst_unit_bisnis', $group->kode_unit_bisnis ?? null) : null;
 		$work = $lokasi($ptk['lokasi_fisik']['kode'] ?? null);
 		$poh = $name('mst_provinsi', $candidate->kode_poh);
 		$ptkp = self::header($candidate->kode)['kode_tipe_ptkp'] ?? $form?->kode_tipe_ptkp;
@@ -550,14 +545,16 @@ class CnbProposalSheet
 		$criteria = self::taxCriteria($candidate->kode);
 		$date = $header['tanggal_berlaku'] ?? now(resolve('app_timezone'))->format('Y-m-d');
 		$pph = PayrollRates::pphTemplate($criteria['kode_perusahaan'], $criteria['kode_lokasi'], $criteria['kode_tipe_karyawan'], $date);
+		// full-api: KPP and NPP by the HRIS member rules, which also look at the work location (the PTK slot's location)
+		$work = self::ptkInfo($candidate)['lokasi_fisik']['kode'] ?? null;
 
 		return [
 			'jamsostek_template' => $payroll('mst_bpjs_tk', $header['kode_bpjs_tk'] ?? null, 'formula'),
-			'jamsostek_npp' => PayrollRates::nppTk($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan),
+			'jamsostek_npp' => PayrollRates::nppTk($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work),
 			'bpjs_template' => $payroll('mst_bpjs_kes', $header['kode_bpjs_kes'] ?? null),
-			'bpjs_npp' => PayrollRates::nppKes($candidate->kode_perusahaan, $candidate->kode_tingkat_jabatan),
+			'bpjs_npp' => PayrollRates::nppKes($candidate->kode_perusahaan, $candidate->kode_tingkat_jabatan, $work, $candidate->kode_lokasi_payroll),
 			'pph_template' => $pph ? ['kode' => (string) $pph->id, 'nama' => $pph->nama] : null,
-			'kpp' => PayrollRates::kpp($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan),
+			'kpp' => PayrollRates::kpp($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work),
 		];
 	}
 

@@ -255,7 +255,7 @@ class HrisTransfer
 		// tax status: the C&B proposal the offer was submitted with, else what the candidate typed in the C&B form
 		$cnbProposal = $proposal instanceof TrnOfferingProposalModel ? $proposal->cnbProposal : null;
 		$ptkp = $cnbProposal?->kode_tipe_ptkp ?: $candidate->cnb?->kode_tipe_ptkp;
-		// the PPh template by payroll's criteria (company, payroll location, employee type), as the C&B calculation and the old api-hris
+		// the PPh template of the company (HRIS PPh 21 Template › Members), as the C&B calculation
 		$pphTemplate = $effective ? PayrollRates::pphTemplate($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $hrisType, $effective) : null;
 		$npwp = $doc['NPWP']['no_npwp'] ?? null;
 		$pph = array_filter([
@@ -276,13 +276,14 @@ class HrisTransfer
 		if (!filled($ptkp)) $dilewati[] = ['bagian' => 'pph_status', 'alasan' => 'No PTKP status in the C&B proposal or the candidate C&B form: HR completes it in HRIS.'];
 		if ($npwp === null) $dilewati[] = ['bagian' => 'pph_status', 'alasan' => 'No NPWP document data: HR completes the NPWP in HRIS.'];
 
-		// bank account: the candidate's bank book = TAB, paid from the company's one account; no account number = CASH
+		// bank account: the candidate's bank book = TAB; no account number = CASH
 		$bank = $doc['REKENING'] ?? null;
 		if (filled($bank['nomor_rekening'] ?? null)) {
-			$companyAccount = self::companyAccount($values['kode_perusahaan'], $missing);
+			// full-api (12-12-2026, the user): no company account check any more; HRIS New Employee does not take nomor_akun_bank
+			// (RecruitmentNewEmployee reads the bank, number, holder and type only), and the old check read hr_transaksi
 			$payload['bank_account'] = [[
 				'kode_bank' => $bank['kode_bank'] ?? null, 'nomor_akun' => $bank['nomor_rekening'], 'atas_nama' => $bank['atas_nama'] ?? null,
-				'tipe_akun' => 'TAB', 'nomor_akun_bank' => $companyAccount,
+				'tipe_akun' => 'TAB',
 			]];
 		} else {
 			$payload['bank_account'] = [['tipe_akun' => 'CASH']];
@@ -290,12 +291,12 @@ class HrisTransfer
 
 		// BPJS: the member number from the card; the NPP and the program come from HRIS's mappings
 		// the BPJS templates the C&B proposal was calculated with; the NPP as payroll mapped it (HRIS maps them itself when missing)
-		$nppTk = PayrollRates::nppTk($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $values['kode_tingkat_jabatan']);
+		$nppTk = PayrollRates::nppTk($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $values['kode_tingkat_jabatan'], $values['kode_lokasi']);
 		$payload['bpjs_tk'] = [array_filter([
 			'kode_npp' => $nppTk['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_tk) ? $cnbProposal->kode_bpjs_tk : null,
 			'nomor_member' => $doc['BPJS_TK']['nomor_kpj'] ?? null, 'tanggal_membership' => $effective,
 		], fn($value) => $value !== null)];
-		$nppKes = PayrollRates::nppKes($values['kode_perusahaan'], $values['kode_tingkat_jabatan']);
+		$nppKes = PayrollRates::nppKes($values['kode_perusahaan'], $values['kode_tingkat_jabatan'], $values['kode_lokasi'], $values['kode_lokasi_payroll']);
 		$payload['bpjs_kes'] = [array_filter([
 			'kode_npp' => $nppKes['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_kes) ? $cnbProposal->kode_bpjs_kes : null,
 			'nomor_member' => $doc['BPJS_KES']['nomor_kartu'] ?? null, 'tanggal_membership' => $effective,
@@ -358,20 +359,6 @@ class HrisTransfer
 		return $start->toDateString() <= substr((string) $cutoff, 0, 10)
 			? $start->toDateString()
 			: $start->copy()->addMonthNoOverflow()->firstOfMonth()->toDateString();
-	}
-
-	/** The company's bank account that pays the salary: exactly one in HRIS, else missing (the company data must be fixed). */
-	private static function companyAccount(?string $kodePerusahaan, array &$missing): ?string
-	{
-		if (blank($kodePerusahaan)) return null;
-		$accounts = DB::table(resolve('db_prefix') . resolve('db_hr_transaksi') . 'trn_bank_perusahaan')
-			->where('kode_perusahaan', $kodePerusahaan)->whereNotNull('nomor_akun')->pluck('nomor_akun');
-		if ($accounts->count() !== 1) {
-			$missing[] = "company bank account of $kodePerusahaan: " . ($accounts->isEmpty() ? 'none' : $accounts->count()) . ' in HRIS, exactly one is needed (fix it in HRIS)';
-			return null;
-		}
-
-		return $accounts->first();
 	}
 
 	/**

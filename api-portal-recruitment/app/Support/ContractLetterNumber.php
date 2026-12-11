@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\TrnOnboardingModel;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The generated number ("No SPK") of a PKWTT letter: config `recruitment.pkwtt_number_format` with {company} (the company's
@@ -41,7 +40,8 @@ class ContractLetterNumber
 	private static function company(TrnOnboardingModel $onboarding): string
 	{
 		$kode = $onboarding->terms()->kode_perusahaan;
-		$initials = $kode ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_perusahaan')->where('kode', $kode)->value('inisial') : null;
+		// full-api: HrisMasters gives inisial = the company code, as LegacySync filled it
+		$initials = $kode ? HrisMasters::value('mst_perusahaan', $kode, 'inisial') : null;
 
 		return mb_substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($initials ?: $kode ?: 'XX')), 0, 10);
 	}

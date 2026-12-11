@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\TrnCandidateModel;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The benefits of a C&B proposal that come from settings, not typed by payroll (spec 2026-11-18-cnb-proposal-sheet-redesign-design.md):
@@ -78,8 +77,8 @@ class CnbBenefitDefaults
 		if (!$medical['detail']) return [];
 
 		$taken = array_column(array_filter(self::LINES, fn($s) => $s[0] === 'medical'), 1);
-		$em = resolve('db_prefix') . env('DB_ESS_MASTER_DATABASE', 'ess_master') . '.';
-		$names = DB::table($em . 'mst_medical_type')->whereIn('kode', array_keys($medical['detail']))->pluck('medical_type', 'kode');
+		// full-api: the medical type names from ESS (EssApi), with the templates
+		$names = self::essMedical(substr($date, 0, 4))['medical_types'] ?? [];
 		$rows = [];
 		foreach ($medical['detail'] as $kode => $detail) {
 			if (in_array($kode, $taken, true)) continue;
@@ -102,7 +101,6 @@ class CnbBenefitDefaults
 	 */
 	private static function medical(TrnCandidateModel $candidate, ?string $group, string $date): array
 	{
-		$em = resolve('db_prefix') . env('DB_ESS_MASTER_DATABASE', 'ess_master') . '.';
 		$detail = $candidate->detail;
 		$atribut = [
 			'lokasi' => CnbProposalSheet::ptkInfo($candidate)['lokasi_fisik']['kode'] ?? null,
@@ -111,13 +109,13 @@ class CnbBenefitDefaults
 			'grup_tingkat_jabatan' => $group,
 			'tipe_karyawan' => CnbProposalSheet::ptkInfo($candidate)['tipe_karyawan']['kode'] ?? null,
 		];
-		$versions = DB::table($em . 'mst_template_medical')->where('tanggal_efektif', '<=', substr($date, 0, 4) . '-01-01')
-			->orderByDesc('tanggal_efektif')->get()->unique('kode')->where('aktif', 1)->values();
+		// full-api: the template versions from ESS (GET portal/medical_templates: per kode the latest by 1 Jan, with assignment and detail)
+		$versions = collect(self::essMedical(substr($date, 0, 4))['templates'] ?? [])->map(fn($v) => (object) $v)->where('aktif', 1)->values();
 		$match = [];
 		foreach ($versions as $version) {
 			$field = array_fill_keys(self::FIELDS, []);
-			foreach (DB::table($em . 'mst_template_medical_assignment')->where('id_template_medical', $version->id)->get(['field', 'nilai']) as $a) {
-				$field[$a->field][$a->nilai] = true;
+			foreach ($version->assignment as $a) {
+				$field[$a['field']][$a['nilai']] = true;
 			}
 			$fits = true;
 			foreach (self::FIELDS as $key) {
@@ -134,7 +132,7 @@ class CnbBenefitDefaults
 
 		return [
 			'kode' => $match[0]->kode,
-			'detail' => DB::table($em . 'mst_template_medical_detail')->where('id_template_medical', $match[0]->id)->get()->keyBy('kode_medical')->all(),
+			'detail' => collect($match[0]->detail)->map(fn($d) => (object) $d)->keyBy('kode_medical')->all(),
 			'alasan' => null,
 		];
 	}
@@ -143,14 +141,15 @@ class CnbBenefitDefaults
 	private static function leaveDays(?string $company, ?string $group, string $date): array
 	{
 		if (!$company || !$group) return ['hari' => null, 'sumber' => null, 'alasan' => 'The company and job level are needed for the leave days.'];
-		$et = resolve('db_prefix') . env('DB_ESS_TRANSACTION_DATABASE', 'ess_transaction') . '.';
 		$on = Carbon::parse($date);
-		$header = DB::table($et . 'trn_batas_plafon_cuti')->where('kode_perusahaan', $company)->where('tanggal_awal', '<=', $on->format('Y-m-d 23:59:59'))
-			->orderByDesc('tanggal_awal')->get()
+		// full-api: the company's leave quotas from ESS (GET portal/leave_quota, newest first, with their detail rows)
+		$header = collect(EssApi::get('leave_quota', ['company' => $company]))->map(fn($h) => (object) $h)
+			->filter(fn($h) => (string) $h->tanggal_awal <= $on->format('Y-m-d 23:59:59'))
 			->first(fn($h) => $on->lt(Carbon::parse($h->tanggal_awal)->addMonths((int) $h->durasi_berlaku)));
 		if (!$header) return ['hari' => null, 'sumber' => null, 'alasan' => "No leave quota (trn_batas_plafon_cuti) of company $company in force on $date."];
-		$row = DB::table($et . 'trn_batas_plafon_cuti_detail')->where('id_batas_plafon_cuti', $header->id)
-			->where('kode_grup_tingkat_jabatan', $group)->where('length_of_service', '<=', 0)->orderByDesc('length_of_service')->first();
+		$row = collect($header->detail)->map(fn($d) => (object) $d)
+			->filter(fn($d) => (string) $d->kode_grup_tingkat_jabatan === (string) $group && (float) $d->length_of_service <= 0)
+			->sortByDesc(fn($d) => (float) $d->length_of_service)->first();
 		if (!$row) return ['hari' => null, 'sumber' => null, 'alasan' => "The leave quota of company $company has no row for job level group $group."];
 
 		return ['hari' => (int) $row->batas_plafon, 'sumber' => "Batas plafon cuti $company · grup $group", 'alasan' => null];
@@ -224,5 +223,11 @@ class CnbBenefitDefaults
 		}
 
 		return null;
+	}
+
+	/** The ESS medical templates of a year and the medical type names (GET portal/medical_templates). */
+	private static function essMedical(string $year): array
+	{
+		return EssApi::get('medical_templates', ['year' => $year]);
 	}
 }

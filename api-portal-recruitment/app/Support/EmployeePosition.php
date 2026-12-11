@@ -2,29 +2,22 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
-
-/** The position an employee holds today, from the job history (hr_transaksi.trn_riwayat_posisi). */
+/**
+ * The position an employee holds today.
+ *
+ * full-api (12-12-2026): the job title of the employee in HRIS (API v1 employees, job_title_name) instead of
+ * hr_transaksi.trn_riwayat_posisi, which LegacySync filled from the same HRIS field.
+ */
 class EmployeePosition
 {
 	/** mst_posisi.nama of the position held today (not the alias of a structure node: the user, 10-12-2026); null when none. */
 	public static function of(?string $nik): ?string
 	{
 		if ($nik === null || $nik === '') return null;
+		$e = HrisPeople::find($nik);
+		$name = $e && HrisPeople::employed($e) ? trim((string) ($e->api['job_title_name'] ?? '')) : '';
 
-		$prefix = resolve('db_prefix');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
-		$today = now(resolve('app_timezone'))->toDateString();
-
-		return DB::table($hrTrn . 'trn_riwayat_posisi as r')
-			->join($hrTrn . 'trn_posisi as p', 'p.id', '=', 'r.id_posisi')
-			->join($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
-			->where('r.nik', $nik)
-			->where('r.tanggal_awal', '<=', $today)
-			->where(fn($q) => $q->whereNull('r.tanggal_akhir')->orWhere('r.tanggal_akhir', '0000-00-00')->orWhere('r.tanggal_akhir', '>=', $today))
-			->orderByDesc('r.tanggal_awal')->orderByDesc('r.id')
-			->value('mp.nama');
+		return $name === '' ? null : $name;
 	}
 
 	/**
@@ -33,8 +26,10 @@ class EmployeePosition
 	 */
 	public static function ofMany(array $niks): array
 	{
+		$niks = array_values(array_unique(array_filter($niks)));
+		HrisPeople::many($niks);
 		$out = [];
-		foreach (array_unique(array_filter($niks)) as $nik) $out[$nik] = self::of($nik);
+		foreach ($niks as $nik) $out[$nik] = self::of($nik);
 
 		return $out;
 	}
