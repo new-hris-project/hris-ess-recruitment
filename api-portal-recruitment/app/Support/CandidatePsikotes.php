@@ -56,8 +56,7 @@ class CandidatePsikotes
 		$attempts = (new \Illuminate\Database\Eloquent\Collection($attempts->all()))->loadMissing('batch');
 		$latestKe = PsikotesSesiModel::where('id_peserta', $attempts->first()->id_peserta)->max('ke');
 		$lowongan = TalentRequest::lowongan($attempts->pluck('kode_ptk')->all());
-		$names = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')
-			->whereIn('nik', $attempts->pluck('created_by')->filter()->unique()->values())->pluck('nama', 'nik');
+		$names = collect(HrisPeople::names($attempts->pluck('created_by')->filter()->unique()->values()->all()));
 
 		return $attempts->sortByDesc('ke')->values()->map(function (PsikotesSesiModel $sesi) use ($candidate, $used, $latestKe, $lowongan, $names) {
 			$progress = $sesi->testProgress();

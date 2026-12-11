@@ -18,7 +18,7 @@ class TrnApprovalEmailTokenModel extends ParentModel
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
-        $this->table = $this->hr_mst.'approval_email_token';
+        $this->table = $this->ess_trn . 'approval_email_token';
     }
 
     public static function hash_token(string $token): string

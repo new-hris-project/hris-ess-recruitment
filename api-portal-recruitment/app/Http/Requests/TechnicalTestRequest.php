@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -22,7 +23,7 @@ class TechnicalTestRequest extends ApiRequest
 		return [
 			'deskripsi' => [$required, 'string'],
 			'deadline' => [$required, 'date_format:Y-m-d H:i:s', 'after:now'],
-			'nik_assessor' => [$required, 'string', 'max:10', Rule::exists('hr_master_2026.mst_biodata', 'nik')],
+			'nik_assessor' => [$required, 'string', 'max:10', new HrisEmployeeExists()],
 			'brief' => ['sometimes', 'file', 'mimes:pdf,zip', 'max:' . self::MAX_FILE_KB],
 		];
 	}

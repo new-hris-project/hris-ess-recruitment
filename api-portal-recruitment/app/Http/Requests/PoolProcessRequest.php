@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -18,7 +19,7 @@ class PoolProcessRequest extends ApiRequest
 			'kode_talent_request' => ['required', 'string', 'max:13'],
 			// no portal account for the email yet: create one now, or HR completes the forms and documents
 			'create_account' => ['sometimes', 'boolean'],
-			'kode_domisili' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			'kode_domisili' => ['nullable', 'string', new HrisMasterExists('mst_provinsi')],
 			'no_hp' => ['nullable', 'string', 'max:20'],
 			'kode_sumber_kandidat' => ['nullable', 'string', Rule::exists('talent_recruitment.mst_sumber_kandidat', 'kode')->where('aktif', true)],
 		];

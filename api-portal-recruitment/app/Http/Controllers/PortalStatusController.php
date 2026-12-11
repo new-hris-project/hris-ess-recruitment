@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Enums\CandidateAction;
 use App\Enums\CnbComponent;
 use App\Enums\EducationLevel;
@@ -77,9 +78,7 @@ class PortalStatusController extends BaseController
 		if (!$ptk) return null;
 
 		$pick = fn($kode, $nama) => $kode === null ? null : ['kode' => $kode, 'nama' => $nama];
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-		$kota = $ptk->lokasi_kode ? DB::table($hrMaster . 'mst_lokasi as l')->leftJoin($hrMaster . 'mst_kota as k', 'k.kode', '=', 'l.kode_kota')
-			->where('l.kode', $ptk->lokasi_kode)->value('k.nama') : null;
+		$kota = HrisMasters::value('mst_kota', HrisMasters::value('mst_lokasi', $ptk->lokasi_kode, 'kode_kota'));
 
 		return [
 			'job_id' => $ptk->job_id,
@@ -139,8 +138,11 @@ class PortalStatusController extends BaseController
 	public function masters()
 	{
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-		$list = fn(string $table, ?string $prefix = null) => DB::table($hrMaster . $table)->where('aktif', 1)
-			->when($prefix, fn($q) => $q->where('kode', 'like', "$prefix%"))->orderBy('nama')->get(['kode', 'nama']);
+		// full-api: the HRIS masters from the HRIS API v1; tipe_ptkp still from hr_master (not in the API yet)
+		$list = fn(string $table, ?string $prefix = null) => HrisMasters::has($table)
+			? HrisMasters::list($table, $prefix ? fn($r) => str_starts_with($r->kode, $prefix) : null)
+			: DB::table($hrMaster . $table)->where('aktif', 1)
+				->when($prefix, fn($q) => $q->where('kode', 'like', "$prefix%"))->orderBy('nama')->get(['kode', 'nama']);
 
 		return $this->jsonTrue(['data' => [
 			'jenis_kelamin' => [['kode' => Gender::LakiLaki->value, 'nama' => 'Laki-laki'], ['kode' => Gender::Perempuan->value, 'nama' => 'Perempuan']],
@@ -149,8 +151,7 @@ class PortalStatusController extends BaseController
 			'status_pernikahan' => $list('mst_status_pernikahan'),
 			'negara' => $list('mst_negara'),
 			// the provinces of Indonesia, for the address parts (CandidateAddress); a kota is picked by its province
-			'provinsi' => DB::table($hrMaster . 'mst_provinsi')->where('aktif', 1)->where('kode_negara', \App\Support\CandidateAddress::INDONESIA)
-				->orderBy('nama')->get(['kode', 'nama']),
+			'provinsi' => HrisMasters::list('mst_provinsi', fn($r) => ($r->kode_negara ?? null) === \App\Support\CandidateAddress::INDONESIA),
 			'hubungan' => MstHubunganModel::where('aktif', true)->orderBy('nama')->get(['kode', 'nama']),
 			'hubungan_darurat' => MstHubunganModel::where('aktif', true)->whereIn('kode', \App\Support\HrisTransfer::emergencyRelationCodes())->orderBy('nama')->get(['kode', 'nama']),
 			'jurusan' => $list('mst_jurusan_pendidikan', 'E'),
@@ -178,7 +179,12 @@ class PortalStatusController extends BaseController
 
 		$query = DB::table($master . $table);
 		$kode = trim((string) $request->query('kode'));
-		if ($kode !== '') return $this->jsonTrue(['data' => $query->where('kode', $kode)->get(['kode', 'nama'])]);
+		if ($kode !== '') {
+			// full-api: kota and institusi from the HRIS API v1 (an inactive one too, as before); kecamatan still from hr_master
+			return $this->jsonTrue(['data' => HrisMasters::has($table)
+				? (($r = HrisMasters::find($table, $kode)) ? [(object) ['kode' => $r->kode, 'nama' => $r->nama]] : [])
+				: $query->where('kode', $kode)->get(['kode', 'nama'])]);
+		}
 
 		$search = trim((string) $request->query('search'));
 		$limit = min(max((int) $request->query('limit', 20), 1), 50);
@@ -186,6 +192,15 @@ class PortalStatusController extends BaseController
 		$kota = $list === 'kecamatan' ? trim((string) $request->query('kota')) : '';
 		if ($list === 'kecamatan' && $kota === '') return $this->jsonFalse('Pick the city first: kecamatan?kota=.', 400);
 		$parent = $provinsi !== '' || $kota !== '';
+
+		if (HrisMasters::has($table)) {
+			// the cities that have an active kecamatan (kecamatan still in hr_master, waiting for the colleague)
+			$withKecamatan = $provinsi !== '' ? array_flip(DB::table($master . 'mst_kecamatan')->where('aktif', 1)->distinct()->pluck('kode_kota')->all()) : null;
+
+			return $this->jsonTrue(['data' => HrisMasters::list($table,
+				$provinsi !== '' ? fn($r) => ($r->kode_provinsi ?? null) === $provinsi && isset($withKecamatan[$r->kode]) : null,
+				$search, $parent ? null : $limit)]);
+		}
 
 		return $this->jsonTrue(['data' => $query->where('aktif', 1)
 			->when($provinsi !== '', fn($q) => $q->where('kode_provinsi', $provinsi)

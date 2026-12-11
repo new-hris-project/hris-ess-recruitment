@@ -48,3 +48,7 @@ Flutter employee self-service app (GetX, Dio, Hive). The redesign is drawn on th
 - Before saying a screen, popup or rule is missing or wrong, open the actual file
   (code or canvas) and quote it. Past mistakes came from guessing.
 - Explain results in plain language. The user reviews designs, not diffs.
+
+## Keputusan production lokal vs publik (11-12-2026, wajib dibaca)
+
+Web HRIS = lokal (kantor); mobile ESS, web-career, web psikotes = publik. **API untuk aplikasi publik dibuat di API aplikasinya sendiri** (mobile ESS → api-employee-self-service, web-career → api-portal-recruitment + api-recruitment-login, psikotes → api-psikotes), bukan di hris-backend. hris-backend hanya menyediakan data HRIS umum lewat API v1 (`/hris-api/v1`); logika khusus aplikasi ada di sini. Data HRIS diambil lewat salinan sendiri (webhook + sync) atau API HRIS saat dibutuhkan, **tidak pernah** dari database HRIS / database lama. Jaringan: hanya API HRIS yang dibuka ke IP server publik (pilihan 1). Detail: `hris-backend/CLAUDE.md` bagian 1.

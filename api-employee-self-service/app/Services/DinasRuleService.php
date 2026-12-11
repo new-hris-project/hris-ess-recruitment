@@ -11,7 +11,6 @@ use App\Models\MstTransportLocationCityModel;
 use App\Models\MstTransportLocationModel;
 use App\Models\MstTransportOperatorModel;
 use App\Models\TrnDinasNewModel;
-use App\Models\TrnKartuTandaPengenalModel;
 use App\Models\TrnDinasTransportModel;
 use App\Models\TrnDinasHotelModel;
 use Carbon\Carbon;
@@ -123,9 +122,21 @@ class DinasRuleService
         if ($ktp === '') {
             return false;
         }
-        return TrnKartuTandaPengenalModel::where('tipe_kartu', 'KTP')->where('nomor_kartu', $ktp)
-            ->whereHas('biodata', fn($q) => $q->where(fn($q) => $q->whereNull('tanggal_resign')->orWhere('tanggal_resign', '0000-00-00')))
-            ->exists();
+        // full-api: HRIS matches the number on its hash (POST /hris-api/v1/employees/by-id-card; the number is not in a URL and
+        // never comes back). HRIS not reachable: not refused here (logged), the OM still checks the guest.
+        try {
+            $rows = \App\Support\HrisApi::post('employees/by-id-card', ['type' => 'KTP', 'number' => $ktp])['data'] ?? [];
+        } catch (\RuntimeException $e) {
+            return false;
+        }
+        foreach ($rows as $row) {
+            // same as before: an employee without a resign date
+            if (($row['termination_date'] ?? null) === null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Job level as a number, same math as ESS get_hotel: A1 = 101, C5 = 305, J = 1000. */

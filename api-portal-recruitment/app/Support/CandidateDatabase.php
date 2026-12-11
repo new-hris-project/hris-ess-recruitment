@@ -230,7 +230,10 @@ class CandidateDatabase
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$all = $candidates->flatten(1);
 		$lookup = fn(string $table, Collection $kodes) => ($kodes = $kodes->filter()->unique()->values())->isEmpty() ? []
-			: DB::table($table)->whereIn('kode', $kodes)->pluck('nama', 'kode')->all();
+			// full-api: the HRIS masters from the HRIS API v1, the portal's own tables (sumber kandidat, ...) from its database
+			: (str_starts_with($table, $hrMaster) && HrisMasters::has(substr($table, strlen($hrMaster)))
+				? HrisMasters::pluck(substr($table, strlen($hrMaster)), $kodes)
+				: DB::table($table)->whereIn('kode', $kodes)->pluck('nama', 'kode')->all());
 
 		$details = $all->pluck('detail')->filter();
 

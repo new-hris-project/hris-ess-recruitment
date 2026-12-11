@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use App\Enums\EducationLevel;
 use App\Models\TrnJobVacancyModel;
 use App\Models\TrnTalentRequestModel;
@@ -39,7 +40,7 @@ class ApplyRequest extends ApiRequest
 			'tanggal_lahir' => ['required', 'date_format:Y-m-d',
 				'before_or_equal:' . $today->copy()->subYears(self::MIN_AGE)->toDateString(),
 				'after:' . $today->copy()->subYears(self::MAX_AGE + 1)->toDateString()],
-			'kode_domisili' => ['required', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			'kode_domisili' => ['required', 'string', new HrisMasterExists('mst_provinsi')],
 			'is_fresh_graduate' => ['sometimes', 'boolean'],
 			// only the level here; the school and years are asked in the application form (Portal 2)
 			'pendidikan_terakhir' => ['required', Rule::enum(EducationLevel::class)],
@@ -49,7 +50,7 @@ class ApplyRequest extends ApiRequest
 			'posisi_pengalaman' => [Rule::requiredIf(fn() => !$this->boolean('is_fresh_graduate') && blank($this->input('kode_posisi'))), 'nullable', 'string', 'max:100'],
 			// the last company, with the position (recruitment redesign 2026-11-29); optional so older career-site builds still apply
 			'perusahaan_terakhir' => ['sometimes', 'nullable', 'string', 'max:150'],
-			'kode_posisi' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_posisi', 'kode')],
+			'kode_posisi' => ['nullable', 'string', new HrisMasterExists('mst_posisi')],
 			// "how did you hear about us": one of GET /source-info
 			'kode_sumber_kandidat' => ['required', 'string',
 				Rule::exists('talent_recruitment.mst_sumber_kandidat', 'kode')->where('aktif', true)->where('tampil_di_portal', true)],

@@ -99,10 +99,11 @@ class DocumentData
 				// "The no kk field format is invalid." told the candidate nothing; Portal 2 translates these ("Harus 16 digit")
 				$messages["$key.regex"] = $min === $max ? "The :attribute must be $min digits." : "The :attribute must be between $min and $max digits.";
 			} elseif (str_starts_with($type, 'master:')) {
-				$table = $hrMaster . substr($type, 7);
+				$table = substr($type, 7);
 				$rule[] = 'string';
+				// full-api: the HRIS API v1 masters
 				$rule[] = function (string $attribute, mixed $value, \Closure $fail) use ($table) {
-					if (!DB::table($table)->where('kode', $value)->exists()) $fail('Pick a value from the list.');
+					if (!HrisMasters::exists($table, (string) $value)) $fail('Pick a value from the list.');
 				};
 			} else {
 				$rule = [...$rule, ...match ($type) {

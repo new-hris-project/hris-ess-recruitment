@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Models\MstAlasanModel;
 use App\Models\TrnCandidateHistoryModel;
 use App\Models\TrnCandidateModel;
@@ -20,8 +22,7 @@ class CandidateHistoryController extends BaseController
 	{
 		$entries = TrnCandidateHistoryModel::where('kode_candidate', $candidate->kode)->orderBy('created_at')->orderBy('id')->get();
 
-		$names = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')
-			->whereIn('nik', $entries->pluck('nik')->filter()->unique()->all())->pluck('nama', 'nik');
+		$names = collect(HrisPeople::names($entries->pluck('nik')->filter()->unique()->all()));
 		$reasons = MstAlasanModel::whereIn('kode', $entries->pluck('kode_alasan')->filter()->unique()->all())->pluck('nama', 'kode');
 
 		return $this->jsonTrue(['data' => $entries->map(fn($entry) => [

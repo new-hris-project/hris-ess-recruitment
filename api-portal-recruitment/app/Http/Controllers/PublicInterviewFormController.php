@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Enums\InterviewRecommendation;
 use App\Models\MstInterviewKriteriaModel;
 use App\Models\MstInterviewTemplateModel;
@@ -101,7 +103,7 @@ class PublicInterviewFormController extends BaseController
 
 		$candidate = $interview->candidate;
 		$rules = $filler->aturan ?? [];
-		$name = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->where('nik', $filler->nik)->value('nama');
+		$name = HrisPeople::name($filler->nik);
 
 		return $this->plain(['success' => true, 'data' => [
 			'state' => $this->state($filler, $interview),

@@ -40,6 +40,7 @@ class JobVacancyController extends BaseController
 			->orderByDesc('v.posted_at')->orderByDesc('v.id')
 			->paginate($this->perPage($request));
 
+		TalentRequest::warmNames($page->items());
 		$counts = TalentRequest::counts(collect($page->items())->pluck('kode')->all());
 		$sla = PtkSla::of($page->items());
 		$uraian = TalentRequest::uraian(collect($page->items())->pluck('posisi_kode')->all());
@@ -179,7 +180,7 @@ class JobVacancyController extends BaseController
 			'tanggal_aktif' => $talentRequest->tanggal_aktif,
 			'tanggal_nonaktif' => $talentRequest->tanggal_nonaktif,
 			'aktif' => TalentRequest::isActive($talentRequest),
-			'recruiter' => $talentRequest->nik_recruiter === null ? null : ['nik' => $talentRequest->nik_recruiter, 'nama' => $talentRequest->recruiter_nama],
+			'recruiter' => $talentRequest->nik_recruiter === null ? null : ['nik' => $talentRequest->nik_recruiter, 'nama' => \App\Support\HrisPeople::name($talentRequest->nik_recruiter)],
 			'deskripsi' => $talentRequest->deskripsi,
 			'uraian_pekerjaan' => $uraian,
 			'posted_at' => $talentRequest->posted_at,

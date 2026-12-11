@@ -7,6 +7,6 @@ class User extends ParentModel
 	public function __construct()
 	{
 		parent::__construct();
-		$this->table = $this->hr_mst . 'users';
+		$this->table = $this->hr_access . 'users';
 	}
 }

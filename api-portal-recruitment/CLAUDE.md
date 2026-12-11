@@ -63,7 +63,7 @@ Portal 3: HR users log in through the sibling project `api-users-new`.
   `QUEUE_CONNECTION=sync`: sent inside the request as before. A failure is logged and written on the entry. One Gmail SMTP login
   takes ~3 s (measured 2026-10-26). The e2e servers run with `MAIL_MAILER=log`. `PORTAL2_LOGIN_URL` (the button of the account
   email) is not set yet.
-- `payroll_2026` (`DB_PAYROLL_DATABASE`, `resolve('db_payroll')`, `App\Support\PayrollRates`): read only, for the C&B proposal sheet (BPJS formulas and rates, TER, components, `trn_template_gaji_perusahaan` = the salary template options per company, created by an SQL script the user runs; it did not exist before 2026-11-12). Never write to it from here.
+- **Payroll (full-api, 12-12-2026):** `payroll_2026` is not read any more. `App\Support\PayrollRates` reads the HRIS API v1 payroll masters and the C&B Proposal Settings (`cnb-*` masters, HRIS Recruitment › Configuration) through `HrisPayroll`; Salary by Criteria = `POST payroll/criteria-amounts`, cut-off = `GET payroll/cutoff`. Contract: hris-backend `docs/KONTRAK-API-FULL-API.md` 7.2–7.3.
 - PHP CLI defaults to UTC: set `Asia/Jakarta` in scripts (the app uses `resolve('app_timezone')`).
 - The PHPUnit/SQLite suite can't run our migrations (cross-database FKs); use `tests/e2e/` instead.
 - `../api-recruitment-login`: candidate login (owns `trn_candidate_account` and `trn_candidate_personal_access_token`
@@ -196,3 +196,7 @@ Every POST/PUT/PATCH/DELETE (plus API exports and login) is logged automatically
 - Only a new kind of token (not from api-users-new, api-recruitment-login or api-psikotes) needs a resolver in
   `app/Audit/AuditActor.php`. Routes that must not be logged go in `config('audit.except')`.
 - Full description: api-hris `docs/audit-trail.md`.
+
+## Keputusan production lokal vs publik (11-12-2026, wajib dibaca)
+
+Web HRIS = lokal (kantor); mobile ESS, web-career, web psikotes = publik. **API untuk aplikasi publik dibuat di API aplikasinya sendiri** (mobile ESS → api-employee-self-service, web-career → api-portal-recruitment + api-recruitment-login, psikotes → api-psikotes), bukan di hris-backend. hris-backend hanya menyediakan data HRIS umum lewat API v1 (`/hris-api/v1`); logika khusus aplikasi ada di sini. Data HRIS diambil lewat salinan sendiri (webhook + sync) atau API HRIS saat dibutuhkan, **tidak pernah** dari database HRIS / database lama. Jaringan: hanya API HRIS yang dibuka ke IP server publik (pilihan 1). Detail: `hris-backend/CLAUDE.md` bagian 1.

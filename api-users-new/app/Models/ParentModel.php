@@ -8,8 +8,6 @@ class ParentModel extends Model
 {
 
     protected $prefix;
-    protected $hr_trn;
-    protected $hr_mst;
     protected $corpu;
     // protected $informance;
     public function __construct()
@@ -18,8 +16,6 @@ class ParentModel extends Model
 
         $prefix = resolve('db_prefix');
         $this->corpu = $prefix.resolve('db_talent_acquisition');
-        $this->hr_trn = $prefix.resolve('db_hr_transaksi');
-        $this->hr_mst = $prefix.resolve('db_hr_master');
         // $this->informance = $prefix.'informance.';
     }
 

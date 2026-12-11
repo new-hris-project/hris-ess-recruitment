@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use App\Enums\InterviewerRole;
 use App\Enums\InterviewRecommendation;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ class InterviewerRequest extends ApiRequest
 			'nik' => $this->isCreate()
 				? [
 					'required', 'string', 'max:10',
-					Rule::exists('hr_master_2026.mst_biodata', 'nik'),
+					new HrisEmployeeExists(),
 					Rule::unique('talent_recruitment.trn_interview_interviewer', 'nik')->where('kode_interview', $interviewId),
 				]
 				: ['prohibited'],

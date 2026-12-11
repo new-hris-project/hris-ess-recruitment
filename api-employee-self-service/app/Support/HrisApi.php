@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Http\Client\Pool;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+
+/**
+ * full-api: the HRIS API v1 (hris-backend docs/KONTRAK-API-FULL-API.md) with the key of api-ess (X-Service-Key,
+ * HRIS_API_V1_KEY). Used by php artisan hris:cache-sync to fill the HRIS copy of api-ess. Errors never log a NIK.
+ */
+class HrisApi
+{
+	public const PAGE = 500;
+
+	/** Every row of a paged list (employees, masters/*, org/slots). @throws RuntimeException */
+	public static function all(string $path, array $query = []): array
+	{
+		$rows = [];
+		for ($page = 1; $page <= 1000; $page++) {
+			$res = self::get($path, $query + ['page' => $page, 'per_page' => self::PAGE]);
+			$data = $res['data'] ?? [];
+			array_push($rows, ...$data);
+			$total = (int) ($res['meta']['total'] ?? count($rows));
+			if ($data === [] || count($rows) >= $total) {
+				break;
+			}
+		}
+
+		return $rows;
+	}
+
+	/** GET one path; ['data' => ...]. @throws RuntimeException */
+	public static function get(string $path, array $query = []): array
+	{
+		try {
+			$res = self::client()->get($path, $query);
+		} catch (\Throwable $e) {
+			Log::error('HRIS API v1 unreachable: ' . $e::class);
+			throw new RuntimeException('HRIS is not reachable.');
+		}
+		if (!$res->successful()) {
+			Log::error('HRIS API v1 answered ' . $res->status() . ' for ' . strtok($path, '/?'));
+			throw new RuntimeException('HRIS answered ' . $res->status() . ' for ' . strtok($path, '/?') . '.');
+		}
+
+		return $res->json() ?? [];
+	}
+
+	/** POST one path with a JSON body (a value that must not be in a URL, such as a card number); ['data' => ...]. @throws RuntimeException */
+	public static function post(string $path, array $body): array
+	{
+		try {
+			$res = self::client()->post($path, $body);
+		} catch (\Throwable $e) {
+			Log::error('HRIS API v1 unreachable: ' . $e::class);
+			throw new RuntimeException('HRIS is not reachable.');
+		}
+		if (!$res->successful()) {
+			Log::error('HRIS API v1 answered ' . $res->status() . ' for ' . strtok($path, '/?'));
+			throw new RuntimeException('HRIS answered ' . $res->status() . ' for ' . strtok($path, '/?') . '.');
+		}
+
+		return $res->json() ?? [];
+	}
+
+	/**
+	 * GET employees/{nik}/{type} for many NIKs, $concurrency at a time. NIK => rows. A NIK HRIS does not know (404) gives [].
+	 * @throws RuntimeException when HRIS fails for another reason
+	 */
+	public static function details(array $niks, string $type, int $concurrency = 10): array
+	{
+		$out = [];
+		foreach (array_chunk(array_values($niks), $concurrency) as $chunk) {
+			$responses = Http::pool(fn (Pool $pool) => array_map(
+				fn ($nik) => self::client($pool->as((string) $nik))->get('employees/' . rawurlencode((string) $nik) . '/' . $type),
+				$chunk
+			));
+			foreach ($chunk as $nik) {
+				$res = $responses[(string) $nik] ?? null;
+				if ($res instanceof \Throwable || $res === null) {
+					throw new RuntimeException('HRIS is not reachable.');
+				}
+				if ($res->status() === 404) {
+					$out[(string) $nik] = [];
+					continue;
+				}
+				if (!$res->successful()) {
+					throw new RuntimeException('HRIS answered ' . $res->status() . ' for employees/' . $type . '.');
+				}
+				$out[(string) $nik] = $res->json('data') ?? [];
+			}
+		}
+
+		return $out;
+	}
+
+	private static function client($request = null)
+	{
+		$url = (string) config('services.hris_api_v1.url');
+		$key = (string) config('services.hris_api_v1.key');
+		if ($url === '' || $key === '') {
+			throw new RuntimeException('HRIS_API_V1_URL / HRIS_API_V1_KEY is not set.');
+		}
+
+		return ($request ?? Http::getFacadeRoot())->baseUrl($url)
+			->withHeaders(['X-Service-Key' => $key, 'User-Agent' => 'api-employee-self-service'])
+			->acceptJson()->timeout(60);
+	}
+}

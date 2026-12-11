@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisApi;
+
 use App\Models\MstAction;
 use App\Models\MstRole;
 use App\Support\Access;
@@ -37,18 +39,27 @@ class UserGrantController extends BaseController
 		$roleId = $request->input('role_id');
 
 		$db = DB::connection('access');
-		// Names live in hr_master; joining it from the access connection works only because both schemas are on
-		// the same server with the same credentials.
-		$biodata = resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata';
+		// full-api: names come from the HRIS API v1 (before: a join to hr_master_2026.mst_biodata on the same server).
+		// A search text matches the NIK here, or the name through GET employees?q= (NIKs, then filtered here).
 		$grantees = $db->table('trn_user_role')->select('nik')->union($db->table('trn_user_action')->select('nik'));
+		try {
+			$byName = $text !== '' ? HrisApi::searchNiks($text) : [];
+		} catch (\RuntimeException $e) {
+			return $this->jsonFalse(['message' => 'HRIS is not available, please try again later'], 503);
+		}
 
-		$query = $db->query()->fromSub($grantees, 'g')->leftJoin("$biodata as b", 'b.nik', '=', 'g.nik')
-			->when($text !== '', fn($q) => $q->where(fn($w) => $w->where('g.nik', 'like', "%$text%")->orWhere('b.nama', 'like', "%$text%")))
+		$query = $db->query()->fromSub($grantees, 'g')
+			->when($text !== '', fn($q) => $q->where(fn($w) => $w->where('g.nik', 'like', "%$text%")->when($byName, fn($o) => $o->orWhereIn('g.nik', $byName))))
 			->when($roleId, fn($q) => $q->whereIn('g.nik', $db->table('trn_user_role')->select('nik')->where('role_id', $roleId)));
 
 		$total = (clone $query)->count();
-		$rows = $query->orderBy('g.nik')->offset(($page - 1) * $limit)->limit($limit)->get(['g.nik', 'b.nama']);
+		$rows = $query->orderBy('g.nik')->offset(($page - 1) * $limit)->limit($limit)->get(['g.nik']);
 		$niks = $rows->pluck('nik')->all();
+		try {
+			$names = HrisApi::names($niks);
+		} catch (\RuntimeException $e) {
+			$names = [];
+		}
 
 		$roles = $db->table('trn_user_role as ur')->join('mst_role as r', 'r.id', '=', 'ur.role_id')
 			->whereIn('ur.nik', $niks)->orderBy('r.nama')->get(['ur.nik', 'r.id', 'r.nama'])->groupBy('nik');
@@ -59,7 +70,7 @@ class UserGrantController extends BaseController
 
 		$data = $rows->map(fn($row) => [
 			'nik' => $row->nik,
-			'nama' => $row->nama ?? '',
+			'nama' => $names[(string) $row->nik] ?? '',
 			'roles' => ($roles[$row->nik] ?? collect())->map(fn($r) => ['id' => $r->id, 'nama' => $r->nama])->values()->all(),
 			'jumlah_action' => (int) ($actions[$row->nik] ?? 0),
 			'jumlah_denied' => (int) ($denied[$row->nik] ?? 0),

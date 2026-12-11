@@ -19,7 +19,8 @@ class   User extends Authenticatable
 	public function __construct()
     {
         parent::__construct();
-		$this->table = $this->hr_mst . 'users';
+		// full-api: users live in hr_access_api (the default connection "access"), moved from hr_master_2026
+		$this->table = 'users';
     }
 
     /**
@@ -29,10 +30,5 @@ class   User extends Authenticatable
     public static function has_password_flag(self $user): bool
     {
         return array_key_exists('is_password_changed', $user->getAttributes());
-    }
-
-    public function biodata(): \Illuminate\Database\Eloquent\Relations\BelongsTo
-    {
-        return $this->belongsTo('App\Models\BiodataModel', 'nik', 'nik');
     }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
+use App\Support\HrisPeople;
+
 use App\Models\TrnCandidateModel;
 use App\Models\TrnCnbProposalModel;
 use App\Support\CnbProposalSheet;
@@ -133,7 +136,7 @@ class CnbApprovalController extends BaseController
 		$ptk = CnbProposalSheet::ptkInfo($candidate);
 		$prefix = resolve('db_prefix');
 		$hrMaster = $prefix . resolve('db_hr_master');
-		$name = fn(string $table, ?string $kode) => $kode ? DB::table($hrMaster . $table)->where('kode', $kode)->value('nama') : null;
+		$name = fn(string $table, ?string $kode) => HrisMasters::any($table, $kode);
 		$form = $candidate->cnb;
 
 		return [
@@ -161,13 +164,13 @@ class CnbApprovalController extends BaseController
 	/** The approval steps with the person's name, oldest first. */
 	private static function history(TrnCnbProposalModel $p): array
 	{
-		$biodata = resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata';
+		$names = HrisPeople::names($p->history->pluck('nik')->filter()->all());
 
 		return $p->history->map(fn($h) => [
 			'aksi' => $h->aksi,
 			'catatan' => $h->catatan,
 			'nik' => $h->nik,
-			'nama' => $h->nik ? DB::table($biodata)->where('nik', $h->nik)->value('nama') : null,
+			'nama' => $h->nik ? ($names[$h->nik] ?? null) : null,
 			'created_at' => $h->created_at?->format('Y-m-d H:i:s'),
 		])->all();
 	}

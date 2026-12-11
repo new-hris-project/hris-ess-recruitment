@@ -128,8 +128,10 @@ class HrisPreview
 		$names = [];
 		foreach ($codes as $field => $set) {
 			[$db, $table] = self::MASTERS[$field];
-			$names[$field] = DB::table(resolve('db_prefix') . resolve($db) . $table)->whereIn('kode', array_keys($set))
-				->pluck('nama', 'kode')->map(fn($n) => (string) $n)->all();
+			// full-api: the HRIS masters and the payroll masters (template gaji, komponen gaji) from the HRIS API v1
+			$names[$field] = $db === 'db_payroll'
+				? array_filter(array_combine(array_keys($set), array_map(fn($k) => (string) PayrollRates::name($table, (string) $k), array_keys($set))), fn($n) => $n !== '')
+				: (HrisMasters::has($table) ? array_map(fn($n) => (string) $n, HrisMasters::pluck($table, array_keys($set))) : []);
 		}
 		$family = $payload['family'] ?? [];
 		foreach ($payload['bpjs_kes'][0]['additional_family'] ?? [] as $index) {

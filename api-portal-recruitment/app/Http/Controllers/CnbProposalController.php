@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Enums\CandidateAction;
 use App\Enums\CandidateForm;
 use App\Enums\OfferingProposalStatus;
@@ -183,7 +184,7 @@ class CnbProposalController extends BaseController
 		return $this->jsonTrue(['data' => [
 			'kode_perusahaan' => $company,
 			'kode_lokasi_payroll' => $company === $candidate->kode_perusahaan ? $candidate->kode_lokasi_payroll : null,
-			'nama_perusahaan' => $company ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_perusahaan')->where('kode', $company)->value('nama') : null,
+			'nama_perusahaan' => HrisMasters::value('mst_perusahaan', $company),
 			'kode_tingkat_jabatan' => $candidate->kode_tingkat_jabatan,
 			// the rest of the header picked on the offering page, and the BPJS types its mappings give
 			...self::headerOptions($candidate),
@@ -262,8 +263,7 @@ class CnbProposalController extends BaseController
 	private static function headerOptions(TrnCandidateModel $candidate): array
 	{
 		$header = CnbProposalSheet::header($candidate->kode);
-		$name = fn(string $table, ?string $kode, string $column = 'nama') => $kode
-			? DB::table(resolve('db_prefix') . resolve('db_payroll') . $table)->where('kode', $kode)->value($column) : null;
+		$name = fn(string $table, ?string $kode, string $column = 'nama') => $kode ? PayrollRates::name($table, $kode, $column) : null;
 
 		return [
 			'kode_template_gaji' => $candidate->kode_template_gaji,

@@ -279,11 +279,11 @@ class CnbProposalSheet
 
 	/**
 	 * The approval of a version: status (draft, submitted, approved, revision_requested), who sent it and when with the note, who
-	 * decided and when with the note. Names are the people's names from mst_biodata.
+	 * decided and when with the note. Names are the people's names from the HRIS API v1.
 	 */
 	public static function approval(TrnCnbProposalModel $proposal): array
 	{
-		$name = fn(?string $nik) => $nik ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->where('nik', $nik)->value('nama') : null;
+		$name = fn(?string $nik) => $nik ? HrisPeople::name($nik) : null;
 
 		return [
 			'status' => $proposal->status ?? TrnCnbProposalModel::STATUS_DRAFT,
@@ -414,8 +414,8 @@ class CnbProposalSheet
 	/** The active job levels for the header: [{kode, nama}]. */
 	public static function jobLevels(?string $kodePosisi = null, ?string $grup = null): array
 	{
-		$levels = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('aktif', 1)->orderBy('kode')
-			->get(['kode', 'nama'])->map(fn($row) => ['kode' => $row->kode, 'nama' => $row->nama])->all();
+		$levels = HrisMasters::rows('mst_tingkat_jabatan')->filter(fn($r) => (int) $r->aktif === 1)->sortBy('kode', SORT_STRING | SORT_FLAG_CASE)
+			->map(fn($row) => ['kode' => $row->kode, 'nama' => $row->nama])->values()->all();
 		$allowed = self::allowedLevels($kodePosisi, $grup);
 
 		return $allowed === null ? $levels : array_values(array_filter($levels, fn($l) => in_array($l['kode'], $allowed, true)));
@@ -429,8 +429,7 @@ class CnbProposalSheet
 	 */
 	public static function allowedLevels(?string $kodePosisi, ?string $grup): ?array
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-		$codes = DB::table($hrMaster . 'mst_tingkat_jabatan')->where('aktif', 1)->get(['kode', 'kode_grup_tingkat_jabatan']);
+		$codes = HrisMasters::rows('mst_tingkat_jabatan')->filter(fn($r) => (int) $r->aktif === 1)->values();
 		$allowed = null;
 		if ($grup) {
 			$allowed = $codes->where('kode_grup_tingkat_jabatan', $grup)->pluck('kode')->all();
@@ -457,12 +456,11 @@ class CnbProposalSheet
 	public static function positionLevelRange(?string $kodePosisi): ?array
 	{
 		if (!$kodePosisi) return null;
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-		$pos = DB::table($hrMaster . 'mst_posisi')->where('kode', $kodePosisi)->first(['kode_tingkat_jabatan_awal', 'kode_tingkat_jabatan_akhir']);
+		$pos = HrisMasters::find('mst_posisi', $kodePosisi);
 		$first = trim((string) ($pos?->kode_tingkat_jabatan_awal ?? ''));
 		if ($first === '') return null;
 		$last = trim((string) ($pos->kode_tingkat_jabatan_akhir ?? '')) ?: $first;
-		$codes = DB::table($hrMaster . 'mst_tingkat_jabatan')->where('aktif', 1)->pluck('kode')->all();
+		$codes = HrisMasters::rows('mst_tingkat_jabatan')->filter(fn($r) => (int) $r->aktif === 1)->keys()->map(fn($k) => (string) $k)->all();
 		usort($codes, 'strnatcasecmp');
 		$a = array_search($first, $codes, true);
 		$z = array_search($last, $codes, true);
@@ -498,7 +496,7 @@ class CnbProposalSheet
 			'posisi' => $pair($slot?->kode_posisi, $slot?->posisi),
 			'department' => $pair($slot?->kode_department, $slot?->department),
 			'lokasi_fisik' => $pair($slot?->kode_lokasi, $slot?->lokasi),
-			'tipe_karyawan' => $pair($tipe, $tipe ? DB::table($hrMaster . 'mst_tipe_karyawan')->where('kode', $tipe)->value('nama') : null),
+			'tipe_karyawan' => $pair($tipe, HrisMasters::value('mst_tipe_karyawan', $tipe)),
 		];
 	}
 
@@ -513,8 +511,8 @@ class CnbProposalSheet
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$ptk = self::ptkInfo($candidate);
 		$form = $candidate->cnb;
-		$name = fn(string $table, ?string $kode): ?string => $kode ? DB::table($hrMaster . $table)->where('kode', $kode)->value('nama') : null;
-		$lokasi = fn(?string $kode) => $kode ? DB::table($hrMaster . 'mst_lokasi')->where('kode', $kode)->first(['kode', 'nama', 'kode_tipe_lokasi']) : null;
+		$name = fn(string $table, ?string $kode): ?string => HrisMasters::any($table, $kode);
+		$lokasi = fn(?string $kode) => HrisMasters::find('mst_lokasi', $kode);
 		$unit = $candidate->kode_perusahaan ? DB::table($hrMaster . 'mst_perusahaan as p')
 			->join($hrMaster . 'mst_grup_bisnis as g', 'g.kode', '=', 'p.kode_grup_bisnis')
 			->join($hrMaster . 'mst_unit_bisnis as u', 'u.kode', '=', 'g.kode_unit_bisnis')
@@ -548,9 +546,7 @@ class CnbProposalSheet
 	public static function membership(TrnCandidateModel $candidate, ?array $header = null): array
 	{
 		$header ??= self::header($candidate->kode);
-		$payroll = fn(string $table, ?string $kode, string $column = 'nama') => $kode
-			? ['kode' => $kode, 'nama' => DB::table(resolve('db_prefix') . resolve('db_payroll') . $table)->where('kode', $kode)->value($column)]
-			: null;
+		$payroll = fn(string $table, ?string $kode, string $column = 'nama') => $kode ? ['kode' => $kode, 'nama' => PayrollRates::name($table, $kode, $column)] : null;
 		$criteria = self::taxCriteria($candidate->kode);
 		$date = $header['tanggal_berlaku'] ?? now(resolve('app_timezone'))->format('Y-m-d');
 		$pph = PayrollRates::pphTemplate($criteria['kode_perusahaan'], $criteria['kode_lokasi'], $criteria['kode_tipe_karyawan'], $date);

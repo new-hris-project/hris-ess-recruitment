@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Support\OrgChain;
 use App\Support\OrgSlots;
 use App\Support\TalentRequest;
@@ -51,8 +53,7 @@ class InterviewerController extends BaseController
 			$people[$nik]['suggested'] = $people[$nik]['suggested'] || $at === $level;
 		}
 
-		$bio = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')
-			->whereIn('nik', array_keys($people))->get(['nik', 'nama', 'tanggal_resign'])->keyBy('nik');
+		$bio = collect(HrisPeople::many(array_keys($people)));
 		$slots = OrgSlots::find(array_column($people, 'slot'));
 		$today = now(resolve('app_timezone'))->toDateString();
 

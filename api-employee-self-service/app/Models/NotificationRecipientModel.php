@@ -21,7 +21,7 @@ class NotificationRecipientModel extends ParentModel
 	public function __construct(array $attributes = [])
 	{
 		parent::__construct($attributes);
-		$this->table = $this->hr_mst . 'notification_recipient';
+		$this->table = $this->ess_trn . 'notification_recipient';
 	}
 
 	public function notification(): BelongsTo

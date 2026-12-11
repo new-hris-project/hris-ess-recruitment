@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /** Positions (hr_master.mst_posisi), read-only: the master is managed elsewhere. */
 class PosisiController extends BaseController
@@ -11,19 +11,16 @@ class PosisiController extends BaseController
 	/** GET /posisi/dropdown?search= — active positions with the names of their start and end level, not paginated. */
 	public function dropdown(Request $request)
 	{
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-
-		$rows = DB::table($hrMaster . 'mst_posisi as p')
-			->leftJoin($hrMaster . 'mst_tingkat_jabatan as ta', 'ta.kode', '=', 'p.kode_tingkat_jabatan_awal')
-			->leftJoin($hrMaster . 'mst_tingkat_jabatan as tb', 'tb.kode', '=', 'p.kode_tingkat_jabatan_akhir')
-			->where('p.aktif', 1)
-			->when($request->query('search'), fn($q, $search) => $q->where(fn($q) => $q
-				->where('p.kode', 'like', "%$search%")
-				->orWhere('p.nama', 'like', "%$search%")))
-			->orderBy('p.nama')
-			->orderBy('p.kode')
-			->get(['p.kode', 'p.nama', 'p.kode_tingkat_jabatan_awal', 'ta.nama as nama_tingkat_jabatan_awal',
-				'p.kode_tingkat_jabatan_akhir', 'tb.nama as nama_tingkat_jabatan_akhir']);
+		// full-api: from the HRIS API v1 (same fields; LIKE was case-insensitive)
+		$s = mb_strtolower(trim((string) $request->query('search', '')));
+		$levels = HrisMasters::rows('mst_tingkat_jabatan');
+		$rows = HrisMasters::rows('mst_posisi')->filter(fn($p) => (int) $p->aktif === 1)
+			->filter(fn($p) => $s === '' || str_contains(mb_strtolower((string) $p->kode), $s) || str_contains(mb_strtolower((string) $p->nama), $s))
+			->sort(fn($x, $y) => strcmp(mb_strtolower((string) $x->nama), mb_strtolower((string) $y->nama)) ?: strcmp($x->kode, $y->kode))
+			->map(fn($p) => (object) ['kode' => $p->kode, 'nama' => $p->nama,
+				'kode_tingkat_jabatan_awal' => $p->kode_tingkat_jabatan_awal, 'nama_tingkat_jabatan_awal' => $levels[$p->kode_tingkat_jabatan_awal ?? '']->nama ?? null,
+				'kode_tingkat_jabatan_akhir' => $p->kode_tingkat_jabatan_akhir, 'nama_tingkat_jabatan_akhir' => $levels[$p->kode_tingkat_jabatan_akhir ?? '']->nama ?? null])
+			->values();
 
 		return $this->jsonTrue(['data' => $rows->map(fn($row) => (array) $row)]);
 	}

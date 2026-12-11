@@ -145,12 +145,6 @@ class TalentRequest
 			->leftJoin($hrMaster . 'mst_unit_bisnis as vu', 'vu.kode', '=', 'vg.kode_unit_bisnis')
 			->leftJoin($hrMaster . 'mst_tipe_karyawan as tk', 'tk.kode', '=', 'r.kode_tipe_karyawan')
 			->leftJoin($hrMaster . 'mst_grup_tingkat_jabatan as gtj', 'gtj.kode', '=', 'd.kode_group_tingkat_jabatan')
-			->leftJoin($hrMaster . 'mst_biodata as b', 'b.nik', '=', 'r.created_by')
-			->leftJoin($hrMaster . 'mst_biodata as rb', 'rb.nik', '=', 'v.nik_recruiter')
-			->leftJoin($hrMaster . 'mst_biodata as ab', 'ab.nik', '=', 'v.assigned_by')
-			->leftJoin($hrMaster . 'mst_biodata as rep', 'rep.nik', '=', 'r.nik_digantikan')
-			->leftJoin($hrMaster . 'mst_biodata as cb', 'cb.nik', '=', 'r.canceled_by')
-			->leftJoin($hrMaster . 'mst_biodata as odb', 'odb.nik', '=', 'r.od_by')
 			->leftJoin((new MstAlasanModel)->getTable() . ' as ca', 'ca.kode', '=', 'r.kode_alasan_cancel');
 	}
 
@@ -158,15 +152,15 @@ class TalentRequest
 	public static function select(Builder $query): Builder
 	{
 		return $query->selectRaw('r.kode, r.aktif, r.kode_recruitment_template, r.tanggal_dibutuhkan, r.kategori_kebutuhan, r.alasan_permohonan, r.jumlah_kebutuhan,'
-			. ' r.canceled_at, r.canceled_by, cb.nama AS canceled_by_nama, r.kode_alasan_cancel, ca.nama AS alasan_cancel_nama, r.catatan_cancel, r.closed_at,'
-			. ' r.od_status, r.od_at, r.od_by, odb.nama AS od_by_nama, r.od_catatan,'
-			. ' r.created_at, r.created_by, b.nama AS requester_nama, d.kode_group_tingkat_jabatan AS grup_jabatan_kode, gtj.nama AS grup_jabatan_nama,'
+			. ' r.canceled_at, r.canceled_by, NULL AS canceled_by_nama, r.kode_alasan_cancel, ca.nama AS alasan_cancel_nama, r.catatan_cancel, r.closed_at,'
+			. ' r.od_status, r.od_at, r.od_by, NULL AS od_by_nama, r.od_catatan,'
+			. ' r.created_at, r.created_by, NULL AS requester_nama, d.kode_group_tingkat_jabatan AS grup_jabatan_kode, gtj.nama AS grup_jabatan_nama,'
 			. " mp.kode AS posisi_kode, mp.nama AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
 			. ' l.kode AS lokasi_kode, l.nama AS lokasi_nama, lg.kode AS lokasi_grup_kode, lg.nama AS lokasi_grup_nama,'
-			. ' v.id AS vacancy_id, v.job_id, v.nik_recruiter, rb.nama AS recruiter_nama, v.assigned_at, v.assigned_by, ab.nama AS assigned_by_nama, COALESCE(r.kode_perusahaan, v.kode_perusahaan) AS kode_perusahaan, v.deskripsi,'
+			. ' v.id AS vacancy_id, v.job_id, v.nik_recruiter, NULL AS recruiter_nama, v.assigned_at, v.assigned_by, NULL AS assigned_by_nama, COALESCE(r.kode_perusahaan, v.kode_perusahaan) AS kode_perusahaan, v.deskripsi,'
 			. ' vp.nama AS perusahaan_nama, vg.kode AS grup_bisnis_kode, vg.nama AS grup_bisnis_nama,'
 			. ' vu.kode AS unit_bisnis_kode, vu.nama AS unit_bisnis_nama, r.kode_tipe_karyawan, tk.nama AS tipe_karyawan_nama, r.deskripsi_pekerjaan, r.is_rahasia, r.is_diiklankan,'
-				. ' r.durasi_bulan, r.alasan_kebutuhan, r.nik_digantikan, rep.nama AS digantikan_nama, r.keterangan_penggantian, r.tanggal_terakhir_bekerja,'
+				. ' r.durasi_bulan, r.alasan_kebutuhan, r.nik_digantikan, NULL AS digantikan_nama, r.keterangan_penggantian, r.tanggal_terakhir_bekerja,'
 				. ' r.is_dianggarkan, r.kompetensi_wajib, r.kompetensi_tambahan, r.pendidikan_minimum, r.jurusan, r.pengalaman_minimum_tahun,'
 				. ' r.status_pernikahan, r.usia_min, r.usia_maks, r.preferensi_industri, r.preferensi_wilayah,'
 				. ' r.preferensi_perusahaan_universitas, r.informasi_lain,'
@@ -199,6 +193,20 @@ class TalentRequest
 		return collect(self::STATUSES)->mapWithKeys(fn($status) => [$status => (int) ($rows[$status] ?? 0)])->all();
 	}
 
+	/**
+	 * full-api: the people's names (requester, recruiter, assigned by, replaced, canceled by, OD) come from the HRIS API v1
+	 * when the row is shown (HrisPeople::name); this asks HRIS for all NIKs of the rows at once first. The *_nama columns of
+	 * select() stay, empty.
+	 */
+	public static function warmNames(iterable $rows): void
+	{
+		$niks = [];
+		foreach ($rows as $r) {
+			array_push($niks, $r->created_by ?? null, $r->nik_recruiter ?? null, $r->assigned_by ?? null, $r->nik_digantikan ?? null, $r->canceled_by ?? null, $r->od_by ?? null);
+		}
+		HrisPeople::many(array_filter($niks));
+	}
+
 	/** The PTK as the screens see it, or null. */
 	public static function find(string $kode): ?object
 	{
@@ -214,6 +222,7 @@ class TalentRequest
 	{
 		$kodes = array_values(array_unique(array_filter($kodes)));
 		$rows = $kodes ? self::select(self::query())->whereIn('r.kode', $kodes)->get()->keyBy('kode') : collect();
+		self::warmNames($rows);
 		$pick = fn($kode, $nama) => $kode === null ? null : ['kode' => $kode, 'nama' => $nama];
 
 		return collect($kodes)->mapWithKeys(function ($kode) use ($rows, $pick) {
@@ -225,7 +234,7 @@ class TalentRequest
 				'posisi' => $r ? $pick($r->posisi_kode, $r->posisi_nama) : null,
 				'department' => $r ? $pick($r->department_kode, $r->department_nama) : null,
 				'lokasi' => $r ? $pick($r->lokasi_kode, $r->lokasi_nama) : null,
-				'recruiter' => $r?->nik_recruiter === null ? null : ['nik' => $r->nik_recruiter, 'nama' => $r->recruiter_nama],
+				'recruiter' => $r?->nik_recruiter === null ? null : ['nik' => $r->nik_recruiter, 'nama' => HrisPeople::name($r->nik_recruiter)],
 			]];
 		})->all();
 	}
@@ -244,11 +253,14 @@ class TalentRequest
 	{
 		if (!$kodes) return collect();
 
-		return DB::table(self::approverTable() . ' as ap')
-			->leftJoin(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata as b', 'b.nik', '=', 'ap.nik')
+		$rows = DB::table(self::approverTable() . ' as ap')
 			->whereIn('ap.kode_talent_request', $kodes)
 			->orderBy('ap.id')
-			->get(['ap.kode_talent_request as kode', 'ap.nik', 'b.nama', 'ap.approved_at'])
+			->get(['ap.kode_talent_request as kode', 'ap.nik', 'ap.approved_at']);
+		// full-api: the names from the HRIS API v1; same fields and order as the old join (kode, nik, nama, approved_at)
+		$names = HrisPeople::names($rows->pluck('nik')->filter()->all());
+
+		return $rows->map(fn($r) => (object) ['kode' => $r->kode, 'nik' => $r->nik, 'nama' => $names[$r->nik] ?? null, 'approved_at' => $r->approved_at])
 			->groupBy('kode');
 	}
 
@@ -263,7 +275,7 @@ class TalentRequest
 			'aktif' => (bool) $talentRequest->aktif,
 			'is_rahasia' => (bool) $talentRequest->is_rahasia,
 			'is_diiklankan' => (bool) $talentRequest->is_diiklankan,
-			'requester' => $talentRequest->created_by === null ? null : ['nik' => $talentRequest->created_by, 'nama' => $talentRequest->requester_nama],
+			'requester' => $talentRequest->created_by === null ? null : ['nik' => $talentRequest->created_by, 'nama' => HrisPeople::name($talentRequest->created_by)],
 			'posisi' => $pick($talentRequest->posisi_kode, $talentRequest->posisi_nama),
 			'department' => $pick($talentRequest->department_kode, $talentRequest->department_nama),
 			'lokasi' => $pick($talentRequest->lokasi_kode, $talentRequest->lokasi_nama),
@@ -280,19 +292,19 @@ class TalentRequest
 			'cancellation' => $talentRequest->kode_alasan_cancel === null ? null : [
 				'alasan' => $pick($talentRequest->kode_alasan_cancel, $talentRequest->alasan_cancel_nama),
 				'catatan' => $talentRequest->catatan_cancel,
-				'oleh' => $talentRequest->canceled_by === null ? null : ['nik' => $talentRequest->canceled_by, 'nama' => $talentRequest->canceled_by_nama],
+				'oleh' => $talentRequest->canceled_by === null ? null : ['nik' => $talentRequest->canceled_by, 'nama' => HrisPeople::name($talentRequest->canceled_by)],
 			],
 			// rejected in MSS: who cancelled the pending PTK (an approver there) and when; null otherwise
 			'rejection' => $talentRequest->status === 'rejected' ? [
-				'oleh' => $talentRequest->canceled_by === null ? null : ['nik' => $talentRequest->canceled_by, 'nama' => $talentRequest->canceled_by_nama],
+				'oleh' => $talentRequest->canceled_by === null ? null : ['nik' => $talentRequest->canceled_by, 'nama' => HrisPeople::name($talentRequest->canceled_by)],
 				'at' => $talentRequest->canceled_at,
 			] : null,
 			'closed_at' => $talentRequest->closed_at,
 			'od' => self::od($talentRequest),
 			'recruiter' => $talentRequest->nik_recruiter === null ? null : [
-				'nik' => $talentRequest->nik_recruiter, 'nama' => $talentRequest->recruiter_nama,
+				'nik' => $talentRequest->nik_recruiter, 'nama' => HrisPeople::name($talentRequest->nik_recruiter),
 				'assigned_at' => $talentRequest->assigned_at,
-				'assigned_by' => $talentRequest->assigned_by === null ? null : ['nik' => $talentRequest->assigned_by, 'nama' => $talentRequest->assigned_by_nama],
+				'assigned_by' => $talentRequest->assigned_by === null ? null : ['nik' => $talentRequest->assigned_by, 'nama' => HrisPeople::name($talentRequest->assigned_by)],
 			],
 			'tipe_karyawan' => $pick($talentRequest->kode_tipe_karyawan, $talentRequest->tipe_karyawan_nama),
 			// the job level group of the PTK's structure slot (mst_grup_tingkat_jabatan)
@@ -316,7 +328,7 @@ class TalentRequest
 
 		return [
 			'status' => $status,
-			'oleh' => $talentRequest->od_by === null ? null : ['nik' => $talentRequest->od_by, 'nama' => $talentRequest->od_by_nama],
+			'oleh' => $talentRequest->od_by === null ? null : ['nik' => $talentRequest->od_by, 'nama' => HrisPeople::name($talentRequest->od_by)],
 			'at' => $talentRequest->od_at,
 			'catatan' => $talentRequest->od_catatan,
 		];
@@ -354,7 +366,7 @@ class TalentRequest
 		return [
 			'durasi_bulan' => $r->durasi_bulan === null ? null : (int) $r->durasi_bulan,
 			'alasan_kebutuhan' => $r->alasan_kebutuhan,
-			'digantikan' => $r->nik_digantikan === null ? null : ['nik' => $r->nik_digantikan, 'nama' => $r->digantikan_nama],
+			'digantikan' => $r->nik_digantikan === null ? null : ['nik' => $r->nik_digantikan, 'nama' => HrisPeople::name($r->nik_digantikan)],
 			'keterangan_penggantian' => $r->keterangan_penggantian,
 			'tanggal_terakhir_bekerja' => $r->tanggal_terakhir_bekerja,
 			'is_dianggarkan' => $flag($r->is_dianggarkan),

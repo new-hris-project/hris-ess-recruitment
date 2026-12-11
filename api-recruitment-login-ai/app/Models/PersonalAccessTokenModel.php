@@ -10,6 +10,6 @@ class PersonalAccessTokenModel extends ParentModel
 	public function __construct()
 	{
 		parent::__construct();
-		$this->table = $this->hr_mst . 'personal_access_token';
+		$this->table = $this->hr_access . 'personal_access_token';
 	}
 }

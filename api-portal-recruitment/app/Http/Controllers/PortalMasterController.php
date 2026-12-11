@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Enums\CnbComponent;
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
@@ -27,18 +28,20 @@ class PortalMasterController extends BaseController
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$list = fn(string $table, ?callable $where = null) => DB::table($table)->where('aktif', 1)
 			->when($where, $where)->orderBy('nama')->get(['kode', 'nama']);
+		// full-api: the HRIS masters from the HRIS API v1 (tipe_ptkp still from hr_master: not in the API yet)
+		$hris = fn(string $table, ?callable $where = null) => HrisMasters::list($table, $where);
 
 		return $this->jsonTrue(['data' => [
 			'jenis_kelamin' => array_map(fn($g) => ['kode' => $g->value, 'nama' => $g === Gender::LakiLaki ? 'Laki-laki' : 'Perempuan'], Gender::cases()),
 			'jenjang' => array_map(fn($level) => ['kode' => $level->value, 'nama' => $level->value], EducationLevel::cases()),
-			'agama' => $list($hrMaster . 'mst_agama'),
-			'status_pernikahan' => $list($hrMaster . 'mst_status_pernikahan'),
-			'negara' => $list($hrMaster . 'mst_negara'),
+			'agama' => $hris('mst_agama'),
+			'status_pernikahan' => $hris('mst_status_pernikahan'),
+			'negara' => $hris('mst_negara'),
 			'hubungan' => $list((new \App\Models\MstHubunganModel)->getTable()),
 			// the emergency contact relations HRIS takes (HrisTransfer::RELATIONS)
 			'hubungan_darurat' => $list((new \App\Models\MstHubunganModel)->getTable(), fn($q) => $q->whereIn('kode', \App\Support\HrisTransfer::emergencyRelationCodes())),
 			// mst_jurusan_pendidikan also holds certifications (C... codes); majors are the E... codes
-			'jurusan' => $list($hrMaster . 'mst_jurusan_pendidikan', fn($q) => $q->where('kode', 'like', 'E%')),
+			'jurusan' => $hris('mst_jurusan_pendidikan', fn($r) => str_starts_with($r->kode, 'E')),
 			'tipe_ptkp' => $list($hrMaster . 'mst_tipe_ptkp'),
 			'cnb_komponen' => array_map(fn($c) => ['kode' => $c->value, 'seksi' => $c->section(), 'tipe' => $c->type()->value, 'kolom' => $c->columns(), 'maks_baris' => $c->maxLines(), 'basis_default' => $c->defaultBasis()], CnbComponent::cases()),
 		]]);
@@ -47,13 +50,13 @@ class PortalMasterController extends BaseController
 	/** GET /portal/masters/kota?search=&kode= — cities by name (at most 30), or the one city of `kode` (to show a saved value). */
 	public function kota(Request $request)
 	{
-		return $this->search($request, resolve('db_prefix') . resolve('db_hr_master') . 'mst_kota');
+		return $this->search($request, 'mst_kota');
 	}
 
 	/** GET /portal/masters/institusi?search=&kode= — schools and universities by name (at most 30), or the one of `kode`. */
 	public function institusi(Request $request)
 	{
-		return $this->search($request, resolve('db_prefix') . resolve('db_hr_master') . 'mst_institusi_pendidikan');
+		return $this->search($request, 'mst_institusi_pendidikan');
 	}
 
 	private function search(Request $request, string $table)
@@ -61,10 +64,8 @@ class PortalMasterController extends BaseController
 		$kode = trim((string) $request->query('kode'));
 		$search = trim((string) $request->query('search'));
 
-		$rows = DB::table($table)->where('aktif', 1)
-			->when($kode !== '', fn($q) => $q->where('kode', $kode))
-			->when($kode === '' && $search !== '', fn($q) => $q->where('nama', 'like', "%$search%"))
-			->orderBy('nama')->limit(self::SEARCH_LIMIT)->get(['kode', 'nama']);
+		// full-api: from the HRIS API v1
+		$rows = HrisMasters::list($table, $kode !== '' ? fn($r) => $r->kode === $kode : null, $kode === '' ? $search : '', self::SEARCH_LIMIT);
 
 		return $this->jsonTrue(['data' => $rows]);
 	}

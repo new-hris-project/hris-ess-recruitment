@@ -6,7 +6,6 @@ namespace App\Http\Controllers;
 
 // use Illuminate\Http\Request;
 use App\Http\Controllers\Controller as Controller;
-use App\Models\Biodata;
 // use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Response;
@@ -36,8 +35,6 @@ class BaseController extends Controller
 
     protected $tz;
     public $db_prefix;
-    public $db_hr_master;
-    public $db_hr_transaksi;
     protected $utc_format;
     protected $utc_format_micro;
     protected $encoding;
@@ -208,81 +205,6 @@ class BaseController extends Controller
 		return $user_id;
 	}
 
-
-	public function getUserData($input = [], $id = null)
-	{
-		$page = isset($input['page']) ? $input['page'] : null;
-		$limit = isset($input['limit']) ? $input['limit'] : $this->defaultPerPagePagination;
-		$text = isset($input['text']) ? $input['text'] : null;
-		$job = resolve('db_prefix') . resolve('db_hr_transaksi'). 'trn_riwayat_pekerjaan';
-		$owp = resolve('db_prefix') . resolve('db_hr_transaksi'). 'trn_original_work_place';
-
-        $builder = User::with([
-			'pengguna' => function ($query) use ($job, $owp) {
-				$query->with([
-					'biodata' => function ($query) use ($job, $owp) {
-						$query->with([
-							'riwayatPekerjaan' => function ($query) use ($job) {
-								$query->from("$job")
-									->with('organisasi')
-									->where('tgl_akhir', '>=', date('Y-m-d'));
-							},
-							'originalWorkPlace' => function ($query) use ($owp) {
-								$query->from("$owp")
-									->where('tgl_akhir', '>=', date('Y-m-d'));
-							},
-						])->where(function ($query) {
-							$query->whereNull('tgl_resign')->orWhere('tgl_resign', '0000-00-00');
-						});
-					}
-				]);
-			},
-            'bsc_roles.roles'
-		])
-		->whereHas('pengguna')
-		->whereHas('pengguna.biodata')
-		->whereHas('pengguna.biodata', function ($subquery) use ($job, $owp) {
-			$subquery->where(function ($query) {
-				$query->whereNull('tgl_resign')->orWhere('tgl_resign', '0000-00-00');
-			});
-			$subquery->where(function ($subquery) use ($job, $owp) {
-				$subquery->whereHas('riwayatPekerjaan', function ($subquery) use ($job) {
-					$subquery->from("$job")
-						->where('tgl_akhir', '>=', date('Y-m-d'));
-				});
-				$subquery->orWhereHas('originalWorkPlace', function ($subquery) use ($owp) {
-					$subquery->from("$owp")
-						->where('tgl_akhir', '>=', date('Y-m-d'));
-				});
-			});
-		});
-
-		if ($id) {
-			$data = $builder->where('users.id', $id)->first();
-		} else {
-
-			if ($text) {
-				$builder = $builder->where(function ($query) use ($text) {
-					$query->whereHas('pengguna', function ($subquery) use ($text) {
-						$subquery->whereHas('biodata', function ($subquery) use ($text) {
-							$subquery->where('nama_lengkap', 'like', "%$text%");
-						});
-					});
-				});
-			}
-
-			$this->user_filtered = $builder->count();
-
-			if ($page){
-				$data = $builder->paginate($limit);
-			} else {
-				$data = $builder->get();
-			}
-		}
-		// $this->jsonFalse([$id, $data]);
-
-		return $data;
-	}
 
 	/**
 	 * get enum from table

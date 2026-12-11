@@ -21,7 +21,8 @@ return [
     'default_app' => 'web_career',
 
     // Where the rows go: a copy of the default connection pointed at this schema (same server, user and password)
-    'database' => env('AUDIT_DB_DATABASE', $prefix . 'hr_access'),
+    // full-api: the audit trail lives in the access database (ACCESS_DB_DATABASE, hr_access_api) unless AUDIT_DB_DATABASE says otherwise
+    'database' => env('AUDIT_DB_DATABASE', $prefix . env('ACCESS_DB_DATABASE', 'hr_access')),
     'table' => 'trn_audit_trail',
     // Another server for the audit table (default: the API's own DB host)
     'host' => env('AUDIT_DB_HOST'),
@@ -36,7 +37,7 @@ return [
 
     // Token kinds this API accepts, checked in this order => fully qualified token table
     'tokens' => [
-        'employee' => $prefix . env('DB_HR_MASTER_DATABASE', 'hr_master_2026') . '.personal_access_token',
+        'employee' => $prefix . env('ACCESS_DB_DATABASE', 'hr_access') . '.personal_access_token',
         'candidate' => $prefix . env('DB_TALENT_RECRUITMENT_DATABASE', 'talent_recruitment') . '.trn_candidate_personal_access_token',
     ],
 

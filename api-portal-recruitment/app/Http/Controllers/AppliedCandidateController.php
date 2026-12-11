@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Enums\AppliedCandidateStatus;
 use App\Http\Requests\AppliedCandidateRequest;
 use App\Http\Requests\ToPoolRequest;
@@ -49,20 +51,24 @@ class AppliedCandidateController extends BaseController
 			})
 			->orderByDesc('created_at');
 
-		$page = $query->with(['reviewedByBiodata:nik,nama', 'rejectedByBiodata:nik,nama', 'alasanReject:kode,nama'])->paginate($this->perPage($request));
+		$page = $query->with(['alasanReject:kode,nama'])->paginate($this->perPage($request));
+		// full-api: the names from the HRIS API v1 (was the relations to hr_master.mst_biodata)
+		$names = HrisPeople::names($page->getCollection()->flatMap(fn($a) => [$a->reviewed_by, $a->rejected_by]));
 		$emails = $page->getCollection()->pluck('email')->filter()->map(fn($e) => strtolower(trim($e)))->unique()->all();
 		$applications = $emails ? TrnAppliedCandidateModel::whereIn(DB::raw('LOWER(TRIM(email))'), $emails)
 			->groupBy(DB::raw('LOWER(TRIM(email))'))->selectRaw('LOWER(TRIM(email)) AS e, COUNT(*) AS n')->pluck('n', 'e') : collect();
 		// a picked applicant is its own candidate: nothing to show
-		$page->getCollection()->transform(function ($applicant) use ($applications) {
+		$page->getCollection()->transform(function ($applicant) use ($applications, $names) {
 			$applicant->setAttribute('diproses_di',
 				TrnCandidateModel::where('kode_applied_candidate', $applicant->kode)->exists() ? null : CandidateElsewhere::of($applicant));
-			$applicant->setAttribute('reviewed_by_nama', $applicant->reviewedByBiodata?->nama);
-			$applicant->setAttribute('rejected_by_nama', $applicant->rejectedByBiodata?->nama);
+			$applicant->setAttribute('reviewed_by_nama', $names[$applicant->reviewed_by] ?? null);
+			$applicant->setAttribute('rejected_by_nama', $names[$applicant->rejected_by] ?? null);
+			// same key and shape as the eager-loaded relation rejectedByBiodata:nik,nama before
+			$applicant->setAttribute('rejected_by_biodata', isset($names[$applicant->rejected_by]) ? ['nik' => (string) $applicant->rejected_by, 'nama' => $names[$applicant->rejected_by]] : null);
 			$applicant->setAttribute('alasan_reject_nama', $applicant->alasanReject?->nama);
 			$applicant->setAttribute('lamaran_lain', max(0, (int) ($applications[strtolower(trim((string) $applicant->email))] ?? 1) - 1));
 
-			return $applicant->makeHidden('reviewedByBiodata');
+			return $applicant;
 		});
 
 		return $this->jsonPaginated($page);
@@ -87,8 +93,9 @@ class AppliedCandidateController extends BaseController
 		$changed = TrnAppliedCandidateModel::markReviewed($kodes, $this->nik($request), $data['reviewed'] ?? true);
 
 		return $this->jsonTrue([
-			'data' => TrnAppliedCandidateModel::whereIn('kode', $kodes)->with('reviewedByBiodata:nik,nama')->get(['kode', 'reviewed_at', 'reviewed_by'])
-				->map(fn($a) => ['kode' => $a->kode, 'reviewed_at' => $a->reviewed_at?->format('Y-m-d H:i:s'), 'reviewed_by' => $a->reviewed_by, 'reviewed_by_nama' => $a->reviewedByBiodata?->nama]),
+			'data' => TrnAppliedCandidateModel::whereIn('kode', $kodes)->get(['kode', 'reviewed_at', 'reviewed_by'])
+				->map(fn($a) => ['kode' => $a->kode, 'reviewed_at' => $a->reviewed_at?->format('Y-m-d H:i:s'), 'reviewed_by' => $a->reviewed_by,
+					'reviewed_by_nama' => HrisPeople::name($a->reviewed_by)]),
 			'changed' => $changed,
 			'message' => ($data['reviewed'] ?? true) ? 'Marked as reviewed.' : 'Marked as not reviewed.',
 		]);

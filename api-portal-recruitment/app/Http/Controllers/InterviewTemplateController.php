@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Http\Requests\InterviewTemplateRequest;
 use App\Models\MstInterviewTemplateModel;
 use App\Support\TalentRequest;
@@ -140,7 +142,7 @@ class InterviewTemplateController extends BaseController
 	/** [{nik, nama}] in the given order. */
 	private function people(array $niks): array
 	{
-		$names = $niks ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $niks)->pluck('nama', 'nik') : collect();
+		$names = $niks ? HrisPeople::names($niks) : [];
 
 		return array_map(fn($nik) => ['nik' => $nik, 'nama' => $names[$nik] ?? null], $niks);
 	}

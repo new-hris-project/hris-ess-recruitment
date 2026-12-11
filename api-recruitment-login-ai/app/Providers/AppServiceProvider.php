@@ -46,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
 		app()->instance('db_prefix', getenv('DB_PREFIX'));
 		app()->instance('db_default', getenv('DB_DATABASE'));
 		app()->instance('db_hr_master', getenv('DB_HR_MASTER_DATABASE') . '.');
+		// full-api: login accounts and tokens live in the access database (ACCESS_DB_DATABASE, hr_access_api), owned by api-users-new
+		app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access') . '.');
 		app()->instance('db_hr_transaksi', getenv('DB_HR_TRANSAKSI_DATABASE') . '.');
 		app()->instance('db_talent_acquisition', getenv('DB_DATABASE') . '.');
 		app()->instance('db_psikotes', getenv('DB_PSIKOTES_DATABASE') . '.');

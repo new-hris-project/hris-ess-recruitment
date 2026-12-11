@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Models\TrnInterviewFormReviewModel;
 use App\Models\TrnInterviewInterviewerModel;
 use App\Models\TrnInterviewModel;
@@ -94,8 +96,7 @@ class PublicInterviewReviewController extends BaseController
 		if ($response = $this->checkNik($request, $reviewer)) return $response;
 
 		$candidate = $interview->candidate;
-		$names = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')
-			->whereIn('nik', array_filter([$reviewer->nik, $filler?->nik]))->pluck('nama', 'nik');
+		$names = collect(HrisPeople::names(array_filter([$reviewer->nik, $filler?->nik])));
 		$rules = $filler?->aturan ?? [];
 		$submitted = (bool) $filler?->form_submitted_at;
 

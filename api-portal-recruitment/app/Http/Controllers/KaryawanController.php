@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Support\HrisPeople;
 
-/** Employees (hr_master.mst_biodata), read-only: a picker for "who is the user / hiring manager". */
+use Illuminate\Http\Request;
+
+/** Employees (HRIS API v1; was hr_master.mst_biodata), read-only: a picker for "who is the user / hiring manager". */
 class KaryawanController extends BaseController
 {
 	/**
@@ -17,15 +18,15 @@ class KaryawanController extends BaseController
 		$today = now(resolve('app_timezone'))->toDateString();
 		$limit = min(max((int) $request->query('limit', 100), 1), 500);
 
-		$rows = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')
-			->where(fn($q) => $q->whereNull('tanggal_resign')->orWhere('tanggal_resign', '>', $today))
-			->when($request->query('search'), fn($q, $search) => $q->where(fn($q) => $q
-				->where('nik', 'like', "%$search%")
-				->orWhere('nama', 'like', "%$search%")))
-			->orderBy('nama')
-			->orderBy('nik')
-			->limit($limit)
-			->get(['nik', 'nama', 'email_kantor']);
+		// full-api: the active employees of the HRIS API v1, filtered and sorted here as the SQL did (LIKE is case-insensitive)
+		$search = mb_strtolower(trim((string) $request->query('search', '')));
+		$rows = collect(HrisPeople::active())
+			->filter(fn($r) => HrisPeople::employed($r, $today))
+			->filter(fn($r) => $search === '' || str_contains(mb_strtolower($r->nik), $search) || str_contains(mb_strtolower($r->nama), $search))
+			->sortBy([['nama', 'asc'], ['nik', 'asc']])
+			->take($limit)
+			->map(fn($r) => (object) ['nik' => $r->nik, 'nama' => $r->nama, 'email_kantor' => $r->email_kantor])
+			->values();
 
 		return $this->jsonTrue(['data' => $rows->map(fn($row) => (array) $row)]);
 	}

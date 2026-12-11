@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Enums\CandidateAction;
 use App\Enums\OfferingProposalStatus;
 use App\Enums\OfferingStatus;
 use App\Enums\RecruitmentStep;
-use App\Models\BiodataModel;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnCnbProposalModel;
 use App\Models\TrnOfferingModel;
@@ -130,7 +131,7 @@ class OfferingController extends BaseController
 		$data = $offering->makeHidden('candidate')->toArray();
 		// the name of who sent each offering letter, not only the NIK (QA B54)
 		$senders = array_values(array_filter(array_unique(array_column($data['proposals'] ?? [], 'letter_sent_by'))));
-		$names = $senders ? BiodataModel::query()->whereIn('nik', $senders)->pluck('nama', 'nik') : collect();
+		$names = $senders ? HrisPeople::names($senders) : [];
 		foreach ($data['proposals'] ?? [] as $i => $p) {
 			$data['proposals'][$i]['letter_sent_by_nama'] = ($p['letter_sent_by'] ?? null) ? ($names[$p['letter_sent_by']] ?? null) : null;
 		}

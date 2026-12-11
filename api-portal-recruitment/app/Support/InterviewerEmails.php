@@ -45,8 +45,8 @@ class InterviewerEmails
 	{
 		if (!$niks) return [];
 
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $niks)
-			->get(['nik', 'nama', 'email_kantor'])->keyBy('nik')->all();
+		// full-api: from the HRIS API v1 (objects with nik, nama, email_kantor as before)
+		return HrisPeople::many($niks);
 	}
 
 	/** Sends one email. Throws when it may work on a later try; an address that can never work is only logged. */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use App\Enums\Gender;
 use App\Models\TrnCandidateFamilyModel;
 use Illuminate\Contracts\Validation\Validator;
@@ -22,7 +23,7 @@ class CandidateFamilyRequest extends ApiRequest
 			// set by the model for ayah/suami/ibu/istri; required for the other relations (see withValidator)
 			'jenis_kelamin' => ['nullable', Rule::enum(Gender::class)],
 			// HRIS requires it for the relations it takes; set by the model for suami/istri (see withValidator)
-			'kode_status_pernikahan' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_status_pernikahan', 'kode')->where('aktif', 1)],
+			'kode_status_pernikahan' => ['nullable', 'string', new HrisMasterExists('mst_status_pernikahan', ['aktif' => 1])],
 			'tanggal_lahir' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
 			'masih_hidup' => ['sometimes', 'boolean'],
 			'pekerjaan' => ['nullable', 'string', 'max:100'],

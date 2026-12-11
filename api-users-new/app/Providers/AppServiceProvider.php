@@ -40,8 +40,6 @@ class AppServiceProvider extends ServiceProvider
         app()->instance('company_group', getenv('COMPANY_GROUP'));
         app()->instance('db_prefix', getenv('DB_PREFIX'));
         app()->instance('db_default', getenv('DB_DATABASE'));
-        app()->instance('db_hr_master', getenv('DB_HR_MASTER_DATABASE').'.');
-        app()->instance('db_hr_transaksi', getenv('DB_HR_TRANSAKSI_DATABASE').'.');
         app()->instance('db_talent_acquisition', getenv('DB_DATABASE').'.');
         app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access').'.');
         app()->instance('PUSH_APP_ID', getenv('PUSH_APP_ID'));

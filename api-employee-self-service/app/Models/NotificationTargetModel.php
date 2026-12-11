@@ -21,6 +21,6 @@ class NotificationTargetModel extends ParentModel
 	public function __construct(array $attributes = [])
 	{
 		parent::__construct($attributes);
-		$this->table = $this->hr_mst . 'notification_target';
+		$this->table = $this->ess_trn . 'notification_target';
 	}
 }

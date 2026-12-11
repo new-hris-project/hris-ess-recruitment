@@ -47,6 +47,15 @@ return [
         'service_key' => (string) env('HRIS_ESS_SERVICE_KEY', ''),
     ],
 
+    // full-api: HRIS API v1 (employees, masters, org), key of api-ess. Feeds the HRIS copy (HRIS_CACHE_DATABASE) through
+    // php artisan hris:cache-sync; api-ess never reads the old hr_master / hr_transaksi / payroll databases.
+    'hris_api_v1' => [
+        'url' => rtrim((string) env('HRIS_API_V1_URL'), '/'),
+        'key' => (string) env('HRIS_API_V1_KEY', ''),
+        // secret of php artisan hris:api-webhook api-ess in HRIS; empty = POST /api/hris/webhook answers 404
+        'webhook_secret' => (string) env('HRIS_WEBHOOK_SECRET', ''),
+    ],
+
     // Secret for the /cron routes (header X-Cron-Secret). Empty = the routes answer 404.
     'cron' => [
         'secret' => (string) env('CRON_SECRET', ''),

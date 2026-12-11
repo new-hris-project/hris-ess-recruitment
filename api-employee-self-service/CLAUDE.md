@@ -112,3 +112,7 @@ Every POST/PUT/PATCH/DELETE (plus API exports and login) is logged automatically
 - Only a new kind of token (not from api-users-new, api-recruitment-login or api-psikotes) needs a resolver in
   `app/Audit/AuditActor.php`. Routes that must not be logged go in `config('audit.except')`.
 - Full description: api-hris `docs/audit-trail.md`.
+
+## Keputusan production lokal vs publik (11-12-2026, wajib dibaca)
+
+Web HRIS = lokal (kantor); mobile ESS, web-career, web psikotes = publik. **API untuk aplikasi publik dibuat di API aplikasinya sendiri** (mobile ESS → api-employee-self-service, web-career → api-portal-recruitment + api-recruitment-login, psikotes → api-psikotes), bukan di hris-backend. hris-backend hanya menyediakan data HRIS umum lewat API v1 (`/hris-api/v1`); logika khusus aplikasi ada di sini. Data HRIS diambil lewat salinan sendiri (webhook + sync) atau API HRIS saat dibutuhkan, **tidak pernah** dari database HRIS / database lama. Jaringan: hanya API HRIS yang dibuka ke IP server publik (pilihan 1). Detail: `hris-backend/CLAUDE.md` bagian 1.

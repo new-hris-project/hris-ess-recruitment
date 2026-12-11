@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\HrisMasterExists;
 use App\Enums\CandidateAction;
 use App\Enums\CandidateForm;
 use App\Enums\StepProgress;
@@ -74,10 +75,10 @@ class PortalProcessController extends BaseController
 			'nama_depan' => ['sometimes', 'string', 'max:100'],
 			'nama_belakang' => ['nullable', 'string', 'max:100'],
 			'no_hp' => ['sometimes', 'string', 'max:20'],
-			'kode_domisili' => ['sometimes', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			'kode_domisili' => ['sometimes', 'string', new HrisMasterExists('mst_provinsi')],
 			'is_fresh_graduate' => ['sometimes', 'boolean'],
 			'tahun_pengalaman' => ['sometimes', 'numeric', 'min:0', 'max:999.9'],
-			'kode_posisi' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_posisi', 'kode')],
+			'kode_posisi' => ['nullable', 'string', new HrisMasterExists('mst_posisi')],
 		]);
 		if ($validator->fails()) return $this->jsonFalse(['message' => 'Form validation failed.', 'data' => $validator->errors()->getMessages()]);
 

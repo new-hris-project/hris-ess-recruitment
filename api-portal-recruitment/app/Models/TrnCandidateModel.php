@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HrisMasters;
 use App\Enums\CandidateAction;
 use App\Enums\CandidateForm;
 use App\Enums\CandidateStage;
@@ -581,7 +582,7 @@ class TrnCandidateModel extends ParentModel
 	{
 		$kode = $this->detail?->kode_status_pernikahan;
 		if (!$kode) return false;
-		$nama = \Illuminate\Support\Facades\DB::connection('hr_master_2026')->table('mst_status_pernikahan')->where('kode', $kode)->value('nama');
+		$nama = \App\Support\HrisMasters::value('mst_status_pernikahan', $kode);
 
 		return strcasecmp(trim((string) $nama), 'Nikah') === 0;
 	}
@@ -804,23 +805,5 @@ class TrnCandidateModel extends ParentModel
 		return $this->belongsTo(MstAlasanModel::class, 'kode_alasan_withdraw', 'kode');
 	}
 
-	public function provinsi(): BelongsTo
-	{
-		return $this->belongsTo(ProvinsiModel::class, 'kode_domisili', 'kode');
-	}
 
-	public function posisi(): BelongsTo
-	{
-		return $this->belongsTo(PosisiModel::class, 'kode_posisi', 'kode');
-	}
-
-	public function createdByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'created_by', 'nik');
-	}
-
-	public function updatedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'updated_by', 'nik');
-	}
 }

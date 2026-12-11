@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
+use App\Rules\HrisEmployeeExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -14,17 +16,16 @@ class OfferingProposalRequest extends ApiRequest
 
 	public function rules(): array
 	{
-		$hrMaster = 'hr_master_2026.';
 		$money = ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999999'];
 
 		return [
-			'kode_perusahaan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_perusahaan', 'kode')->where('aktif', 1)],
-			'kode_posisi' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_posisi', 'kode')],
-			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_tingkat_jabatan', 'kode')->where('aktif', 1)],
-			'kode_tipe_karyawan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_tipe_karyawan', 'kode')->where('aktif', 1)],
+			'kode_perusahaan' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_perusahaan', ['aktif' => 1])],
+			'kode_posisi' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_posisi')],
+			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_tingkat_jabatan', ['aktif' => 1])],
+			'kode_tipe_karyawan' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_tipe_karyawan', ['aktif' => 1])],
 			'durasi_kontrak_bulan' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:120'],
-			'kode_lokasi' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_lokasi', 'kode')->where('aktif', 1)],
-			'nik_atasan' => ['sometimes', 'nullable', 'string', Rule::exists($hrMaster . 'mst_biodata', 'nik')],
+			'kode_lokasi' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_lokasi', ['aktif' => 1])],
+			'nik_atasan' => ['sometimes', 'nullable', 'string', new HrisEmployeeExists()],
 			'tanggal_bergabung' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
 			'gaji_pokok' => $money,
 			'tunjangan_prestasi' => $money,

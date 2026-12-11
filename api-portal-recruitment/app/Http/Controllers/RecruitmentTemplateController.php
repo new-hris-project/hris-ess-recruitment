@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Enums\RecruitmentStatus;
 use App\Enums\RecruitmentStep;
 use App\Enums\ScreeningReviewStatus;
@@ -192,7 +194,7 @@ class RecruitmentTemplateController extends BaseController
 	{
 		$ptk = $template->ptkCount();
 		$recruiters = $template->recruiters()->pluck('nik')->all();
-		$names = $recruiters ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $recruiters)->pluck('nama', 'nik') : collect();
+		$names = $recruiters ? collect(HrisPeople::names($recruiters)) : collect();
 
 		return [
 			'kode' => $template->kode,

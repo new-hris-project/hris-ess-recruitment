@@ -64,6 +64,7 @@ class TalentRequestController extends BaseController
 			->paginate($this->perPage($request));
 
 		$items = collect($page->items());
+		TalentRequest::warmNames($items);
 		$approvers = TalentRequest::approversOf($items->pluck('kode')->all());
 		$counts = TalentRequest::counts($items->pluck('kode')->all());
 		$sla = PtkSla::of($items);
@@ -440,16 +441,15 @@ class TalentRequestController extends BaseController
 	{
 		if (!TalentRequest::find($kode)) return $this->jsonFalse('PTK not found.', 404);
 
-		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
 		$rows = DB::table((new TrnTalentRequestHistoryModel)->getTable() . ' as h')
-			->leftJoin($hrMaster . 'mst_biodata as b', 'b.nik', '=', 'h.nik')
 			->where('h.kode_talent_request', $kode)
 			->orderByDesc('h.created_at')->orderByDesc('h.id')
-			->get(['h.id', 'h.kolom', 'h.dari', 'h.ke', 'h.nik', 'b.nama', 'h.created_at']);
+			->get(['h.id', 'h.kolom', 'h.dari', 'h.ke', 'h.nik', 'h.created_at']);
+		$names = \App\Support\HrisPeople::names($rows->pluck('nik')->filter()->all());
 
 		return $this->jsonTrue(['data' => $rows->map(fn($r) => [
 			'id' => $r->id, 'kolom' => $r->kolom, 'dari' => $r->dari, 'ke' => $r->ke,
-			'oleh' => $r->nik === null ? null : ['nik' => $r->nik, 'nama' => $r->nama],
+			'oleh' => $r->nik === null ? null : ['nik' => $r->nik, 'nama' => $names[$r->nik] ?? null],
 			'created_at' => $r->created_at,
 		])->values()]);
 	}

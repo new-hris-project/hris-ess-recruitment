@@ -18,6 +18,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('reminders:pending-approvals')->dailyAt('01:00')->withoutOverlapping();
 
         // Door attendance from ZKBioSecurity; off until ESS_DOOR_SYNC_ENABLED=true.
+        // full-api: HRIS copy (HRIS_CACHE_DATABASE) from the HRIS API v1; changed employees every 10 minutes, all of it nightly
+        if (env('HRIS_CACHE_DATABASE')) {
+            $schedule->command('hris:cache-sync')->everyTenMinutes()->withoutOverlapping();
+            $schedule->command('hris:cache-sync --full')->dailyAt('02:30')->withoutOverlapping();
+        }
         $schedule->command('door:sync')->everyMinute()->withoutOverlapping()
             ->when(fn() => config('ess.door.enabled'));
     }

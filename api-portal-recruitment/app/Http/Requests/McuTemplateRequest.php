@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -24,7 +25,7 @@ class McuTemplateRequest extends ApiRequest
 			'ptk' => ['sometimes', 'array'],
 			'ptk.*' => ['string', 'distinct', Rule::exists('talent_recruitment.trn_talent_request', 'kode')],
 			'recruiters' => ['sometimes', 'array'],
-			'recruiters.*' => ['string', 'distinct', Rule::exists('hr_master_2026.mst_biodata', 'nik')],
+			'recruiters.*' => ['string', 'distinct', new HrisEmployeeExists()],
 			'copy_from' => $this->isCreate()
 				? ['nullable', 'integer', Rule::exists('talent_recruitment.mst_mcu_template', 'id')]
 				: ['prohibited'],

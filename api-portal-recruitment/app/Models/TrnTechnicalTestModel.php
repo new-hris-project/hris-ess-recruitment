@@ -73,8 +73,4 @@ class TrnTechnicalTestModel extends ParentModel
 		return $this->belongsTo(TrnCandidateModel::class, 'kode_candidate', 'kode');
 	}
 
-	public function assessor(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'nik_assessor', 'nik');
-	}
 }

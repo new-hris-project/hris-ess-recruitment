@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
 use App\Support\CandidateAddress;
@@ -30,12 +31,12 @@ class CandidateDetailRequest extends ApiRequest
 		return [
 			// A. General information
 			'jenis_kelamin' => ['nullable', Rule::enum(Gender::class)],
-			'kewarganegaraan' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_negara', 'kode')],
-			'tempat_lahir' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_kota', 'kode')],
+			'kewarganegaraan' => ['nullable', 'string', new HrisMasterExists('mst_negara')],
+			'tempat_lahir' => ['nullable', 'string', new HrisMasterExists('mst_kota')],
 			'tempat_lahir_lainnya' => ['nullable', 'string', 'max:100'],
 			'tanggal_lahir' => ['nullable', 'date_format:Y-m-d', 'before:today'],
-			'kode_status_pernikahan' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_status_pernikahan', 'kode')],
-			'kode_agama' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_agama', 'kode')],
+			'kode_status_pernikahan' => ['nullable', 'string', new HrisMasterExists('mst_status_pernikahan')],
+			'kode_agama' => ['nullable', 'string', new HrisMasterExists('mst_agama')],
 			'alamat_saat_ini' => ['nullable', 'string', 'max:1000'],
 			// for HRIS: is the KTP address the current one? If not, it is required (with what is stored, see withValidator)
 			'alamat_ktp_sama' => ['sometimes', 'nullable', 'boolean'],
@@ -49,10 +50,10 @@ class CandidateDetailRequest extends ApiRequest
 
 			// C. Last formal education
 			'jenjang' => ['nullable', Rule::enum(EducationLevel::class)],
-			'kode_institusi_pendidikan' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_institusi_pendidikan', 'kode')],
+			'kode_institusi_pendidikan' => ['nullable', 'string', new HrisMasterExists('mst_institusi_pendidikan')],
 			'institusi_pendidikan_lainnya' => ['nullable', 'string', 'max:150'],
 			// mst_jurusan_pendidikan also holds certifications (C... codes); only majors (E... codes) are valid here
-			'kode_jurusan_pendidikan' => ['nullable', 'string', 'starts_with:E', Rule::exists('hr_master_2026.mst_jurusan_pendidikan', 'kode')],
+			'kode_jurusan_pendidikan' => ['nullable', 'string', 'starts_with:E', new HrisMasterExists('mst_jurusan_pendidikan')],
 			'jurusan_pendidikan_lainnya' => ['nullable', 'string', 'max:150'],
 			'tahun_mulai' => ['nullable', 'integer', 'between:1901,2155'],
 			'tahun_selesai' => ['nullable', 'integer', 'between:1901,2155', 'gte:tahun_mulai'],
@@ -125,12 +126,12 @@ class CandidateDetailRequest extends ApiRequest
 		return [
 			"kode_kecamatan_$kind" => ['nullable', 'string', Rule::exists('hr_master_2026.mst_kecamatan', 'kode')],
 			"kecamatan_{$kind}_lainnya" => ['nullable', 'string', 'max:100'],
-			"kode_kota_$kind" => ['nullable', 'string', Rule::exists('hr_master_2026.mst_kota', 'kode')],
+			"kode_kota_$kind" => ['nullable', 'string', new HrisMasterExists('mst_kota')],
 			"kota_{$kind}_lainnya" => ['nullable', 'string', 'max:100'],
-			"kode_provinsi_$kind" => ['nullable', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			"kode_provinsi_$kind" => ['nullable', 'string', new HrisMasterExists('mst_provinsi')],
 			"provinsi_{$kind}_lainnya" => ['nullable', 'string', 'max:100'],
 			"kode_pos_$kind" => ['nullable', 'string', 'max:10'],
-			"kode_negara_$kind" => ['nullable', 'string', Rule::exists('hr_master_2026.mst_negara', 'kode')],
+			"kode_negara_$kind" => ['nullable', 'string', new HrisMasterExists('mst_negara')],
 		];
 	}
 

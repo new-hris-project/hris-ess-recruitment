@@ -219,8 +219,4 @@ class TrnInterviewInterviewerModel extends ParentModel
 		return $this->belongsTo(TrnInterviewModel::class, 'kode_interview', 'id');
 	}
 
-	public function biodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'nik', 'nik');
-	}
 }

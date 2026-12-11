@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
-
 /**
  * Salary by Criteria of a candidate, as api-hris KriteriaGajiModel::upah_by_kriteria matches it for a new employee (flag
  * is_new_employee, nothing before the change): only active headers marked is_new_employee and in force on the date; a header of type
@@ -12,20 +10,27 @@ use Illuminate\Support\Facades\DB;
  * (`;` joined), each part either the candidate's value or the wildcard (NULL), and per header only the matches with the fewest (NULL)
  * parts count. jumlah_penerima_bpc needs the family of an NIK, which a candidate has not, so such a header does not apply.
  *
- * The attributes come from the candidate and the PTK (CnbProposalGenerator::generate); kode_lokasi_grup and kode_tipe_lokasi are read
- * from the physical location and kode_unit_bisnis from the company, as api-hris does.
+ * The attributes come from the candidate and the PTK (CnbProposalGenerator::generate).
+ *
+ * full-api (12-12-2026): values() asks HRIS (API v1 POST payroll/criteria-amounts, scope payroll.criteria): HRIS matches its Salary by
+ * Criteria for a job that is not an employee yet with the rule of its payroll and New Employee (the row with the most own values;
+ * Paid from Salary Decision = not for a new hire), so the C&B proposal shows what HRIS will pay. The pure functions below (the old
+ * api-hris matching) stay for their tests; they no longer read payroll_2026.
  */
 class SalaryCriteria
 {
 	public const NILAI_NULL = '(NULL)';
 
+	/** full-api: the criteria HRIS names (API v1 payroll/criteria-amounts, matched) => the old input names of the sheet's label */
+	private const INPUTS = [
+		'company' => 'kode_perusahaan', 'location' => 'kode_lokasi_fisik', 'payroll_location' => 'kode_lokasi_payroll', 'department' => 'kode_department',
+		'title' => 'kode_posisi', 'level' => 'kode_tingkat_jabatan', 'type' => 'kode_tipe_karyawan', 'grade' => 'golongan',
+		'location_group' => 'kode_lokasi_grup', 'payroll_location_group' => 'kode_lokasi_grup', 'location_type' => 'kode_tipe_lokasi',
+		'business_unit' => 'kode_unit_bisnis',
+	];
+
 	/** Employee type of an acting employee: every header reads the attributes after the change (api-hris TIPE_ACTING). */
 	private const TIPE_ACTING = 'ACT';
-
-	private static function table(string $db, string $name): string
-	{
-		return resolve('db_prefix') . resolve($db) . $name;
-	}
 
 	/**
 	 * [kode => {jumlah (the matches added up), kriteria: [{input, nilai}] (the parts of the match that are not (NULL)), prorate}] for the
@@ -37,35 +42,24 @@ class SalaryCriteria
 	public static function values(array $codes, array $input, string $date): array
 	{
 		if (!$codes) return [];
-		$input = self::withLocationAndUnit($input);
-
-		$headers = DB::table(self::table('db_payroll', 'mst_kriteria_gaji'))
-			->whereIn('kode_komponen_gaji', $codes)->where('aktif', 1)->where('is_new_employee', 1)
-			->where('tanggal_awal', '<=', $date)
-			->where(fn($q) => $q->whereNull('tanggal_akhir')->orWhere('tanggal_akhir', '>=', $date))
-			->orderBy('id')->get()
-			->map(fn($h): array => [
-				'id' => $h->id, 'kode' => $h->kode_komponen_gaji, 'tabel_referensi' => $h->tabel_referensi,
-				'input_referensi' => $h->input_referensi, 'type' => $h->type ?? 'after', 'prorate' => (bool) $h->prorate,
-			])->all();
-
-		$plans = [];
-		foreach ($headers as $header) {
-			$plan = self::plan($header, $input, fn(string $kode): ?string => self::provinceOf($kode));
-			if ($plan !== null) $plans[$header['id']] = [...$plan, 'header' => $header];
+		$s = fn(string $k): ?string => filled($input[$k] ?? null) ? (string) $input[$k] : null;
+		$res = HrisApi::post('payroll/criteria-amounts', [
+			'date' => $date, 'salary_items' => array_values(array_unique(array_map('strval', $codes))),
+			'job' => ['company_code' => $s('kode_perusahaan'), 'location_code' => $s('kode_lokasi_fisik'), 'payroll_location_code' => $s('kode_lokasi_payroll'),
+				'department_code' => $s('kode_department'), 'job_title_code' => $s('kode_posisi'), 'job_level_code' => $s('kode_tingkat_jabatan'),
+				'employee_type_code' => $s('kode_tipe_karyawan'), 'point_of_hire' => $s('kode_provinsi')],
+		]);
+		$out = [];
+		foreach ($res['data']['items'] ?? [] as $item) {
+			$kriteria = [];
+			foreach ($item['matched'] ?? [] as $m) {
+				$part = ['input' => self::INPUTS[$m['criterion']] ?? $m['criterion'], 'nilai' => (string) $m['value']];
+				if (!in_array($part, $kriteria, true)) $kriteria[] = $part;
+			}
+			$out[(string) $item['code']] = ['jumlah' => (float) $item['amount'], 'kriteria' => $kriteria, 'prorate' => (bool) ($item['prorate'] ?? false)];
 		}
-		if (!$plans) return [];
 
-		$details = DB::table(self::table('db_payroll', 'mst_kriteria_gaji_detail'))->where('aktif', 1)
-			->where(function ($q) use ($plans) {
-				foreach ($plans as $id => $plan) {
-					$q->orWhere(fn($q) => $q->where('id_kriteria_gaji', $id)->whereIn('nilai', array_keys($plan['candidates'])));
-				}
-			})
-			->orderBy('id_kriteria_gaji')->orderBy('id')->get(['id_kriteria_gaji', 'nilai', 'upah'])
-			->map(fn($d): array => ['id_kriteria_gaji' => $d->id_kriteria_gaji, 'nilai' => $d->nilai, 'upah' => (float) $d->upah])->all();
-
-		return self::pick($plans, $details);
+		return $out;
 	}
 
 	/**
@@ -207,35 +201,5 @@ class SalaryCriteria
 	public static function split(?string $value): array
 	{
 		return array_values(array_filter(array_map('trim', explode(';', $value ?? '')), fn($part) => $part !== ''));
-	}
-
-	/** The province of a location (mst_lokasi.kode_kota > mst_kota.kode_provinsi), null when not found. */
-	private static function provinceOf(string $kodeLokasi): ?string
-	{
-		static $cache = [];
-		if (array_key_exists($kodeLokasi, $cache)) return $cache[$kodeLokasi];
-
-		return $cache[$kodeLokasi] = DB::table(self::table('db_hr_master', 'mst_lokasi') . ' as l')
-			->join(self::table('db_hr_master', 'mst_kota') . ' as k', 'k.kode', '=', 'l.kode_kota')
-			->where('l.kode', $kodeLokasi)->value('k.kode_provinsi');
-	}
-
-	/** kode_lokasi_grup and kode_tipe_lokasi of the physical location and kode_unit_bisnis of the company, unless already given. */
-	private static function withLocationAndUnit(array $input): array
-	{
-		$fisik = trim((string) ($input['kode_lokasi_fisik'] ?? ''));
-		if ($fisik !== '' && (!filled($input['kode_lokasi_grup'] ?? null) || !filled($input['kode_tipe_lokasi'] ?? null))) {
-			$lokasi = DB::table(self::table('db_hr_master', 'mst_lokasi'))->where('kode', $fisik)->first(['kode_lokasi_grup', 'kode_tipe_lokasi']);
-			$input['kode_lokasi_grup'] = filled($input['kode_lokasi_grup'] ?? null) ? $input['kode_lokasi_grup'] : $lokasi?->kode_lokasi_grup;
-			$input['kode_tipe_lokasi'] = filled($input['kode_tipe_lokasi'] ?? null) ? $input['kode_tipe_lokasi'] : $lokasi?->kode_tipe_lokasi;
-		}
-		$company = trim((string) ($input['kode_perusahaan'] ?? ''));
-		if ($company !== '' && !filled($input['kode_unit_bisnis'] ?? null)) {
-			$input['kode_unit_bisnis'] = DB::table(self::table('db_hr_master', 'mst_perusahaan') . ' as p')
-				->join(self::table('db_hr_master', 'mst_grup_bisnis') . ' as g', 'g.kode', '=', 'p.kode_grup_bisnis')
-				->where('p.kode', $company)->value('g.kode_unit_bisnis');
-		}
-
-		return $input;
 	}
 }

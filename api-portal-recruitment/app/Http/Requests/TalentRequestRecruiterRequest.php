@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use App\Support\OfferingRoles;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -13,11 +14,9 @@ class TalentRequestRecruiterRequest extends ApiRequest
 
 	public function rules(): array
 	{
-		$today = now(resolve('app_timezone'))->toDateString();
-
 		return [
 			'nik_recruiter' => ['required', 'string', 'max:10',
-				Rule::exists('hr_master_2026.mst_biodata', 'nik')->where(fn($q) => $q->whereNull('tanggal_resign')->orWhere('tanggal_resign', '>', $today))],
+				new HrisEmployeeExists(true)],
 		];
 	}
 

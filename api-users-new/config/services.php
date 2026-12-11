@@ -31,4 +31,12 @@ return [
         ],
     ],
 
+    // full-api: HRIS API v1 (employees, masters), one key per application
+    'hris_api_v1' => [
+        'url' => env('HRIS_API_V1_URL'),
+        'key' => env('HRIS_API_V1_KEY'),
+        // signing secret of the webhook HRIS sends here (php artisan hris:api-webhook api-users-new --url=.../api/hris/webhook)
+        'webhook_secret' => env('HRIS_WEBHOOK_SECRET'),
+    ],
+
 ];

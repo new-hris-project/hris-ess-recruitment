@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Enums\CandidateForm;
 use App\Support\CandidateFiles;
 use App\Enums\OfferingAction;
@@ -140,8 +141,7 @@ class OfferingProposalController extends BaseController
 		if ($response = $this->guard($offeringProposal, $nik, 'cnb', [OfferingProposalStatus::Draft])) return $response;
 
 		$missing = array_values(array_filter(self::REQUIRED_ON_SUBMIT, fn($field) => $offeringProposal->$field === null));
-		$months = $offeringProposal->kode_tipe_karyawan ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan')
-			->where('kode', $offeringProposal->kode_tipe_karyawan)->value('bulan') : 0;
+		$months = $offeringProposal->kode_tipe_karyawan ? (int) HrisMasters::value('mst_tipe_karyawan', $offeringProposal->kode_tipe_karyawan, 'bulan') : 0;
 		if ($months > 0 && $offeringProposal->durasi_kontrak_bulan === null) $missing[] = 'durasi_kontrak_bulan';
 		// the offer goes with the candidate's newest C&B proposal, which must be saved and calculated
 		$cnb = TrnCnbProposalModel::latestOf($offeringProposal->offering->kode_candidate);

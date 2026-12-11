@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Models\TrnOnboardingModel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -65,9 +66,7 @@ class ContractLetterController extends BaseController
 			->orderByDesc('tanggal_surat')->orderByDesc('id')->get();
 		$terms = $onboardings->mapWithKeys(fn(TrnOnboardingModel $o) => [$o->id => $o->terms()]);
 
-		$prefix = resolve('db_prefix') . resolve('db_hr_master');
-		$names = fn(string $table, string $field) => DB::table($prefix . $table)
-			->whereIn('kode', $terms->pluck($field)->filter()->unique()->values())->pluck('nama', 'kode');
+		$names = fn(string $table, string $field) => collect(HrisMasters::pluck($table, $terms->pluck($field)->filter()->unique()->values()));
 		$companies = $names('mst_perusahaan', 'kode_perusahaan');
 		$positions = $names('mst_posisi', 'kode_posisi');
 		$levels = $names('mst_tingkat_jabatan', 'kode_tingkat_jabatan');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use App\Enums\InterviewStatus;
 use App\Http\Requests\Concerns\ValidatesInterviewPlace;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,7 @@ class InterviewRequest extends ApiRequest
 			'lokasi' => ['nullable', 'string', 'max:255'],
 			'link' => ['nullable', 'url', 'max:255'],
 			'users' => [$this->isCreate() ? 'required' : 'sometimes', 'array', 'min:1', 'max:20'],
-			'users.*' => ['required', 'string', 'max:10', 'distinct', Rule::exists('hr_master_2026.mst_biodata', 'nik')],
+			'users.*' => ['required', 'string', 'max:10', 'distinct', new HrisEmployeeExists()],
 			// who fills and who approves the user report: optional here, set later with PUT /interviews/{id}/form-roles (UAT 2026-11-30)
 			'pengisi_form' => ['sometimes', 'nullable', 'string', 'in:' . implode(',', (array) $this->input('users', []))],
 			'penyetuju' => ['sometimes', 'nullable', 'string', 'in:' . implode(',', (array) $this->input('users', [])), 'different:pengisi_form'],

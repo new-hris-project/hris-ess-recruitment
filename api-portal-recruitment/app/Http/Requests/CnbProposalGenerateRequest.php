@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -18,9 +19,9 @@ class CnbProposalGenerateRequest extends ApiRequest
 			// the header is the candidate's (picked on the offering page); a value sent here is replaced by it
 			'tanggal_berlaku' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
 			'kode_template_gaji' => ['sometimes', 'nullable', 'string', 'max:10'],
-			'kode_perusahaan' => ['sometimes', 'nullable', 'string', 'max:5', Rule::exists('hr_master_2026.mst_perusahaan', 'kode')->where('aktif', 1)],
+			'kode_perusahaan' => ['sometimes', 'nullable', 'string', 'max:5', new HrisMasterExists('mst_perusahaan', ['aktif' => 1])],
 			'kode_lokasi_payroll' => ['sometimes', 'nullable', 'string', 'max:30'],
-			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', 'max:10', Rule::exists('hr_master_2026.mst_tingkat_jabatan', 'kode')->where('aktif', 1)],
+			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', 'max:10', new HrisMasterExists('mst_tingkat_jabatan', ['aktif' => 1])],
 			'proposal' => ['sometimes', 'array'],
 			'proposal.*.kode_komponen_gaji' => ['required', 'string', 'max:5', 'distinct'],
 			'proposal.*.jumlah' => ['required', 'numeric', 'between:-9999999999999,9999999999999'],

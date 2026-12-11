@@ -24,7 +24,7 @@ class TraineeInterviewRequest extends FormRequest
 	public function __construct()
 	{
 		$this->base = new BaseController;
-		$this->users = resolve('db_hr_master').'users';
+		$this->users = resolve('db_prefix') . resolve('db_access') . 'users';
 		$this->trainee = resolve('db_talent_acquisition') . 'trainee';
 
 		$this->trainee_interview = resolve('db_prefix') . resolve('db_talent_acquisition') . 'trainee_interview';

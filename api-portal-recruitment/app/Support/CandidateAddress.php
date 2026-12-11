@@ -77,7 +77,7 @@ final class CandidateAddress
 	public static function errors(array $v, string $kind): array
 	{
 		$master = resolve('db_prefix') . resolve('db_hr_master');
-		$parent = fn(string $table, string $column, ?string $kode) => DB::table($master . $table)->where('kode', $kode)->value($column);
+		$parent = fn(string $table, string $column, ?string $kode) => HrisMasters::any($table, $kode, $column);
 		$negara = $v["kode_negara_$kind"] ?? null;
 		$provinsi = $v["kode_provinsi_$kind"] ?? null;
 		$kota = $v["kode_kota_$kind"] ?? null;
@@ -125,7 +125,7 @@ final class CandidateAddress
 		$master = resolve('db_prefix') . resolve('db_hr_master');
 		// lists (Candidate Database) join many addresses: each master name is read once per request
 		$name = fn(string $table, ?string $kode) => filled($kode)
-			? (self::$names[$table][$kode] ??= DB::table($master . $table)->where('kode', $kode)->value('nama'))
+			? (self::$names[$table][$kode] ??= HrisMasters::any($table, $kode))
 			: null;
 		return [
 			'kecamatan' => $name('mst_kecamatan', $detail->{"kode_kecamatan_$kind"}) ?? $detail->{"kecamatan_{$kind}_lainnya"},

@@ -337,7 +337,7 @@ class HrisTransfer
 	{
 		if ($start === null || blank($type)) return null;
 		if ($type === 'PMN') $months = $probation;
-		elseif (!$months) $months = (int) DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan')->where('kode', $type)->value('bulan');
+		elseif (!$months) $months = (int) HrisMasters::value('mst_tipe_karyawan', $type, 'bulan');
 
 		return $months > 0 ? $start->copy()->addMonthsNoOverflow($months)->subDay()->format('Y-m-d') : self::NO_END;
 	}
@@ -348,8 +348,8 @@ class HrisTransfer
 	 */
 	private static function byCutoff(\Carbon\Carbon $start, array &$missing): ?string
 	{
-		$cutoff = DB::table(resolve('db_prefix') . resolve('db_payroll') . 'trn_cutoff_period')
-			->whereYear('date', $start->year)->whereMonth('date', $start->month)->value('date');
+		// full-api: the cut-off of the HRIS Payroll Policy (API v1 payroll/cutoff: the last join date still paid in the month)
+		$cutoff = HrisApi::get('payroll/cutoff', ['month' => $start->format('Y-m')])['data']['cutoff_date'] ?? null;
 		if ($cutoff === null) {
 			$missing[] = 'payroll cutoff for ' . $start->format('Y-m') . ' (set it in HRIS)';
 			return null;
@@ -408,14 +408,9 @@ class HrisTransfer
 			return ['rows' => [], 'dilewati' => [['bagian' => 'salary', 'alasan' => 'No C&B proposal or no salary template on it: HR completes the salary in HRIS.']]];
 		}
 
-		$payroll = resolve('db_prefix') . resolve('db_payroll');
+		// full-api: the template's components and their C&B type from the HRIS API v1 (PayrollRates)
 		/** @var array<int, string> $allowed */
-		$allowed = DB::table($payroll . 'mst_template_gaji_detail as d')
-			->join($payroll . 'mst_komponen_gaji as k', 'k.kode', '=', 'd.kode_komponen_gaji')
-			->where('d.kode_template_gaji', $template)
-			->whereIn('k.type', ['Individual', 'Editable'])
-			->pluck('d.kode_komponen_gaji')
-			->all();
+		$allowed = array_column(array_filter(PayrollRates::templateComponents($template), fn(array $c) => in_array($c['type'], ['Individual', 'Editable'], true)), 'kode');
 
 		$rows = [];
 		$dilewati = [];

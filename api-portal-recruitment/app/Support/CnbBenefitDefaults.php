@@ -32,7 +32,7 @@ class CnbBenefitDefaults
 	{
 		$date = $header['tanggal_berlaku'] ?? now(resolve('app_timezone'))->format('Y-m-d');
 		$group = $header['kode_tingkat_jabatan']
-			? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('kode', $header['kode_tingkat_jabatan'])->value('kode_grup_tingkat_jabatan')
+			? HrisMasters::value('mst_tingkat_jabatan', $header['kode_tingkat_jabatan'], 'kode_grup_tingkat_jabatan')
 			: null;
 
 		$medical = self::medical($candidate, $group, $date);
@@ -72,7 +72,7 @@ class CnbBenefitDefaults
 	{
 		$date = $header['tanggal_berlaku'] ?? now(resolve('app_timezone'))->format('Y-m-d');
 		$group = $header['kode_tingkat_jabatan']
-			? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tingkat_jabatan')->where('kode', $header['kode_tingkat_jabatan'])->value('kode_grup_tingkat_jabatan')
+			? HrisMasters::value('mst_tingkat_jabatan', $header['kode_tingkat_jabatan'], 'kode_grup_tingkat_jabatan')
 			: null;
 		$medical = self::medical($candidate, $group, $date);
 		if (!$medical['detail']) return [];

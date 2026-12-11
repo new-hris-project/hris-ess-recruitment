@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisApi;
+
 use App\Mail\ESSEmail;
 use App\Models\User;
 use Carbon\Carbon;
@@ -34,15 +36,21 @@ class UserController extends BaseController
     /** Resets the password of $target_nik and emails the temporary one. $by = NIK doing it (null = forgot password, no token). */
     private function reset_for($target_nik, $by)
     {
-        $user = User::with('biodata')->where('nik', $target_nik)->first();
+        $user = User::where('nik', $target_nik)->first();
         if (!isset($user)) {
             $res["message"] = "User not found";
             $this->jsonFalse($res);
         }
 
-        $biodata = $user->biodata;
-        $address = $biodata->email_kantor ?? null;
-        if (empty($address)) $address = $biodata->email_pribadi ?? null;
+        // full-api: name and email from the HRIS API v1 (before: hr_master_2026.mst_biodata)
+        try {
+            $employee = HrisApi::employee((string) $user->nik);
+        } catch (\RuntimeException $e) {
+            $res["message"] = "HRIS is not available, please try again later";
+            return $this->jsonFalse($res);
+        }
+        $address = $employee['office_email'] ?? null;
+        if (empty($address)) $address = $employee['personal_email'] ?? null;
         if (empty($address)) {
             $res["message"] = "No email registered, please contact HR";
             $this->jsonFalse($res);
@@ -60,12 +68,12 @@ class UserController extends BaseController
         $user->updated_by = $by ?? $user->nik; // forgot password: belum login, tanpa token
         $user->save();
 
-        $employee_nik = $biodata->nik;
+        $employee_nik = (string) $user->nik;
         try {
             Mail::to($address)->send(new ESSEmail(
                 body: 'Your password has been reset. Please change it after logging in.',
                 subjectLine: 'Reset Password',
-                recipientName: $biodata->nama_lengkap,
+                recipientName: $employee['full_name'] ?? null,
                 details: ['NIK' => $employee_nik, 'Username' => $employee_nik, 'Email' => $address, 'Temporary Password' => $new_password],
             ));
         } catch (\Throwable $e) {

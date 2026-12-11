@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BiodataModel;
-use App\Models\TrnTerminasiModel;
 use App\Support\Access;
+use App\Support\HrisApi;
+use App\Support\LoginProfile;
 use Illuminate\Support\Facades\Log;
 use App\Models\PersonalAccessTokenModel;
 use App\Models\User;
@@ -46,16 +46,23 @@ class LoginController extends BaseController
             $this->jsonFalse($res);
         }
 
-        $terminated = TrnTerminasiModel::where('nik', $input["nik"])
-            ->whereNotNull('approved_at')
-            ->whereNull('canceled_at')
-            ->whereNull('rejected_at')
-            ->where('tanggal_efektif', '<', Carbon::now())
-            ->exists();
+        // full-api: HRIS decides who may log in (GET employees/{nik}/status: active, or resigned and still before
+        // 00:00 of the day after the resign date). Before, approved trn_terminasi rows with tanggal_efektif < now.
+        try {
+            $status = HrisApi::status((string) $input["nik"]);
+        } catch (\RuntimeException $e) {
+            $res['message'] = "HRIS is not available, please try again later";
+            return $this->jsonFalse($res);
+        }
 
-        if ($terminated) {
+        if (!$status) {
+            $res['message'] = "Employee data not found, please contact HRIS for more information";
+            return $this->jsonFalse($res);
+        }
+
+        if (!$status['can_login']) {
             $res['message'] = "Employee terminated";
-            $this->jsonFalse($res);
+            return $this->jsonFalse($res);
         }
 
         $password = Crypt::decryptString($user->password);
@@ -91,57 +98,16 @@ class LoginController extends BaseController
                 $this->jsonFalse($res);
             }
 
-            $biodata = BiodataModel::with([
-                'riwayat_detail_perusahaan.detail_perusahaan' => function ($query) {
-                    $query->with([
-                        'perusahaan'
-                    ]);
-                },
-                'riwayat_posisi' => function ($query) {
-                    $query->with([
-                        "trn_posisi" => function ($query) {
-                            $query->with([
-                                "posisi",
-                                "trn_department" => function ($query) {
-                                    $query->with([
-                                        'department',
-                                        'lokasi'
-                                    ]);
-                                }
-                            ]);
-                        }
-                    ]);
-                },
-                'riwayat_tingkat_jabatan.tingkat_jabatan'
-            ])->where('nik', $input["nik"])->first();
-
-            $data = [
-                "nik" => $biodata->nik,
-                "nama" => $biodata->nama,
-                "email" => isset($biodata->email_kantor) ? $biodata->email_kantor : (isset($biodata->email_pribadi) ? $biodata->email_pribadi : ""),
-                "no_telp" => isset($biodata->no_telp_01) ? $biodata->no_telp_01 : (isset($biodata->no_telp_02) ? $biodata->no_telp_02 : ""),
-                "photo" => "",
-                "tgl_bergabung" => $biodata->tanggal_bergabung,
-                "notification_id" => $input["notification_id"],
-
-                'kode_group_perusahaan' => isset($biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan) ? $biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan->kode_grup_bisnis : "",
-                'kode_wilayah_perusahaan' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->lokasi) ? $biodata->riwayat_posisi->trn_posisi->trn_department->lokasi->kode_lokasi_grup : "",
-
-                'kode_perusahaan' => isset($biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan) ? $biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan->kode : "",
-                'nama_perusahaan' => isset($biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan) ? $biodata->riwayat_detail_perusahaan->detail_perusahaan->perusahaan->nama : "",
-                'group_department' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->department->tipe_organisasi->nama : "",
-                'kode_department' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->department->kode : "",
-                'nama_department' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->department->nama : "",
-                "kode_tingkat_jabatan" => isset($biodata->riwayat_tingkat_jabatan) ? $biodata->riwayat_tingkat_jabatan->tingkat_jabatan->kode : "",
-                "nama_tingkat_jabatan" => isset($biodata->riwayat_tingkat_jabatan) ? $biodata->riwayat_tingkat_jabatan->tingkat_jabatan->nama : "",
-                "kode_posisi" => isset($biodata->riwayat_posisi->trn_posisi->posisi) ? $biodata->riwayat_posisi->trn_posisi->posisi->kode : "",
-                "nama_posisi" => isset($biodata->riwayat_posisi->trn_posisi->posisi)
-                    // the position name, never the alias of an organisation slot (display only, the user 10-12-2026)
-                    ? $biodata->riwayat_posisi->trn_posisi->posisi->nama
-                    : "",
-                'kode_lokasi' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->lokasi->kode : "",
-                'nama_lokasi' => isset($biodata->riwayat_posisi->trn_posisi->trn_department->department) ? $biodata->riwayat_posisi->trn_posisi->trn_department->lokasi->nama : "",
-            ];
+            try {
+                $employee = HrisApi::employee((string) $input["nik"]);
+                $data = $employee ? LoginProfile::build($employee, $input["notification_id"] ?? null) : null;
+            } catch (\RuntimeException $e) {
+                $data = null;
+            }
+            if ($data === null) {
+                $res['message'] = "HRIS is not available, please try again later";
+                return $this->jsonFalse($res);
+            }
 
             $token_expired_datetime = $input['app_name'] === 'ess_mobile'
                 ? null

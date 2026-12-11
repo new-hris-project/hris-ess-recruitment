@@ -83,7 +83,10 @@ class AttendanceCancellationDecisionTest extends DinasDatabaseTestCase
     public function test_approving_is_refused_once_the_salary_of_that_month_is_posted(): void
     {
         $this->presence('EMP', 'HADIR', '08:00:00', '17:00:00');
-        DB::table((new TrnGajiFinalModel())->getTable())->insert(['nik' => 'EMP', 'tanggal_periode' => '2026-11-01', 'tanggal_posting' => '2026-11-30 08:00:00']);
+        // full-api: HRIS answers which payroll periods of EMP are posted (GET /hris-api/v1/payroll/periods)
+        config(['services.hris_api_v1.url' => 'http://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['hris.test/hris-api/v1/payroll/periods*' => \Illuminate\Support\Facades\Http::response(['data' => [
+            ['code' => 'S-2026-11', 'type' => 'Salary', 'period' => '2026-11', 'status' => 'Posted']]])]);
         $this->nobody_is_told();
 
         try {

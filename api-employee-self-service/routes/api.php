@@ -28,6 +28,9 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 	// api-portal-recruitment's MSS notifications (header X-Internal-Key, no employee token)
 	Route::post('/internal/notification', [InternalNotificationController::class, 'store']);
 
+	// full-api: HRIS API v1 webhook (header X-HRIS-Signature, no employee token): fills the HRIS copy of one employee
+	Route::post('/hris/webhook', [HrisWebhookController::class, 'receive']);
+
 	// Server cron triggers (header X-Cron-Secret, no employee token)
 	Route::post('/cron/door_sync', [CronController::class, 'door_sync']);
 	Route::post('/cron/approval_reminder', [CronController::class, 'approval_reminder']);

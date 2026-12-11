@@ -122,7 +122,7 @@ class TrnCandidateCnbModel extends ParentModel
 		// the two confirmations in order (UAT 2026-12-03): the recruiter (the form review), then payroll
 		$hrConfirmed = $status && $candidate->formStatus($status) === TrnCandidateFormModel::CONFIRMED;
 		$creators = array_values(array_unique(array_filter([...$creators, $hrConfirmed ? $status->reviewed_by : null, $this->payroll_confirmed_by])));
-		$names = $creators ? \Illuminate\Support\Facades\DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $creators)->pluck('nama', 'nik')->all() : [];
+		$names = $creators ? \App\Support\HrisPeople::names($creators) : [];
 
 		return [
 			'id' => $this->id,

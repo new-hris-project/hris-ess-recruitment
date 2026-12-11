@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\AuthFile;
 use App\Http\Middleware\CaptureUserAgent;
-use App\Http\Middleware\CheckPermissionCare;
 use App\Http\Middleware\CorsAuth;
 use App\Http\Middleware\Decrypt;
 use Illuminate\Auth\AuthenticationException;

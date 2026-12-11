@@ -51,7 +51,7 @@ class TrnAppliedCandidateModel extends ParentModel
 	{
 		static::saving(function (self $applicant) {
 			if ($applicant->isDirty('kode_posisi') && filled($applicant->kode_posisi)) {
-				$nama = PosisiModel::whereKey($applicant->kode_posisi)->value('nama');
+				$nama = \App\Support\HrisMasters::value('mst_posisi', $applicant->kode_posisi);
 				if ($nama !== null) $applicant->posisi_pengalaman = mb_substr(trim($nama), 0, 100);
 			}
 		});
@@ -63,35 +63,13 @@ class TrnAppliedCandidateModel extends ParentModel
 		return $this->hasOne(TrnCandidateModel::class, 'kode_applied_candidate', 'kode');
 	}
 
-	public function provinsi(): BelongsTo
-	{
-		return $this->belongsTo(ProvinsiModel::class, 'kode_domisili', 'kode');
-	}
-
-	public function posisi(): BelongsTo
-	{
-		return $this->belongsTo(PosisiModel::class, 'kode_posisi', 'kode');
-	}
-
-	public function rejectedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'rejected_by', 'nik');
-	}
 
 	public function alasanReject(): BelongsTo
 	{
 		return $this->belongsTo(MstAlasanModel::class, 'kode_alasan_reject', 'kode');
 	}
 
-		public function createdByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'created_by', 'nik');
-	}
 
-	public function updatedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'updated_by', 'nik');
-	}
 
 	/**
 	 * Marks applicants as read (reviewed_at, reviewed_by), or clears it ($reviewed false). Shared by every recruiter, so one
@@ -108,8 +86,4 @@ class TrnAppliedCandidateModel extends ParentModel
 			: static::whereIn('kode', $kodes)->whereNotNull('reviewed_at')->update(['reviewed_at' => null, 'reviewed_by' => null]);
 	}
 
-	public function reviewedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'reviewed_by', 'nik');
-	}
 }

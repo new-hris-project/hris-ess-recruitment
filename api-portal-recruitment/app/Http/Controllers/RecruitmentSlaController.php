@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Models\MstRecruitmentSlaModel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,16 +17,21 @@ class RecruitmentSlaController extends BaseController
 	public function index(Request $request): mixed
 	{
 		$this->addNewLocations();
-		$lokasi = resolve('db_prefix') . resolve('db_hr_master') . 'mst_lokasi';
+		// full-api: the location names from the HRIS API v1
+		$lokasi = HrisMasters::rows('mst_lokasi');
+		$search = trim((string) $request->query('search'));
+		$byName = $search === '' ? [] : $lokasi->filter(fn($l) => str_contains(mb_strtolower((string) $l->nama), mb_strtolower($search)))->keys()->all();
 		$query = DB::table((new MstRecruitmentSlaModel)->getTable() . ' as s')
-			->leftJoin("$lokasi as l", 'l.kode', '=', 's.lokasi')
-			->when($request->query('search'), fn($q, $search) => $q->where(fn($q) => $q
+			->when($search !== '', fn($q) => $q->where(fn($q) => $q
 				->where('s.lokasi', 'like', "%$search%")
-				->orWhere('l.nama', 'like', "%$search%")))
+				->orWhereIn('s.lokasi', $byName)))
 			->orderBy('s.lokasi')
-			->select(['s.id', 's.lokasi', 'l.nama as nama_lokasi', 's.lead_time_ptk', 's.updated_at']);
+			->select(['s.id', 's.lokasi', 's.lead_time_ptk', 's.updated_at']);
+		$page = $query->paginate($this->perPage($request));
+		$page->getCollection()->transform(fn($r) => (object) ['id' => $r->id, 'lokasi' => $r->lokasi, 'nama_lokasi' => $lokasi[$r->lokasi]->nama ?? null,
+			'lead_time_ptk' => $r->lead_time_ptk, 'updated_at' => $r->updated_at]);
 
-		return $this->jsonPaginated($query->paginate($this->perPage($request)));
+		return $this->jsonPaginated($page);
 	}
 
 	/** PUT/PATCH /recruitment-sla/{id} {lead_time_ptk: 1..365} */
@@ -44,9 +50,8 @@ class RecruitmentSlaController extends BaseController
 	private function addNewLocations(): void
 	{
 		$table = (new MstRecruitmentSlaModel)->getTable();
-		$missing = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_lokasi as l')
-			->whereNotExists(fn($q) => $q->from($table . ' as s')->whereColumn('s.lokasi', 'l.kode'))
-			->pluck('l.kode');
+		$have = DB::table($table)->pluck('lokasi')->flip();
+		$missing = HrisMasters::rows('mst_lokasi')->keys()->reject(fn($kode) => $have->has($kode))->values();
 		if ($missing->isEmpty()) return;
 
 		$now = now(resolve('app_timezone'));

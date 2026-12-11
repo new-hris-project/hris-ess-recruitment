@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -20,12 +21,15 @@ class EssSessionTest extends TestCase
         // Replace every configured connection before any query can reach MariaDB.
         $sqlite = ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true];
         config(['database.default' => 'testing', 'database.connections' => [
-            'testing' => $sqlite, 'access' => $sqlite, 'hr_transaksi_2026' => $sqlite,
+            'testing' => $sqlite, 'access' => $sqlite,
         ]]);
-        DB::purge();
-        foreach (['db_prefix', 'db_hr_master', 'db_hr_transaksi'] as $binding) {
-            $this->app->instance($binding, '');
+        // the default connection of the app is "access" (MariaDB): close every connection opened while booting
+        foreach (['testing', 'access', 'corpu'] as $connection) {
+            DB::purge($connection);
         }
+        $this->app->instance('db_prefix', '');
+        // full-api: employees come from the HRIS API v1, never from hr_master_2026 / hr_transaksi_2026
+        config(['services.hris_api_v1' => ['url' => 'http://hris.test/hris-api/v1', 'key' => 'hk_test']]);
         URL::forceRootUrl('http://localhost');
         Carbon::setTestNow(Carbon::parse('2026-11-04 10:00:00'));
 
@@ -46,13 +50,8 @@ class EssSessionTest extends TestCase
         foreach ([
             'CREATE TABLE personal_access_token (id INTEGER PRIMARY KEY AUTOINCREMENT, nik TEXT, name TEXT NOT NULL, token TEXT UNIQUE, last_used_at TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)',
             'CREATE TABLE users (id INTEGER PRIMARY KEY, nik TEXT, password TEXT, is_ess_mobile INTEGER, is_hris_web INTEGER, is_password_changed INTEGER, last_login_at TEXT, last_login_ip TEXT, remember_token TEXT, created_at TEXT, updated_at TEXT)',
-            'CREATE TABLE mst_biodata (id INTEGER PRIMARY KEY, nik TEXT, nama TEXT, tanggal_bergabung TEXT)',
-            'CREATE TABLE trn_terminasi (id INTEGER PRIMARY KEY, nik TEXT, approved_at TEXT, canceled_at TEXT, rejected_at TEXT, tanggal_efektif TEXT)',
         ] as $sql) {
             DB::statement($sql);
-        }
-        foreach (['trn_riwayat_detail_perusahaan', 'trn_riwayat_posisi', 'trn_riwayat_tingkat_jabatan'] as $table) {
-            DB::connection('hr_transaksi_2026')->statement("CREATE TABLE $table (id INTEGER PRIMARY KEY, nik TEXT)");
         }
         foreach ([
             'CREATE TABLE mst_application (id INTEGER PRIMARY KEY, kode TEXT, nama TEXT, aktif INTEGER)',
@@ -181,15 +180,75 @@ class EssSessionTest extends TestCase
         $this->assertDatabaseCount('trn_user_role', 0, 'access');
     }
 
-    private function seedLoginUser(): void
+    /** $hris true = HRIS answers that the employee may log in; false = the test fakes HRIS itself. */
+    private function seedLoginUser(bool $hris = true): void
     {
+        if ($hris) {
+            $this->fakeHris(true);
+        }
         DB::table('users')->insert([
             'id' => 1, 'nik' => '9900000002', 'password' => Crypt::encryptString('test-password'),
             'is_ess_mobile' => 1, 'is_hris_web' => 1, 'is_password_changed' => 1,
         ]);
-        DB::table('mst_biodata')->insert([
-            'id' => 1, 'nik' => '9900000002', 'nama' => 'Test Employee', 'tanggal_bergabung' => '2024-09-11',
+    }
+
+    /** HRIS API v1 answers for employee 9900000002. $canLogin false = resigned before today. */
+    private function fakeHris(bool $canLogin): void
+    {
+        Http::fake([
+            'hris.test/hris-api/v1/employees/9900000002/status' => Http::response(['data' => [
+                'employee_no' => '9900000002', 'active' => $canLogin, 'termination_date' => $canLogin ? null : '2026-11-01', 'can_login' => $canLogin,
+            ]]),
+            'hris.test/hris-api/v1/employees/9900000002' => Http::response(['data' => [
+                'employee_no' => '9900000002', 'full_name' => 'Test Employee', 'office_email' => null, 'personal_email' => 'te@example.test',
+                'phone_1' => null, 'phone_2' => '0812', 'join_date' => '2024-09-11', 'business_group_code' => 'SGR',
+                'company_code' => 'J05', 'company_name' => 'PT Contoh', 'department_code' => 'D1', 'department_name' => 'IT',
+                'job_level_code' => 'C3', 'job_level_name' => 'Officer', 'job_title_code' => 'JD1', 'job_title_name' => 'Programmer',
+                'location_code' => 'OF01', 'location_name' => 'Jakarta Office',
+            ]]),
+            'hris.test/hris-api/v1/masters/locations/OF01' => Http::response(['data' => ['code' => 'OF01', 'attributes' => ['kode_lokasi_grup' => 'JKT']]]),
+            'hris.test/hris-api/v1/masters/departments/D1' => Http::response(['data' => ['code' => 'D1', 'attributes' => ['kode_tipe_organisasi' => 'IT']]]),
+            'hris.test/hris-api/v1/masters/organization-types/IT' => Http::response(['data' => ['code' => 'IT', 'name' => 'INFORMATION TECHNOLOGY']]),
+            '*' => Http::response(['message' => 'Not found'], 404),
         ]);
+    }
+
+    public function test_login_profile_comes_from_the_hris_api_with_the_old_keys(): void
+    {
+        $this->seedLoginUser();
+
+        $this->postJson('/api/login', [
+            'nik' => '9900000002', 'password' => 'test-password', 'app_name' => 'hris_web', 'notification_id' => 'n1',
+        ], ['User-Agent' => 'PostmanRuntime/ess-session-test'])->assertOk()->assertJsonPath('data', [
+            'nik' => '9900000002', 'nama' => 'Test Employee', 'email' => 'te@example.test', 'no_telp' => '0812', 'photo' => '',
+            'tgl_bergabung' => '2024-09-11', 'notification_id' => 'n1', 'kode_group_perusahaan' => 'SGR', 'kode_wilayah_perusahaan' => 'JKT',
+            'kode_perusahaan' => 'J05', 'nama_perusahaan' => 'PT Contoh', 'group_department' => 'INFORMATION TECHNOLOGY',
+            'kode_department' => 'D1', 'nama_department' => 'IT', 'kode_tingkat_jabatan' => 'C3', 'nama_tingkat_jabatan' => 'Officer',
+            'kode_posisi' => 'JD1', 'nama_posisi' => 'Programmer', 'kode_lokasi' => 'OF01', 'nama_lokasi' => 'Jakarta Office', 'must_change_password' => false,
+        ]);
+        Http::assertSent(fn ($r) => $r->hasHeader('X-Service-Key', 'hk_test'));
+    }
+
+    public function test_login_is_refused_when_hris_says_the_employee_cannot_log_in(): void
+    {
+        $this->seedLoginUser(false);
+        $this->fakeHris(false);
+
+        $this->postJson('/api/login', [
+            'nik' => '9900000002', 'password' => 'test-password', 'app_name' => 'ess_mobile', 'notification_id' => '',
+        ])->assertJsonPath('success', false)->assertJsonPath('message', 'Employee terminated');
+        $this->assertDatabaseCount('personal_access_token', 0);
+    }
+
+    public function test_login_is_refused_without_a_token_when_hris_is_down(): void
+    {
+        $this->seedLoginUser(false);
+        Http::fake(['*' => Http::response('', 500)]);
+
+        $this->postJson('/api/login', [
+            'nik' => '9900000002', 'password' => 'test-password', 'app_name' => 'ess_mobile', 'notification_id' => '',
+        ])->assertJsonPath('success', false)->assertJsonPath('message', 'HRIS is not available, please try again later');
+        $this->assertDatabaseCount('personal_access_token', 0);
     }
 
     public function test_new_ess_login_issues_non_expiring_token_and_role_four(): void

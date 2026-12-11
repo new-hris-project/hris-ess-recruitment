@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
+use App\Rules\HrisEmployeeExists;
 use App\Support\TalentRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -31,15 +33,15 @@ class TalentRequestStoreRequest extends ApiRequest
 			'alasan_permohonan' => ['required', 'string'],
 			// a kind of hire HRIS allows for a PTK (is_ptk = 1); filing here takes a vacant slot, so it must be one with check_so = 1
 			// (a kind outside the structure budget, check_so = 0, is filed in ESS)
-			'kode_tipe_karyawan' => ['required', Rule::exists($hrMaster . 'mst_tipe_karyawan', 'kode')->where('is_ptk', 1)->where('aktif', 1),
+			'kode_tipe_karyawan' => ['required', new HrisMasterExists('mst_tipe_karyawan', ['is_ptk' => 1, 'aktif' => 1]),
 				function (string $attribute, mixed $value, \Closure $fail) use ($hrMaster) {
-					$checkSo = DB::table(resolve('db_prefix') . $hrMaster . 'mst_tipe_karyawan')->where('kode', $value)->value('check_so');
+					$checkSo = \App\Support\HrisMasters::value('mst_tipe_karyawan', (string) $value, 'check_so');
 					if ($checkSo !== null && (int) $checkSo === 0) {
 						$fail('This kind of hire is outside the org structure: file it in ESS.');
 					}
 				}],
 			'durasi_bulan' => ['nullable', 'integer', 'min:1', 'max:600'],
-			'nik_digantikan' => ['required_if:alasan_kebutuhan,penggantian', 'nullable', 'string', 'max:10', Rule::exists($hrMaster . 'mst_biodata', 'nik')],
+			'nik_digantikan' => ['required_if:alasan_kebutuhan,penggantian', 'nullable', 'string', 'max:10', new HrisEmployeeExists()],
 			'keterangan_penggantian' => ['required_if:alasan_kebutuhan,penggantian', 'nullable', Rule::in(TalentRequest::REPLACEMENT_REASONS)],
 			'tanggal_terakhir_bekerja' => ['nullable', 'date_format:Y-m-d'],
 			'is_dianggarkan' => ['required', 'boolean'],

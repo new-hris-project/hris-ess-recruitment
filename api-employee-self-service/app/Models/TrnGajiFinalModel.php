@@ -18,10 +18,11 @@ class TrnGajiFinalModel extends ParentModel
      */
     public static function sudahDipostingBulanIni(string $nik, string $tanggal): bool
     {
-        $periode_awal = Carbon::parse($tanggal)->firstOfMonth()->format('Y-m-d');
-        $periode_akhir = Carbon::parse($tanggal)->lastOfMonth()->format('Y-m-d');
+        // full-api: from HRIS (GET /hris-api/v1/payroll/periods: runs Posted / Transferred / Paid with a posted result of this
+        // employee), not from trn_gaji_final; cached 5 minutes. HRIS not reachable = an exception (the caller decides).
+        $bulan = Carbon::parse($tanggal)->format('Y-m');
 
-        return self::where('nik', $nik)->whereBetween('tanggal_periode', [$periode_awal, $periode_akhir])
-            ->whereNotNull('tanggal_posting')->exists();
+        return \Illuminate\Support\Facades\Cache::remember('hris-posted|' . $nik . '|' . $bulan, 300,
+            fn () => count(\App\Support\HrisApi::get('payroll/periods', ['employee_no' => $nik, 'from' => $bulan, 'to' => $bulan])['data'] ?? []) > 0);
     }
 }

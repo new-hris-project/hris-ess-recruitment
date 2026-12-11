@@ -57,7 +57,7 @@ class OfferingLetter
 	/** Default probation months for a Permanent employee: `bulan` of employee type PBT (PROBATION), else 3. */
 	public static function defaultProbation(): int
 	{
-		$months = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_tipe_karyawan')->where('kode', \App\Models\TrnOnboardingModel::PROBATION)->value('bulan');
+		$months = HrisMasters::value('mst_tipe_karyawan', \App\Models\TrnOnboardingModel::PROBATION, 'bulan');
 
 		return $months !== null ? (int) $months : 3;
 	}
@@ -158,14 +158,14 @@ class OfferingLetter
 		$candidate = $version->offering->candidate;
 		$prefix = resolve('db_prefix');
 		$hrMaster = $prefix . resolve('db_hr_master');
-		$name = fn(string $table, ?string $kode) => $kode ? DB::table($hrMaster . $table)->where('kode', $kode)->value('nama') : null;
+		$name = fn(string $table, ?string $kode) => HrisMasters::any($table, $kode);
 		$now = now(resolve('app_timezone'));
 
 		$company = $version->kode_perusahaan ?: $candidate->kode_perusahaan;
 		$kop = MstKopSuratModel::with('logo')->where('kode_perusahaan', $company)->first();
 		$companyName = (string) $name('mst_perusahaan', $company);
 		$tipeKode = $version->kode_tipe_karyawan;
-		$tipe = $tipeKode ? DB::table($hrMaster . 'mst_tipe_karyawan')->where('kode', $tipeKode)->first(['nama', 'bulan']) : null;
+		$tipe = $tipeKode ? HrisMasters::find('mst_tipe_karyawan', $tipeKode) : null;
 		$months = $version->durasi_kontrak_bulan ?: ($tipe?->bulan ? (int) $tipe->bulan : null);
 		$ptkSlot = $candidate->kode_talent_request
 			? DB::table(TalentRequest::table())->where('kode', $candidate->kode_talent_request)->value('id_struktur_organisasi_detail')
@@ -204,7 +204,7 @@ class OfferingLetter
 			'in_kind' => $lines['in_kind'],
 			'penandatangan' => [
 				'nik' => $signerNik,
-				'nama' => DB::table($hrMaster . 'mst_biodata')->where('nik', $signerNik)->value('nama') ?? $signerNik,
+				'nama' => HrisPeople::name($signerNik) ?? $signerNik,
 				'jabatan' => self::DEPARTMENT,
 			],
 		];

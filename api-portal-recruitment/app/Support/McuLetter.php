@@ -50,7 +50,7 @@ class McuLetter
 	public static function candidateCompany(TrnCandidateModel $candidate): array
 	{
 		$kode = $candidate->kode_perusahaan;
-		$nama = $kode ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_perusahaan')->where('kode', $kode)->value('nama') : null;
+		$nama = HrisMasters::value('mst_perusahaan', $kode);
 
 		return ['kode' => $kode, 'nama' => $nama];
 	}
@@ -83,20 +83,20 @@ class McuLetter
 		$hrMaster = $prefix . resolve('db_hr_master');
 
 		$kodePerusahaan = $candidate->kode_perusahaan;
-		$namaPerusahaan = mb_strtoupper((string) DB::table($hrMaster . 'mst_perusahaan')->where('kode', $kodePerusahaan)->value('nama'));
+		$namaPerusahaan = mb_strtoupper((string) HrisMasters::value('mst_perusahaan', $kodePerusahaan));
 		$kop = MstKopSuratModel::with('logo')->where('kode_perusahaan', $kodePerusahaan)->first();
 
 		$age = (int) abs($detail->tanggal_lahir->diffInYears($mcu->tanggal ?? now(resolve('app_timezone'))));
 		$template = MstMcuTemplateModel::forTalentRequest($candidate->kode_talent_request);
 
 		$nikRecruiter = TrnJobVacancyModel::where('kode_talent_request', $candidate->kode_talent_request)->value('nik_recruiter');
-		$recruiter = $nikRecruiter ? DB::table($hrMaster . 'mst_biodata')->where('nik', $nikRecruiter)->first(['nik', 'email_kantor', 'nik_superior_01']) : null;
+		$recruiter = $nikRecruiter ? HrisPeople::find($nikRecruiter) : null;
 		// the signer: the Recruitment Manager (holder of recruitment_manager_so_detail_id, UAT 2026-11-30), else the recruiter's superior
 		$managerSlot = (int) config('recruitment.recruitment_manager_so_detail_id');
 		// the signer chosen in HRIS is kept with the letter (the user, 10-12-2026); a letter without one keeps the old rule
 		$nikSigner = $mcu->nik_penandatangan ?: (($managerSlot ? (OfferingRoles::holdersOf($managerSlot)[0] ?? null) : null) ?? $recruiter?->nik_superior_01);
 		$superior = $nikSigner ? [
-			'nama' => DB::table($hrMaster . 'mst_biodata')->where('nik', $nikSigner)->value('nama'),
+			'nama' => HrisPeople::name($nikSigner),
 			'jabatan' => self::activePosition($nikSigner),
 		] : null;
 		if ($superior && !$superior['nama']) $superior = null;

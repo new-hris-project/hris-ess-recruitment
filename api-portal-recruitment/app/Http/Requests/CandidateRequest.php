@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use App\Enums\AppliedCandidateStatus;
 use App\Enums\CandidateStatus;
 use App\Enums\EducationLevel;
@@ -38,16 +39,16 @@ class CandidateRequest extends ApiRequest
 			'nama_belakang' => ['nullable', 'string', 'max:100'],
 			'no_hp' => ['sometimes', 'string', 'max:20'],
 			'email' => ['sometimes', 'email', 'max:100'],
-			'kode_domisili' => ['sometimes', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			'kode_domisili' => ['sometimes', 'string', new HrisMasterExists('mst_provinsi')],
 			'is_fresh_graduate' => ['sometimes', 'boolean'],
 			'tahun_pengalaman' => ['sometimes', 'numeric', 'min:0', 'max:999.9'],
-			'kode_posisi' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_posisi', 'kode')],
+			'kode_posisi' => ['nullable', 'string', new HrisMasterExists('mst_posisi')],
 			// the rest of the profile form the candidate filled at POST /apply (UAT 2026-11-27): kept on the application row
 			'tanggal_lahir' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:today'],
 			'pendidikan_terakhir' => ['sometimes', 'nullable', Rule::enum(EducationLevel::class)],
 			'posisi_pengalaman' => ['sometimes', 'nullable', 'string', 'max:100'],
 			// the last position picked from the master (the application's kode_posisi; kode_posisi above is the candidate's own)
-			'kode_posisi_terakhir' => ['sometimes', 'nullable', 'string', Rule::exists('hr_master_2026.mst_posisi', 'kode')],
+			'kode_posisi_terakhir' => ['sometimes', 'nullable', 'string', new HrisMasterExists('mst_posisi')],
 			'perusahaan_terakhir' => ['sometimes', 'nullable', 'string', 'max:150'],
 			'kode_sumber_kandidat' => ['sometimes', 'nullable', 'string', Rule::exists('talent_recruitment.mst_sumber_kandidat', 'kode')],
 			// cv_url is read-only: it is copied from the applicant, who uploaded the CV through POST /apply

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisPeople;
+
 use App\Http\Requests\InternalEquityRequest;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnInternalEquityModel;
@@ -65,7 +67,7 @@ class InternalEquityController extends BaseController
 			'groups' => $groups,
 			'uploaded_at' => $first?->created_at?->format('Y-m-d H:i:s'),
 			'uploaded_by' => $by,
-			'uploaded_by_nama' => $by ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->where('nik', $by)->value('nama') : null,
+			'uploaded_by_nama' => $by ? HrisPeople::name($by) : null,
 		];
 	}
 }

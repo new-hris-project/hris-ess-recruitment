@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use App\Models\TrnTalentPoolModel;
 use Illuminate\Validation\Rule;
 
@@ -36,12 +37,12 @@ class TalentPoolRequest extends ApiRequest
 			// the profile, the same fields as the career-site application (UAT 2026-11-30); required when typed in by hand
 			'nama_depan' => [$required, 'string', 'max:100'],
 			'nama_belakang' => ['nullable', 'string', 'max:100'],
-			'kode_domisili' => [$required, 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')],
+			'kode_domisili' => [$required, 'string', new HrisMasterExists('mst_provinsi')],
 			'kode_sumber_kandidat' => [$required, 'string', Rule::exists('talent_recruitment.mst_sumber_kandidat', 'kode')->where('aktif', true)],
 			'pendidikan_terakhir' => [$required, Rule::enum(\App\Enums\EducationLevel::class)],
 			'is_fresh_graduate' => ['sometimes', 'boolean'],
 			'tahun_pengalaman' => [$required, 'numeric', 'min:0', 'max:999.9'],
-			'kode_posisi' => ['nullable', 'string', Rule::exists('hr_master_2026.mst_posisi', 'kode')],
+			'kode_posisi' => ['nullable', 'string', new HrisMasterExists('mst_posisi')],
 			'posisi_pengalaman' => [Rule::requiredIf(fn() => $this->isCreate() && !$this->boolean('is_fresh_graduate') && blank($this->input('kode_posisi'))), 'nullable', 'string', 'max:100'],
 			'perusahaan_terakhir' => ['nullable', 'string', 'max:150'],
 			'cv' => [$this->isCreate() ? 'required' : 'sometimes', 'file', 'mimes:pdf', 'max:2048'],

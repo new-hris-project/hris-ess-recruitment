@@ -1,12 +1,10 @@
 <?php
 
-use App\Http\Controllers\LoginController;
 use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\PertanyaanController;
 use App\Http\Controllers\PesertaController;
 use App\Http\Controllers\SoalController;
 use App\Http\Controllers\TrnSoalController;
-use App\Http\Controllers\UserController;
 use App\Http\Middleware\CaptureUserAgent;
 use App\Http\Middleware\CorsAuth;
 use App\Http\Middleware\Decrypt;

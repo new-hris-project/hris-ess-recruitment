@@ -205,8 +205,8 @@ class ScreeningReview
 		$ptks = TalentRequest::select(TalentRequest::query())->whereIn('r.kode', $kodes)->get()->keyBy('kode');
 		$sla = PtkSla::of($ptks->values());
 		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
-		$provinces = DB::table($hrMaster . 'mst_provinsi')->whereIn('kode', $reviews->pluck('candidate.kode_domisili')->filter()->unique()->all())->pluck('nama', 'kode');
-		$positions = DB::table($hrMaster . 'mst_posisi')->whereIn('kode', $reviews->map(fn($r) => $r->candidate->appliedCandidate?->kode_posisi)->filter()->unique()->all())->pluck('nama', 'kode');
+		$provinces = collect(HrisMasters::pluck('mst_provinsi', $reviews->pluck('candidate.kode_domisili')->filter()->unique()->all()));
+		$positions = collect(HrisMasters::pluck('mst_posisi', $reviews->map(fn($r) => $r->candidate->appliedCandidate?->kode_posisi)->filter()->unique()->all()));
 		$names = self::names([
 			...$reviews->pluck('created_by')->all(), ...$reviews->pluck('manager_by')->all(), ...$reviews->pluck('diputuskan_by')->all(),
 			...($sent ? $reviews->flatMap(fn($r) => $r->reviewers->pluck('nik'))->all() : []),
@@ -405,13 +405,13 @@ class ScreeningReview
 		return ($nik !== '' && $nik === (string) $review->created_by) || app(RecruiterScope::class)->approvesScreening($request);
 	}
 
-	/** [nik => nama] from mst_biodata. */
+	/** [nik => nama] from the HRIS API v1. */
 	public static function names(array $niks): array
 	{
 		$niks = array_values(array_unique(array_filter(array_map('strval', $niks))));
 		if (!$niks) return [];
 
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $niks)->pluck('nama', 'nik')->all();
+		return HrisPeople::names($niks);
 	}
 
 	/** Queues an MSS notification to [niks] (not the actor) once the transaction commits. */

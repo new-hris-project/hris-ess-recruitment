@@ -282,7 +282,7 @@ class CandidateEmails
 	public static function recruiter(TrnCandidateModel $candidate): ?array
 	{
 		$nik = $candidate->kode_talent_request ? TrnJobVacancyModel::where('kode_talent_request', $candidate->kode_talent_request)->value('nik_recruiter') : null;
-		$row = $nik ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->where('nik', $nik)->first(['nama', 'email_kantor']) : null;
+		$row = $nik ? HrisPeople::find($nik) : null;
 
 		return $row ? ['nama' => $row->nama, 'email' => $row->email_kantor ?: null] : null;
 	}

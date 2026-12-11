@@ -7,6 +7,7 @@ use App\Support\Access;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -24,10 +25,13 @@ class UserActionDenyTest extends TestCase
 
         $sqlite = ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => true];
         config(['database.default' => 'testing', 'database.connections' => ['testing' => $sqlite, 'access' => $sqlite]]);
-        DB::purge();
-        foreach (['db_prefix', 'db_hr_master', 'db_hr_transaksi'] as $binding) {
-            $this->app->instance($binding, '');
+        // the default connection of the app is "access" (MariaDB): close every connection opened while booting
+        foreach (['testing', 'access', 'corpu'] as $connection) {
+            DB::purge($connection);
         }
+        $this->app->instance('db_prefix', '');
+        config(['services.hris_api_v1' => ['url' => 'http://hris.test/hris-api/v1', 'key' => 'hk_test']]);
+        Http::fake(['hris.test/hris-api/v1/employees/batch' => Http::response(['data' => [['employee_no' => self::USER, 'full_name' => 'Budi']]])]);
 
         // BaseController::exit() terminates PHP; replace only that transport boundary.
         $this->controller = new class extends UserGrantController {
@@ -48,7 +52,6 @@ class UserActionDenyTest extends TestCase
             'CREATE TABLE trn_user_role (nik TEXT, role_id INTEGER, created_at TEXT, created_by TEXT, PRIMARY KEY (nik, role_id))',
             'CREATE TABLE trn_user_action (nik TEXT, action_id INTEGER, created_at TEXT, created_by TEXT, PRIMARY KEY (nik, action_id))',
             'CREATE TABLE trn_user_action_deny (nik TEXT, action_id INTEGER, created_at TEXT, created_by TEXT, PRIMARY KEY (nik, action_id))',
-            'CREATE TABLE mst_biodata (id INTEGER PRIMARY KEY, nik TEXT, nama TEXT)',
         ] as $sql) {
             $db->statement($sql);
         }
@@ -67,7 +70,6 @@ class UserActionDenyTest extends TestCase
             ['role_id' => 2, 'action_id' => 1], ['role_id' => 2, 'action_id' => 2],
             ['role_id' => 3, 'action_id' => 2], ['role_id' => 3, 'action_id' => 3],
         ]);
-        $db->table('mst_biodata')->insert(['id' => 1, 'nik' => self::USER, 'nama' => 'Budi']);
     }
 
     private function saveGrants(array $body): TestResponse

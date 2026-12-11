@@ -37,6 +37,9 @@ Route::get('/expired', function () {
     return response()->json($res, 200);
 });
 
+// full-api: webhook of the HRIS API v1 (signed body, no token; see HrisWebhookController)
+Route::post('hris/webhook', [\App\Http\Controllers\HrisWebhookController::class, 'receive']);
+
 Route::middleware([Decrypt::class, CorsAuth::class, CaptureUserAgent::class])->group(function () {
     Route::post('login', [LoginController::class, 'index']);
 

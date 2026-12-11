@@ -52,7 +52,7 @@ class TrnTalentPoolModel extends ParentModel
 	{
 		static::saving(function (self $row) {
 			if ($row->isDirty('kode_posisi') && filled($row->kode_posisi)) {
-				$nama = PosisiModel::whereKey($row->kode_posisi)->value('nama');
+				$nama = \App\Support\HrisMasters::value('mst_posisi', $row->kode_posisi);
 				if ($nama !== null) $row->posisi_pengalaman = mb_substr(trim($nama), 0, 100);
 			}
 		});
@@ -175,18 +175,6 @@ class TrnTalentPoolModel extends ParentModel
 		return $this->belongsTo(MstAlasanModel::class, 'kode_alasan', 'kode');
 	}
 
-	public function blacklistedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'blacklisted_by', 'nik');
-	}
 
-	public function createdByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'created_by', 'nik');
-	}
 
-	public function updatedByBiodata(): BelongsTo
-	{
-		return $this->belongsTo(BiodataModel::class, 'updated_by', 'nik');
-	}
 }

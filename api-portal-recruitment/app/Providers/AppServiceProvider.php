@@ -19,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
 	 */
 	public function register(): void
 	{
-		// The app keeps its own token tables (hr_master.personal_access_token, trn_candidate_personal_access_token).
+		// The app keeps its own token tables (personal_access_token in the access database ACCESS_DB_DATABASE, trn_candidate_personal_access_token).
 		// Sanctum 4 (Laravel 11) no longer runs its own personal_access_tokens migration, so nothing to switch off here.
 	}
 
@@ -48,6 +48,8 @@ class AppServiceProvider extends ServiceProvider
 		app()->instance('db_prefix', getenv('DB_PREFIX'));
 		app()->instance('db_default', getenv('DB_DATABASE'));
 		app()->instance('db_hr_master', getenv('DB_HR_MASTER_DATABASE') . '.');
+		// full-api: login accounts and tokens live in the access database (ACCESS_DB_DATABASE, hr_access_api), owned by api-users-new
+		app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access') . '.');
 		app()->instance('db_hr_transaksi', getenv('DB_HR_TRANSAKSI_DATABASE') . '.');
 		app()->instance('db_talent_acquisition', getenv('DB_DATABASE') . '.');
 		app()->instance('db_psikotes', getenv('DB_PSIKOTES_DATABASE') . '.');
@@ -57,7 +59,6 @@ class AppServiceProvider extends ServiceProvider
 		app()->instance('db_talent_development', getenv('DB_TALENT_DEVELOPMENT_DATABASE') . '.');
 		app()->instance('db_bsc', getenv('DB_BSC_DATABASE') . '.');
 		app()->instance('db_talent_recruitment', getenv('DB_TALENT_RECRUITMENT_DATABASE') . '.');
-		app()->instance('db_payroll', getenv('DB_PAYROLL_DATABASE') . '.');
 		app()->instance('VALIDATE_TOKEN_URL', getenv('VALIDATE_TOKEN_URL'));
 		app()->instance('APP_URL', getenv('APP_URL'));
 		app()->singleton('user_id', function () {

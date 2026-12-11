@@ -36,4 +36,10 @@ return [
         'url' => rtrim((string) env('USERS_API_URL'), '/'),
     ],
 
+    // full-api: HRIS API v1 (employee names/emails and the masters), key of the portal (php artisan hris:api-client portal)
+    'hris_api_v1' => [
+        'url' => rtrim((string) env('HRIS_API_V1_URL'), '/'),
+        'key' => (string) env('HRIS_API_V1_KEY', ''),
+    ],
+
 ];

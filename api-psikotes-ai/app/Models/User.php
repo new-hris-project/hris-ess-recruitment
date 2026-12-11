@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Traits\HasRolesCare;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -14,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class User extends Authenticatable
 {
 
-    use HasApiTokens, HasFactory, Notifiable, HasRolesCare;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * @property string $username
@@ -84,21 +83,6 @@ class User extends Authenticatable
 	public function __construct()
     {
         parent::__construct();
-		$this->table = resolve('db_prefix') . resolve('db_hr_master') . 'users';
-    }
-
-    public function roles(): BelongsToMany
-    {
-        return $this->belongsToMany(RoleCare::class, 'role_user_app_care', 'user_id', 'role_id');
-    }
-
-	public function pengguna()
-    {
-        return $this->belongsTo(Pengguna::class, 'username', 'pengguna');
-    }
-
-	public function getAllPermissionsCare()
-    {
-        return $this->roles->flatMap->permissions->pluck('name')->toArray();
+		$this->table = resolve('db_prefix') . resolve('db_access') . 'users';
     }
 }

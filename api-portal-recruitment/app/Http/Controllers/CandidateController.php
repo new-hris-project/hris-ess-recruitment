@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\HrisMasterExists;
 use App\Support\StepChecklist;
 use App\Enums\CandidateAction;
 use App\Enums\CandidateStage;
@@ -200,7 +201,7 @@ class CandidateController extends BaseController
 	{
 		if (!$candidate->isInProcess()) return $this->jsonFalse("A candidate who is {$candidate->status_rekrutmen->value} can no longer change.", 409);
 		$data = $request->validate([
-			'kode_poh' => ['required', 'string', Rule::exists('hr_master_2026.mst_provinsi', 'kode')->where('kode_negara', 'INA')],
+			'kode_poh' => ['required', 'string', new HrisMasterExists('mst_provinsi', ['kode_negara' => 'INA'])],
 		], ['kode_poh.required' => 'Pick the point of hire.', 'kode_poh.exists' => 'The point of hire must be a province in Indonesia.']);
 
 		$candidate->update(['kode_poh' => $data['kode_poh'], 'updated_by' => $this->nik($request)]);

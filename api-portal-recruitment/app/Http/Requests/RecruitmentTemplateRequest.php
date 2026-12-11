@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisEmployeeExists;
 use App\Enums\RecruitmentStep;
 use App\Models\MstRecruitmentFormModel;
 use App\Models\MstRecruitmentTemplateModel;
@@ -28,7 +29,7 @@ class RecruitmentTemplateRequest extends ApiRequest
 			'is_default' => ['sometimes', 'boolean'],
 			'kode_form_template' => [$this->requiredOnCreate(), 'string', Rule::exists('talent_recruitment.mst_recruitment_form_template', 'kode')->where('aktif', 1)],
 			'recruiters' => ['sometimes', 'array'],
-			'recruiters.*' => ['string', 'distinct', Rule::exists('hr_master_2026.mst_biodata', 'nik')],
+			'recruiters.*' => ['string', 'distinct', new HrisEmployeeExists()],
 			'steps' => [$this->requiredOnCreate(), 'array', 'min:2'],
 			'steps.*.tahapan' => ['required', 'distinct', Rule::in(array_map(fn(RecruitmentStep $step) => $step->value, RecruitmentStep::templateSteps()))],
 			'steps.*.urutan' => ['required', 'integer', 'min:1', 'max:99'],

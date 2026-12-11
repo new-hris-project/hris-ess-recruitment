@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
 use App\Models\MstSumberKandidatModel;
-use Illuminate\Support\Facades\DB;
 
 /** Master lists the public application form needs, no login. Plain JSON, like the public job vacancies. */
 class PublicMasterController extends BaseController
@@ -14,11 +14,8 @@ class PublicMasterController extends BaseController
 	/** GET /provinsi — active provinces of Indonesia, by name: [{kode, nama}]. kode is what POST /apply takes as kode_domisili. */
 	public function provinsi()
 	{
-		$rows = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_provinsi')
-			->where('kode_negara', self::DOMICILE_COUNTRY)
-			->where('aktif', 1)
-			->orderBy('nama')
-			->get(['kode', 'nama']);
+		// full-api: from the HRIS API v1
+		$rows = HrisMasters::list('mst_provinsi', fn($r) => ($r->kode_negara ?? null) === self::DOMICILE_COUNTRY);
 
 		return $this->exit(['success' => true, 'data' => $rows], 200, false);
 	}
@@ -32,12 +29,8 @@ class PublicMasterController extends BaseController
 	{
 		$search = trim((string) $request->query('search'));
 		$kode = trim((string) $request->query('kode'));
-		$rows = DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_posisi')
-			->where('aktif', 1)
-			->when($kode !== '', fn($q) => $q->where('kode', $kode))
-			->when($kode === '' && $search !== '', fn($q) => $q->where('nama', 'like', '%' . addcslashes($search, '%_\\') . '%'))
-			->orderBy('nama')->limit(30)
-			->get(['kode', 'nama']);
+		// full-api: from the HRIS API v1
+		$rows = HrisMasters::list('mst_posisi', $kode !== '' ? fn($r) => $r->kode === $kode : null, $kode === '' ? $search : '', 30);
 
 		return $this->exit(['success' => true, 'data' => $rows], 200, false);
 	}

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\HrisMasters;
+use App\Support\HrisPeople;
+
 use App\Enums\CandidateAction;
 use App\Enums\OfferingStatus;
 use App\Enums\OnboardingStatus;
@@ -711,7 +714,7 @@ class OnboardingController extends BaseController
 
 	private function nameOf(string $master, ?string $kode): ?string
 	{
-		return $kode ? DB::table(resolve('db_prefix') . resolve('db_hr_master') . $master)->where('kode', $kode)->value('nama') : null;
+		return HrisMasters::any($master, $kode);
 	}
 
 	/**
@@ -740,9 +743,9 @@ class OnboardingController extends BaseController
 		$slot = OfferingRoles::vpHrSlot();
 		// the signer chosen in HRIS is kept with the letter (the user, 10-12-2026); a letter without one keeps the old rule
 		$signerNik = $onboarding->nik_penandatangan ?: ($slot ? (OfferingRoles::holdersOf($slot)[0] ?? null) : null);
-		$signer = $signerNik ? DB::table($prefix . 'mst_biodata')->where('nik', $signerNik)->value('nama') : null;
+		$signer = $signerNik ? HrisPeople::name($signerNik) : null;
 
-		$superior = $proposal?->nik_atasan ? DB::table($prefix . 'mst_biodata')->where('nik', $proposal->nik_atasan)->first(['nik', 'nama']) : null;
+		$superior = $proposal?->nik_atasan ? HrisPeople::find($proposal->nik_atasan) : null;
 		$level = $this->nameOf('mst_tingkat_jabatan', $proposal?->kode_tingkat_jabatan);
 		$position = $this->nameOf('mst_posisi', $proposal?->kode_posisi);
 
@@ -764,8 +767,7 @@ class OnboardingController extends BaseController
 					'alamat' => $company->alamat, 'no_kontak' => $company->no_kontak, 'kop' => $company->kop] : null,
 				'lokasi_perusahaan' => $this->nameOf('mst_lokasi', $proposal?->kode_lokasi),
 				// the city of the work location: the place on the signature line (UAT 2026-11-26)
-				'kota' => $proposal?->kode_lokasi ? DB::table($prefix . 'mst_lokasi as l')->join($prefix . 'mst_kota as k', 'k.kode', '=', 'l.kode_kota')
-					->where('l.kode', $proposal->kode_lokasi)->value('k.nama') : null,
+				'kota' => HrisMasters::value('mst_kota', HrisMasters::value('mst_lokasi', $proposal?->kode_lokasi, 'kode_kota')),
 			],
 			'pihak_kedua' => [
 				'nik' => $onboarding->nik,

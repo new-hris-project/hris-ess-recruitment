@@ -21,7 +21,8 @@ return [
     'default_app' => 'web_career',
 
     // Where the rows go: a copy of the default connection pointed at this schema (same server, user and password)
-    'database' => env('AUDIT_DB_DATABASE', $prefix . 'hr_access'),
+    // full-api: the audit trail lives in the access database (ACCESS_DB_DATABASE, hr_access_api) unless AUDIT_DB_DATABASE says otherwise
+    'database' => env('AUDIT_DB_DATABASE', $prefix . env('ACCESS_DB_DATABASE', 'hr_access')),
     'table' => 'trn_audit_trail',
     // Another server for the audit table (default: the API's own DB host)
     'host' => env('AUDIT_DB_HOST'),

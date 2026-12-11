@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\HrisMasterExists;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,9 +24,9 @@ class CnbProposalRequest extends ApiRequest
 			'kode_bpjs_tk' => ['sometimes', 'nullable', 'string', 'max:20'],
 			'kode_bpjs_kes' => ['sometimes', 'nullable', 'string', 'max:5'],
 			'kode_tipe_ptkp' => ['sometimes', 'nullable', 'string', 'max:5', 'exists:hr_master_2026.mst_tipe_ptkp,kode'],
-			'kode_perusahaan' => ['sometimes', 'nullable', 'string', 'max:5', Rule::exists('hr_master_2026.mst_perusahaan', 'kode')->where('aktif', 1)],
+			'kode_perusahaan' => ['sometimes', 'nullable', 'string', 'max:5', new HrisMasterExists('mst_perusahaan', ['aktif' => 1])],
 			'kode_lokasi_payroll' => ['sometimes', 'nullable', 'string', 'max:30'],
-			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', 'max:10', Rule::exists('hr_master_2026.mst_tingkat_jabatan', 'kode')->where('aktif', 1)],
+			'kode_tingkat_jabatan' => ['sometimes', 'nullable', 'string', 'max:10', new HrisMasterExists('mst_tingkat_jabatan', ['aktif' => 1])],
 			// the CURRENT deductions worked out by the formulas instead of the candidate's (CnbProposalCalculator::CURRENT_RUMUS)
 			'current_rumus' => ['sometimes', 'array'],
 			'current_rumus.*' => ['string', 'distinct', 'in:' . implode(',', \App\Support\CnbProposalCalculator::CURRENT_RUMUS)],
