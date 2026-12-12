@@ -510,9 +510,9 @@ class TalentDevelopmentActualController extends BaseController
 		}
 
 		$file = $this->photo_files($actual)->get($index - 1);
-		if (!$file || !file_exists($file->file_path)) return $this->jsonFalse(__('domain.photo_value_of_talent_development_actual_value_not_found_7f9da4', ['arg1' => ($index), 'arg2' => ($id)]), 404);
+		if (!$file || !($real = \App\Support\FileStorage::resolve((string) $file->file_path))) return $this->jsonFalse(__('domain.photo_value_of_talent_development_actual_value_not_found_7f9da4', ['arg1' => ($index), 'arg2' => ($id)]), 404);
 
-		return response()->file($file->file_path);
+		return response()->file($real);
 	}
 
 	/** GET /penilaian/{id} — ratings of one talent development, newest first. 403 when it is not visible. */
@@ -636,7 +636,7 @@ class TalentDevelopmentActualController extends BaseController
 				if ($td_file) {
 					if ($count) {
 						foreach ($td_file as $file) {
-							if (file_exists($file->file_path)) {
+							if (\App\Support\FileStorage::resolve((string) $file->file_path)) {
 								$data += 1;
 							}
 						}
@@ -644,8 +644,8 @@ class TalentDevelopmentActualController extends BaseController
 					else {
 						$image = [];
 						foreach ($td_file as $file) {
-							if (file_exists($file->file_path)) {
-								$image[] = base64_encode(file_get_contents($file->file_path));
+							if ($real = \App\Support\FileStorage::resolve((string) $file->file_path)) {
+								$image[] = base64_encode(file_get_contents($real));
 							}
 						}
 

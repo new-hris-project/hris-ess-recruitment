@@ -407,9 +407,9 @@ class IDPActualController extends BaseController
 		if (!$this->can_view_idp($user_nik, $actual->idpTarget->idp_id)) return $this->jsonFalse(__('domain.you_can_t_see_idp_actual_value_0139a3', ['arg1' => ($id)]), 403);
 
 		$file = $this->photo_files($actual)->get($index - 1);
-		if (!$file || !file_exists($file->file_path)) return $this->jsonFalse(__('domain.photo_value_of_idp_actual_value_not_found_bf9200', ['arg1' => ($index), 'arg2' => ($id)]), 404);
+		if (!$file || !($real = \App\Support\FileStorage::resolve((string) $file->file_path))) return $this->jsonFalse(__('domain.photo_value_of_idp_actual_value_not_found_bf9200', ['arg1' => ($index), 'arg2' => ($id)]), 404);
 
-		return response()->file($file->file_path);
+		return response()->file($real);
 	}
 
 	/** Entries newest first: by actual_date, then by last change. */
@@ -554,7 +554,7 @@ class IDPActualController extends BaseController
 				if ($idp_file) {
 					if ($count) {
 						foreach ($idp_file as $file) {
-							if (file_exists($file->file_path)) {
+							if (\App\Support\FileStorage::resolve((string) $file->file_path)) {
 								$data += 1;
 							}
 						}
@@ -562,8 +562,8 @@ class IDPActualController extends BaseController
 						$image = [];
 
 						foreach ($idp_file as $file) {
-							if (file_exists($file->file_path)) {
-								$image[] = base64_encode(file_get_contents($file->file_path));
+							if ($real = \App\Support\FileStorage::resolve((string) $file->file_path)) {
+								$image[] = base64_encode(file_get_contents($real));
 							}
 						}
 

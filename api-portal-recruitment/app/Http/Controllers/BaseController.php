@@ -199,7 +199,7 @@ class BaseController extends Controller
     {
         $y = date('Y');
         $m = date('m');
-        $path = storage_path("$storageName/$y/$m/");
+        $path = config('filesystems.file_root') . "/$storageName/$y/$m/";
 
         $uc = new UploadController();
         $upload = $uc->upload($path, $base64File, $namaFile);
@@ -625,7 +625,7 @@ class BaseController extends Controller
         $file_path = '';
         $format = ['jpg','png','jpeg', 'JPG','PNG','JPEG'];
         foreach ($format as $key => $val) {
-            $path = storage_path("/$dir/$nik.$val");
+            $path = config('filesystems.file_root') . "/$dir/$nik.$val";
             if (file_exists($path)) {
                 $file_path = $path;
                 break;

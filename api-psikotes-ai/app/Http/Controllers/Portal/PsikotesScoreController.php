@@ -1367,7 +1367,7 @@ class PsikotesScoreController extends InternalController
 			foreach (self::PHOTO_CODES as $code) {
 				foreach (self::filesIn("$folder/$code") as $file) $add($code, $file);
 			}
-		} elseif ((int) $sesi->ke === 1 && ($legacy = storage_path('saveImage'))) {
+		} elseif ((int) $sesi->ke === 1 && ($legacy = config('psikotes.file_root') . '/saveImage')) {
 			// photos saved before the attempts: saveImage/{year of the test date}/{email}/, the test code in the file name
 			$path = $legacy . '/' . Carbon::parse($peserta->tanggal_tes ?: $peserta->created_at)->format('Y') . '/' . $peserta->email;
 			foreach (self::filesIn($path) as $file) {

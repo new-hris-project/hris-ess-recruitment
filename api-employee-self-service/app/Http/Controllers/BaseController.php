@@ -252,13 +252,13 @@ class BaseController extends Controller
     {
         $y = date('Y');
         $m = date('m');
-        $path = storage_path("$storageName/$y/$m/");
+        // folder from .env (FILE_STORAGE_PATH); the database keeps the path relative to it, so the files can move to another server
+        $path = \App\Support\FileStorage::path("$storageName/$y/$m/");
 
         $uc = new UploadController();
         $upload = $uc->upload($path, $base64File, $namaFile);
         if ($upload['success'] && $upload['path']) {
-            // init data 02 file perjanjian
-            return $upload['path'];
+            return \App\Support\FileStorage::relative($upload['path']);
         } else {
             $res['message'] = __('messages.shared.upload_failed', ['storage' => $storageName]);
             if (isset($upload['message'])) $res['message'] .= $upload['message'];
@@ -749,7 +749,7 @@ class BaseController extends Controller
         $file_path = '';
         $format = ['jpg','png','jpeg', 'JPG','PNG','JPEG'];
         foreach ($format as $key => $val) {
-            $path = storage_path("/$dir/$nik.$val");
+            $path = \App\Support\FileStorage::path("$dir/$nik.$val");
             if (file_exists($path)) {
                 $file_path = $path;
                 break;

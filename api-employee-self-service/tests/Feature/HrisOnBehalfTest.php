@@ -59,7 +59,7 @@ class HrisOnBehalfTest extends TestCase
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'api/hris/') && !str_starts_with($r->uri(), 'api/hris/test_')
             // the HRIS API v1 webhook (full-api) has its own signature check (X-HRIS-Signature), not the service key
             && $r->uri() !== 'api/hris/webhook');
-        $this->assertSame(['api/hris/approver', 'api/hris/cancel_leave', 'api/hris/create_leave', 'api/hris/getFile', 'api/hris/get_holiday', 'api/hris/get_trn_leave', 'api/hris/leave_adjust', 'api/hris/leave_balances', 'api/hris/leave_list', 'api/hris/leave_summary', 'api/hris/leave_type', 'api/hris/pull_final', 'api/hris/pull_gone', 'api/hris/shift_change', 'api/hris/time_masters', 'api/hris/time_rows'],
+        $this->assertSame(['api/hris/approver', 'api/hris/cancel_leave', 'api/hris/create_leave', 'api/hris/getFile', 'api/hris/get_holiday', 'api/hris/get_trn_leave', 'api/hris/leave_adjust', 'api/hris/leave_balances', 'api/hris/leave_list', 'api/hris/leave_summary', 'api/hris/leave_type', 'api/hris/pull_final', 'api/hris/pull_gone', 'api/hris/push', 'api/hris/shift_change', 'api/hris/time_masters', 'api/hris/time_rows'],
             $routes->map->uri()->sort()->values()->all());
         foreach ($routes as $r) {
             $this->assertNotEmpty(array_filter($r->gatherMiddleware(), fn ($m) => str_starts_with((string) $m, 'hrisOnBehalf')));

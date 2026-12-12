@@ -1,6 +1,20 @@
 <?php
 
+// Upload folders from .env only (no folder of another project is guessed):
+// - FILE_STORAGE_PATH: this API's candidate files, one sub-folder per disk below (empty = storage/ of this app)
+// - HRIS_STORAGE_PATH: old layout only (cv / candidate_process / technical test results kept in api-hris's shared storage under
+//   their old folder names); used when FILE_STORAGE_PATH is empty
+$fileRoot = rtrim((string) env('FILE_STORAGE_PATH', ''), '/');
+$oldRoot = rtrim((string) env('HRIS_STORAGE_PATH', ''), '/');
+$fileDir = fn (string $own, ?string $old = null): string => $fileRoot !== ''
+    ? "$fileRoot/$own"
+    : ($old !== null && $oldRoot !== '' ? "$oldRoot/$old" : storage_path($own));
+
 return [
+
+    // root of this API's uploads (App\Http\Controllers\BaseController upload helpers)
+    'file_root' => $fileRoot !== '' ? $fileRoot : storage_path(),
+
 
     /*
     |--------------------------------------------------------------------------
@@ -44,35 +58,26 @@ return [
             'throw' => false,
         ],
 
-        // candidates' CVs; private, served only through the bearer-token download endpoints. Kept in api-hris's shared storage
-        // (candidate_cv), like the attachments of api-employee-self-service: HRIS_STORAGE_PATH, else ../api-hris/storage next to
-        // this project; storage/cv when neither exists (local machines without api-hris)
+        // candidates' CVs; private, served only through the bearer-token download endpoints (folder: see $fileDir above)
         'cv' => [
             'driver' => 'local',
-            'root' => env('HRIS_STORAGE_PATH')
-                ? rtrim(env('HRIS_STORAGE_PATH'), '/') . '/candidate_cv'
-                : (is_dir(base_path('../api-hris/storage')) ? base_path('../api-hris/storage/candidate_cv') : storage_path('cv')),
+            'root' => $fileDir('cv', 'candidate_cv'),
             'throw' => false,
         ],
 
         // every file the candidate attaches in the web portal (CV, documents, pay slips, signed offering letter, test answers), in
-        // api-hris's storage like api-employee-self-service: candidate_process/<jenis>/<YYYY>/<MM>/<kode>_<time>.<ext>
+        // candidate_process/<jenis>/<YYYY>/<MM>/<kode>_<time>.<ext>
         // (App\Support\CandidateFiles)
         'candidate_process' => [
             'driver' => 'local',
-            'root' => env('HRIS_STORAGE_PATH')
-                ? rtrim(env('HRIS_STORAGE_PATH'), '/') . '/candidate_process'
-                : (is_dir(base_path('../api-hris/storage')) ? base_path('../api-hris/storage/candidate_process') : storage_path('candidate_process')),
+            'root' => $fileDir('candidate_process', 'candidate_process'),
             'throw' => false,
         ],
 
-        // technical test results uploaded by HR, one folder per candidate (technical_test/{kode_candidate}/...): in api-hris's
-        // storage like the CVs, so the files sit on the server next to the other HRIS files
+        // technical test results uploaded by HR, one folder per candidate (technical_test/{kode_candidate}/...)
         'technical_test_result' => [
             'driver' => 'local',
-            'root' => env('HRIS_STORAGE_PATH')
-                ? rtrim(env('HRIS_STORAGE_PATH'), '/') . '/technical_test'
-                : (is_dir(base_path('../api-hris/storage')) ? base_path('../api-hris/storage/technical_test') : storage_path('technical_test_result')),
+            'root' => $fileDir('technical_test_result', 'technical_test'),
             'throw' => false,
         ],
 
@@ -80,14 +85,14 @@ return [
         // served only through the download endpoints
         'technical_test' => [
             'driver' => 'local',
-            'root' => storage_path('technical_test'),
+            'root' => $fileDir('technical_test'),
             'throw' => false,
         ],
 
         // MCU reports (PDF, from the clinic via HR); private, served only through the download endpoint
         'mcu' => [
             'driver' => 'local',
-            'root' => storage_path('mcu'),
+            'root' => $fileDir('mcu'),
             'throw' => false,
         ],
 
@@ -95,7 +100,7 @@ return [
         // endpoints
         'document_administration' => [
             'driver' => 'local',
-            'root' => storage_path('document_administration'),
+            'root' => $fileDir('document_administration'),
             'throw' => false,
         ],
 
@@ -103,7 +108,7 @@ return [
         // through the download endpoints
         'offering' => [
             'driver' => 'local',
-            'root' => storage_path('offering'),
+            'root' => $fileDir('offering'),
             'throw' => false,
         ],
 

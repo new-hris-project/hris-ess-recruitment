@@ -1,10 +1,14 @@
 <?php
 
+// Upload folder from .env only (no folder of another project is guessed):
+// - FILE_STORAGE_PATH: this API's files (empty = storage/ of this app)
+// - HRIS_STORAGE_PATH: old layout only (photos kept in api-hris's shared storage); used when FILE_STORAGE_PATH is empty
+$root = rtrim((string) env('FILE_STORAGE_PATH', ''), '/');
+$old = rtrim((string) env('HRIS_STORAGE_PATH', ''), '/');
+
 return [
-    // the camera photos taken during the tests, per attempt: psikotes_foto/ in api-hris's shared storage (HRIS_STORAGE_PATH, else
-    // ../api-hris/storage next to this project), where api-portal-recruitment reads them; storage/psikotes_foto when neither
-    // exists (a local machine without api-hris). The folder is made when missing.
-    'photo_path' => env('HRIS_STORAGE_PATH')
-        ? rtrim(env('HRIS_STORAGE_PATH'), '/') . '/psikotes_foto'
-        : (is_dir(base_path('../api-hris/storage')) ? base_path('../api-hris/storage/psikotes_foto') : storage_path('psikotes_foto')),
+    // root of this API's uploads (camera photos saved before the attempts: saveImage/)
+    'file_root' => $root !== '' ? $root : storage_path(),
+    // the camera photos taken during the tests, per attempt: psikotes_foto/{attempt}/{TEST}/. The folder is made when missing.
+    'photo_path' => ($root !== '' ? $root : ($old !== '' ? $old : storage_path())) . '/psikotes_foto',
 ];

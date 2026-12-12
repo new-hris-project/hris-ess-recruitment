@@ -16,39 +16,14 @@ class DinasFileAvailability
     ];
 
     /**
-     * Absolute path of a stored file, or null when it is not on disk or lies outside the allowed storage folders. Absolute paths
-     * (mobile uploads) and relative paths (web uploads from api-hris) must end up inside storage/ of this app or inside
-     * HRIS_STORAGE_PATH.
+     * Absolute path of a stored file, or null when it is not on disk or lies outside the upload folders of .env
+     * (FILE_STORAGE_PATH, HRIS_STORAGE_PATH). Old rows with an absolute path from another machine are found by the part after
+     * "/storage/".
      */
     public function resolve(string $file_path): ?string
     {
-        $file_path = trim($file_path);
-        if ($file_path === '' || str_contains($file_path, "\0")) {
-            return null;
-        }
-
-        $roots = array_filter([
-            realpath(storage_path()),
-            realpath((string) env('HRIS_STORAGE_PATH', base_path('../api-hris/storage'))),
-        ]);
-
-        $candidates = str_starts_with($file_path, '/')
-            ? [$file_path]
-            : array_map(fn (string $root): string => $root.'/'.ltrim($file_path, '/'), $roots);
-
-        foreach ($candidates as $candidate) {
-            $real = realpath($candidate);
-            if (! $real || ! is_file($real)) {
-                continue;
-            }
-            foreach ($roots as $root) {
-                if (str_starts_with($real, $root.DIRECTORY_SEPARATOR)) {
-                    return $real;
-                }
-            }
-        }
-
-        return null;
+        // FILE_STORAGE_PATH of this API, then HRIS_STORAGE_PATH (booking / ticket files uploaded in HRIS): App\Support\FileStorage
+        return \App\Support\FileStorage::resolve($file_path);
     }
 
     public function exists(string $file_path): bool

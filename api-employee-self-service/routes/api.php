@@ -49,6 +49,7 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		// full-api (12-12-2026): the cut-off pull of HRIS (hris:ess-pull) reads the final leave, permits, attendance corrections and medical claims here
 		Route::post('/pull_final', [\App\Http\Controllers\Hris\HrisPullController::class, 'final']);
 		Route::post('/pull_gone', [\App\Http\Controllers\Hris\HrisPullController::class, 'gone']);
+		Route::post('/push', [\App\Http\Controllers\Hris\HrisPushController::class, 'push']);
 	});
 	// full-api (12-12-2026): the recruitment portal server (header X-Internal-Key = INTERNAL_API_KEY, as internal/notification), ESS data of the C&B proposal
 	Route::middleware(['portalService'])->prefix('portal')->group(function () {
