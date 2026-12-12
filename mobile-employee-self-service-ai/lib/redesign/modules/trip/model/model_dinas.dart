@@ -247,7 +247,7 @@ class DinasTripItem {
   factory DinasTripItem.fromJson(Map<String, dynamic> j) => DinasTripItem(
         id: asString(j['id']) ?? '',
         status: asString(j['status']) ?? '',
-        badges: [..._badges(j['badges']), ..._bookingBadges(j)],
+        badges: [..._badges(j['badges'], j['reschedule_rejected_sides']), ..._bookingBadges(j)],
         startDate: asString(j['start_date']) ?? '',
         endDate: asString(j['end_date']) ?? '',
         purpose: asString(j['purpose']) ?? '',
@@ -284,7 +284,18 @@ class DinasTripItem {
       );
 }
 
-List<String> _badges(dynamic j) => j is List ? [for (final x in j) '$x'] : const [];
+/// `reschedule_rejected_sides` (transport / hotel) menyebut item yang ditolak di badge "Reschedule Rejected", supaya badge tidak
+/// terbaca seolah reschedule item lain ikut ditolak. Server lama (tanpa field ini) atau dua sisi: teks badge tetap.
+List<String> _badges(dynamic j, [dynamic sides]) {
+  if (j is! List) return const [];
+  final side = sides is List && sides.length == 1 ? '${sides.first}' : null;
+  final label = switch (side) { 'transport' => tripBadgeRescheduleRejectedTransport, 'hotel' => tripBadgeRescheduleRejectedHotel, _ => null };
+  return [for (final x in j) '$x' == tripBadgeRescheduleRejected && label != null ? label : '$x'];
+}
+
+const tripBadgeRescheduleRejected = 'Reschedule Rejected';
+const tripBadgeRescheduleRejectedTransport = 'Transport Reschedule Rejected';
+const tripBadgeRescheduleRejectedHotel = 'Hotel Reschedule Rejected';
 
 /// Badge yang menunggu tindakan, dari `transport_summary` / `hotel_summary` di daftar:
 /// booking OM menunggu diterima, dan refund (pembatalan ke supplier) yang masih diurus OM.
@@ -520,6 +531,8 @@ class DinasTransportRow {
     this.refund,
     this.changePending = false,
     this.reschedule,
+    this.rescheduleRejected = false,
+    this.rescheduleRejectedReason,
     this.capabilities = const DinasRowCapabilities(),
     this.operatorRequested,
     this.operator,
@@ -555,6 +568,10 @@ class DinasTransportRow {
   /// Perubahan requester pada baris Booked, menunggu penawaran baru dari OM. Booking lama tetap aktif.
   final bool changePending;
   final DinasReschedule? reschedule;
+
+  /// `reschedule_rejected`: atasan menolak reschedule baris ini; booking tetap, baris ini tidak bisa di-reschedule lagi.
+  final bool rescheduleRejected;
+  final String? rescheduleRejectedReason;
   final DinasRowCapabilities capabilities;
   final String type;
   final String from;
@@ -605,6 +622,8 @@ class DinasTransportRow {
       refund: DinasRefund.fromJson(j['completed_booking_cancellation']),
       changePending: j['pending_change'] != null,
       reschedule: DinasReschedule.fromJson(j['after_issue_request']),
+      rescheduleRejected: j['reschedule_rejected'] is Map,
+      rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
       capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
       type: asString(j['nama_transport_type']) ?? '-',
       from: place('origin_location', 'origin_text'),
@@ -644,6 +663,8 @@ class DinasHotelRow {
     this.refund,
     this.changePending = false,
     this.reschedule,
+    this.rescheduleRejected = false,
+    this.rescheduleRejectedReason,
     this.capabilities = const DinasRowCapabilities(),
     this.roomCount,
     this.rooms = const [],
@@ -677,6 +698,10 @@ class DinasHotelRow {
   /// Perubahan requester pada baris Booked, menunggu penawaran baru dari OM. Booking lama tetap aktif.
   final bool changePending;
   final DinasReschedule? reschedule;
+
+  /// `reschedule_rejected`: atasan menolak reschedule baris ini; booking tetap, baris ini tidak bisa di-reschedule lagi.
+  final bool rescheduleRejected;
+  final String? rescheduleRejectedReason;
   final DinasRowCapabilities capabilities;
 
   /// `jumlah_kamar`. Null bila server belum mengirimnya.
@@ -725,6 +750,8 @@ class DinasHotelRow {
         refund: DinasRefund.fromJson(j['completed_booking_cancellation']),
         changePending: j['pending_change'] != null,
         reschedule: DinasReschedule.fromJson(j['after_issue_request']),
+        rescheduleRejected: j['reschedule_rejected'] is Map,
+        rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
         capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
         name: asString(j['nama_hotel']) ?? '-',
         checkIn: asString(j['check_in']) ?? '',
@@ -1005,8 +1032,8 @@ class DinasDetail {
   /// Teks badge dari server (`badges`), di samping [status].
   final List<String> badges;
 
-  /// Server belum mengirim alasan penolakan per item, jadi hanya badge yang bisa dibaca.
-  bool get rescheduleRejected => badges.contains('Reschedule Rejected');
+  /// Ada item yang reschedule-nya ditolak atasan (badge umum atau per sisi). Item mana: `rescheduleRejected` di baris.
+  bool get rescheduleRejected => badges.any((b) => b.endsWith(tripBadgeRescheduleRejected));
   final bool employeeTravels;
   final String nik;
   final String? employeeName;
@@ -1203,7 +1230,7 @@ class DinasDetail {
   factory DinasDetail.fromJson(Map<String, dynamic> j) => DinasDetail(
         id: asString(j['id']) ?? '',
         status: asString(j['status']) ?? '',
-        badges: _badges(j['badges']),
+        badges: _badges(j['badges'], j['reschedule_rejected_sides']),
         employeeTravels: j['employee_travels'] == null ? true : _flag(j['employee_travels']),
         nik: asString(j['nik']) ?? '',
         employeeName: asString(j['nama_employee']),

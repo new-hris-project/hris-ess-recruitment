@@ -1177,9 +1177,20 @@ class ScreenTripDinasDetail extends StatelessWidget {
             bright: true,
             eyebrow: 'Business Trip · @id'.trWith({'id': t.id}),
             actions: [
-              Wrap(spacing: 6.sp, runSpacing: 4.sp, alignment: WrapAlignment.end, children: [
-                for (final b in t.badges.isNotEmpty ? t.badges : [s == AppStatus.unknown ? t.status : s.label]) TripHeaderPill(b),
-              ]),
+              // Satu baris: badge panjang (mis. "Transport Reschedule Rejected") mengecil sedikit, tidak overflow / menimpa judul.
+              Flexible(
+                flex: 8,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (final (i, b) in (t.badges.isNotEmpty ? t.badges : [s == AppStatus.unknown ? t.status : s.label]).indexed) ...[
+                      if (i > 0) SizedBox(width: 6.sp),
+                      TripHeaderPill(b),
+                    ],
+                  ]),
+                ),
+              ),
             ],
             titleWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final line in _routeLines(t)) Text(line, style: AppText.display.copyWith(fontSize: 26.sp, letterSpacing: -0.5, height: 1.15)),
@@ -1240,7 +1251,15 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if (!t.cancellationPending && t.cancellationNotAvailable) EssInfoNote(_withReason('Your cancellation was rejected, your trip stays open.'.tr, t.cancellationNotAvailableReason), icon: Icons.block_rounded),
       if (!t.cancellationPending && t.cancellationRejectedReason != null)
         EssInfoNote(_withReason(t.isRequester ? 'Your cancellation was rejected, your trip stays open.'.tr : 'The cancellation was rejected, the trip stays open.'.tr, t.cancellationRejectedReason), icon: Icons.block_rounded),
-      if (t.rescheduleRejected) EssInfoNote('A reschedule was rejected. The current ticket stays valid, and that item cannot be rescheduled again.'.tr, icon: Icons.block_rounded),
+      if (t.rescheduleRejected)
+        EssInfoNote(
+            (t.badges.contains(tripBadgeRescheduleRejectedTransport)
+                    ? 'The transport reschedule was rejected. The current ticket stays valid, and that item cannot be rescheduled again.'
+                    : t.badges.contains(tripBadgeRescheduleRejectedHotel)
+                        ? 'The hotel reschedule was rejected. The current booking stays valid, and that item cannot be rescheduled again.'
+                        : 'A reschedule was rejected. The current ticket stays valid, and that item cannot be rescheduled again.')
+                .tr,
+            icon: Icons.block_rounded),
       if ((t.rejectedReason ?? '').isNotEmpty) EssInfoNote('Rejected: @rejectedReason. Create a new request if you still need to travel.'.trWith({'rejectedReason': '${t.rejectedReason}'}), icon: Icons.block_rounded),
       if (t.appStatus == AppStatus.canceled || (t.canceledReason ?? '').isNotEmpty) EssInfoNote(_withReason('Trip was canceled.'.tr, t.canceledReason), icon: Icons.cancel_outlined),
       if (t.isFinished) EssInfoNote(_closedText(t), icon: Icons.flag_outlined),
@@ -1569,7 +1588,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
   }
 
   /// Catatan di bawah satu transport / hotel: siapa yang memegang langkah berikutnya.
-  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason}) {
+  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason}) {
     final booked = isBookedRow(status);
     // Jawaban atas penawaran OM menggantikan baris "Booked." (canvas TripCaseItemMore). Selama perubahan menunggu, tidak relevan.
     final answer = changePending ? null : bookingConfirmationLabel(status, confirmation);
@@ -1586,6 +1605,9 @@ class ScreenTripDinasDetail extends StatelessWidget {
       // Penawaran baru sesudah ditolak / booking ulang: alasan OM (event offer / rebooked di riwayat booking).
       if (booked && !changePending && !needsNewOffer(status, confirmation) && (offerReason ?? '').isNotEmpty) info('New offer from Office Management. Reason: @reason'.trWith({'reason': offerReason!})),
       if (reschedule != null) wait('@label Your booking or ticket stays valid until then.'.trWith({'label': reschedule.label})),
+      // Reschedule item ini ditolak atasan: catatan di kartu itu sendiri, bukan hanya badge trip.
+      if (reschedule == null && rescheduleRejected)
+        info(_withReason((hotel ? 'Reschedule rejected by your leader. This booking stays valid and cannot be rescheduled again.' : 'Reschedule rejected by your leader. This ticket stays valid and cannot be rescheduled again.').tr, rescheduleRejectedReason)),
       if (refundRequested) wait('Refund requested. Office Management is checking with the agent.'.tr),
       if (outOfRange) info('These dates are outside the trip dates. Office Management will fix them.'.tr),
     ];
@@ -1737,7 +1759,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: x.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: false, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound]),
+          : _itemNotes(t, hotel: false, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason),
       actions: actions,
     );
   }
@@ -1817,7 +1839,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: h.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound]),
+          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound], rescheduleRejected: h.rescheduleRejected, rescheduleRejectedReason: h.rescheduleRejectedReason),
       actions: actions,
     );
   }
