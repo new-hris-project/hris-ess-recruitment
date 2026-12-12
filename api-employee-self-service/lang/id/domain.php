@@ -216,6 +216,7 @@ return [
     'unpaid_leave_activity_not_found_please_contact_hris_e3f424' => 'Aktivitas cuti tidak dibayar tidak ditemukan, silakan hubungi HRIS',
     'saving_leave_failed_71f2da' => 'Gagal menyimpan cuti',
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Jumlah hari yang diizinkan adalah :arg1. Silakan kurangi jumlah tanggal yang dimasukkan',
+    'leave_not_for_your_religion' => ':arg1 tidak tersedia untuk agama Anda',
     'leave_only_for_married_individual_311b7e' => 'Cuti hanya untuk karyawan yang sudah menikah',
     'leave_only_permitted_for_gender_value_766503' => 'Cuti hanya diizinkan untuk jenis kelamin :arg1',
     'leave_has_been_created_e1ef9d' => 'Cuti telah dibuat',

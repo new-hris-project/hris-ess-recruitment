@@ -216,6 +216,7 @@ return [
     'unpaid_leave_activity_not_found_please_contact_hris_e3f424' => 'Unpaid leave activity not found, please contact HRIS',
     'saving_leave_failed_71f2da' => 'Saving leave failed',
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Total days allowed equal to :arg1. Please reduce the amount of date entered',
+    'leave_not_for_your_religion' => ':arg1 is not available for your religion',
     'leave_only_for_married_individual_311b7e' => 'Leave only for married Individual',
     'leave_only_permitted_for_gender_value_766503' => 'Leave only permitted for gender :arg1',
     'leave_has_been_created_e1ef9d' => 'Leave has been created',

@@ -100,7 +100,7 @@ class LeaveController extends BaseController
                 }
 
                 // Penagambilan shift dan hari libur untuk validasi cuti
-                $biodata = BiodataModel::where('nik', $nik)->first();
+                $biodata = BiodataModel::with('status_nikah')->where('nik', $nik)->first();
                 $shifts = new ShiftService(); // shift yang berlaku per tanggal
 
                 if (!$shifts->has_shift((string)$nik)) {
@@ -228,7 +228,7 @@ class LeaveController extends BaseController
                     $this->jsonFalse($res);
                 }
 
-                $biodata = BiodataModel::where('nik', $nik)->first();
+                $biodata = BiodataModel::with('status_nikah')->where('nik', $nik)->first();
                 $shifts = new ShiftService(); // shift yang berlaku per tanggal
 
                 if (!$shifts->has_shift((string)$nik)) {
@@ -247,15 +247,22 @@ class LeaveController extends BaseController
                     ];
                 });
 
-                // Cuti yang boleh diambil hanya untuk married
-                if ($activity->is_married == 1 && $biodata->kode_status_pernikahan != "SP001") {
-                    $res["message"] = __('domain.leave_only_for_married_individual_311b7e');
-                    $this->jsonFalse($res);
-                }
-
                 // Cuti yang boleh diambil hanya untuk gender
                 if (!in_array($biodata->jenis_kelamin, explode("/", $activity->jekel))) {
                     $res["message"] = __('domain.leave_only_permitted_for_gender_value_766503', ['arg1' => ($activity->jekel)]);
+                    $this->jsonFalse($res);
+                }
+
+                // Cuti yang boleh diambil hanya untuk agama tertentu (kode_agama dipisah ';', sama dengan leave_type)
+                if (isset($activity->kode_agama) && $activity->kode_agama !== '' && !in_array($biodata->kode_agama, explode(';', $activity->kode_agama))) {
+                    $res["message"] = __('domain.leave_not_for_your_religion', ['arg1' => trim($activity->nama)]);
+                    $this->jsonFalse($res);
+                }
+
+                // Cuti yang boleh diambil hanya untuk married: status nikah bernama "Nikah", sama dengan leave_type
+                // (dulu dibandingkan dengan kode "SP001" yang tidak ada di master, sehingga semua karyawan ditolak)
+                if ($activity->is_married == 1 && $biodata->status_nikah?->nama != "Nikah") {
+                    $res["message"] = __('domain.leave_only_for_married_individual_311b7e');
                     $this->jsonFalse($res);
                 }
 
@@ -344,7 +351,7 @@ class LeaveController extends BaseController
                 return Carbon::parse($d)->year;
             }, $input["date"]));
 
-            $biodata = BiodataModel::where('nik', $nik)->first();
+            $biodata = BiodataModel::with('status_nikah')->where('nik', $nik)->first();
             $shifts = new ShiftService(); // shift yang berlaku per tanggal
 
             if (!$shifts->has_shift((string)$nik)) {
@@ -359,15 +366,22 @@ class LeaveController extends BaseController
                 ];
             });
 
-            // Izin yang boleh diambil hanya untuk married
-            if ($activity->is_married == 1 && $biodata->kode_status_pernikahan != "SP001") {
-                $res["message"] = __('domain.leave_only_for_married_individual_311b7e');
-                $this->jsonFalse($res);
-            }
-
             // Izin yang boleh diambil hanya untuk gender
             if (!in_array($biodata->jenis_kelamin, explode("/", $activity->jekel))) {
                 $res["message"] = __('domain.leave_only_permitted_for_gender_value_766503', ['arg1' => ($activity->jekel)]);
+                $this->jsonFalse($res);
+            }
+
+            // Izin yang boleh diambil hanya untuk agama tertentu (kode_agama dipisah ';', sama dengan leave_type)
+            if (isset($activity->kode_agama) && $activity->kode_agama !== '' && !in_array($biodata->kode_agama, explode(';', $activity->kode_agama))) {
+                $res["message"] = __('domain.leave_not_for_your_religion', ['arg1' => trim($activity->nama)]);
+                $this->jsonFalse($res);
+            }
+
+            // Izin yang boleh diambil hanya untuk married: status nikah bernama "Nikah", sama dengan leave_type
+            // (dulu dibandingkan dengan kode "SP001" yang tidak ada di master, sehingga semua karyawan ditolak)
+            if ($activity->is_married == 1 && $biodata->status_nikah?->nama != "Nikah") {
+                $res["message"] = __('domain.leave_only_for_married_individual_311b7e');
                 $this->jsonFalse($res);
             }
 
