@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ActivityModel;
-use App\Models\ApprovalCutiPotongGajiModel;
 use App\Models\BiodataModel;
 use App\Models\PlafonCutiModel;
 use App\Models\SettingCutiModel;
@@ -145,21 +144,34 @@ class LeaveSaldoService
 		return (int)(SettingCutiModel::where('kode_perusahaan', $kode_perusahaan)->value('max_pinjam_cuti') ?? 0);
 	}
 
+	/** Kunci role di HRIS (RoleHolders::APPROVER_ROLES): hak "Unpaid Leave Approval" (tombol Approve) di User Group. */
+	public const UNPAID_APPROVER_KEY = 'ess.leave.unpaid_approve';
+
 	/**
-	 * Penyetuju final cuti potong gaji untuk karyawan (mst_approval_cuti_potong_gaji): baris perusahaan + lokasi
-	 * karyawan, kalau tidak ada baris perusahaan dengan lokasi kosong. null = belum di-setting, potong gaji tidak boleh.
+	 * Penyetuju final cuti potong gaji (setelah atasan): user HRIS yang User Group-nya punya hak Approve "Unpaid Leave Approval"
+	 * dan data scope-nya mencakup karyawan ini (perusahaan, lokasi, ...), jabatan apa pun; salah satu cukup (keputusan user
+	 * 12-12-2026; dulu satu NIK per perusahaan / lokasi di mst_approval_cuti_potong_gaji, tabel itu dibiarkan tetapi tidak
+	 * dibaca lagi). Karyawan itu sendiri tidak ikut. Kosong = belum di-setting, potong gaji tidak boleh.
+	 *
+	 * @return list<string>
 	 */
+	public function potongGajiApprovers(string $nik): array
+	{
+		$niks = app(AccessKeyService::class)->holders(self::UNPAID_APPROVER_KEY, $nik);
+
+		return array_values(array_unique(array_filter(array_map('strval', $niks), fn($n) => $n !== '' && $n !== $nik)));
+	}
+
+	/** Penyetuju final pertama (null = belum di-setting); untuk pengecekan "sudah di-setting" dan klien lama. */
 	public function potongGajiApprover(string $nik): ?string
 	{
-		$workplace = $this->workplace($nik);
-		if (!isset($workplace?->kode_perusahaan)) {
-			return null;
-		}
+		return $this->potongGajiApprovers($nik)[0] ?? null;
+	}
 
-		return ApprovalCutiPotongGajiModel::where('kode_perusahaan', $workplace->kode_perusahaan)
-			->where(fn($q) => $q->where('kode_lokasi', $workplace->kode_lokasi)->orWhereNull('kode_lokasi'))
-			->orderByRaw('kode_lokasi IS NULL')
-			->value('nik_approval');
+	/** [who] boleh memberi approval final cuti potong gaji karyawan [nik]. */
+	public function isPotongGajiApprover(string $nik, string $who): bool
+	{
+		return in_array($who, $this->potongGajiApprovers($nik), true);
 	}
 
 	/**

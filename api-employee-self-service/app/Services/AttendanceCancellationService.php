@@ -36,7 +36,7 @@ class AttendanceCancellationService
 
             app(TransactionNotificationService::class)->cancelRejected('attendance', $trn, $nik, $reason);
 
-            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::LABELS['attendance']]);
+            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::label('attendance')]);
         }
 
         if ((new AttendanceCorrectionService())->isPosted((string) $trn->nik, Carbon::parse($trn->date))) {
@@ -65,7 +65,7 @@ class AttendanceCancellationService
 
         app(TransactionNotificationService::class)->cancelApproved('attendance', $trn, $nik);
 
-        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::LABELS['attendance']]);
+        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::label('attendance')]);
     }
 
     /**

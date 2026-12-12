@@ -104,7 +104,7 @@ class PendingApprovalService
 	private function final_leave_requests(): array
 	{
 		$saldo = app(LeaveSaldoService::class);
-		/** @var array<string, string> $approver_of requester NIK => final approver NIK ('' when not set up) */
+		/** @var array<string, list<string>> $approver_of requester NIK => final approvers (empty when not set up) */
 		$approver_of = [];
 
 		$requests = [];
@@ -113,8 +113,11 @@ class PendingApprovalService
 			if (LeaveSaldoService::cancelPending($row)) continue;
 
 			$nik = (string)$row->nik;
-			$approver_of[$nik] ??= (string)$saldo->potongGajiApprover($nik);
-			$requests[] = ['type' => 'cuti', 'id' => (string)$row->id, 'approver' => $approver_of[$nik]];
+			$approver_of[$nik] ??= $saldo->potongGajiApprovers($nik);
+			// one reminder line per approver: any of them can decide
+			foreach ($approver_of[$nik] as $approver) {
+				$requests[] = ['type' => 'cuti', 'id' => (string)$row->id, 'approver' => $approver];
+			}
 		}
 
 		return $requests;

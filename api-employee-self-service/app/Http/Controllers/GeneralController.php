@@ -284,7 +284,9 @@ class GeneralController extends BaseController
 	/**
 	 * Siapa yang akan memutuskan pengajuan karyawan, ditampilkan mobile sebelum submit:
 	 * - superiors: atasan (mst_biodata.nik_superior_01 / _02), salah satu cukup untuk approve
-	 * - unpaid_leave_approver: penyetuju final cuti dengan hari potong gaji (null = belum di-setting)
+	 * - unpaid_leave_approvers: penyetuju final cuti dengan hari potong gaji (hak Unpaid Leave Approval di User Group HRIS yang
+	 *   data scope-nya mencakup karyawan), salah satu cukup; kosong = belum di-setting. unpaid_leave_approver = yang pertama
+	 *   (null = belum di-setting), untuk mobile versi lama
 	 * Tahap HR (medical, attendance, booking transport / hotel) tidak punya orang tertentu, mobile menulis "HR".
 	 */
 	public function approver(Request $request)
@@ -292,9 +294,10 @@ class GeneralController extends BaseController
 		$nik = (string)$this->getNik($request->bearerToken());
 		$biodata = BiodataModel::where('nik', $nik)->first(['nik', 'nik_superior_01', 'nik_superior_02']);
 		$superiors = collect([$biodata?->nik_superior_01, $biodata?->nik_superior_02])->filter()->map(fn($n) => (string)$n)->unique()->values();
-		$unpaid = app(LeaveSaldoService::class)->potongGajiApprover($nik);
+		// hak Unpaid Leave Approval di User Group HRIS + data scope karyawan ini, salah satu cukup (keputusan user 12-12-2026)
+		$unpaid = collect(app(LeaveSaldoService::class)->potongGajiApprovers($nik));
 
-		$people = BiodataModel::with('riwayat_posisi.trn_posisi.posisi')->whereIn('nik', $superiors->concat([$unpaid])->filter()->unique()->values()->all())->get()
+		$people = BiodataModel::with('riwayat_posisi.trn_posisi.posisi')->whereIn('nik', $superiors->concat($unpaid)->filter()->unique()->values()->all())->get()
 			->keyBy(fn($b) => (string)$b->nik);
 		$titles = PositionName::forNiks($people->keys()->all());
 		$person = function ($n) use ($people, $titles) {
@@ -308,7 +311,9 @@ class GeneralController extends BaseController
 
 		$res["data"] = [
 			"superiors" => $superiors->map($person)->filter()->values(),
-			"unpaid_leave_approver" => $person($unpaid)
+			// yang pertama saja, untuk mobile versi lama
+			"unpaid_leave_approver" => $person($unpaid->first()),
+			"unpaid_leave_approvers" => $unpaid->map($person)->filter()->values()
 		];
 		$this->jsonTrue($res);
 	}
@@ -332,7 +337,7 @@ class GeneralController extends BaseController
 			'cuti_image',
 			'biodata'
 		])->pendingFinal()
-			->get()->filter(fn($item) => !LeaveSaldoService::cancelPending($item) && $saldo->potongGajiApprover((string)$item->nik) === $my_nik);
+			->get()->filter(fn($item) => !LeaveSaldoService::cancelPending($item) && $saldo->isPotongGajiApprover((string)$item->nik, $my_nik));
 
 		$trn_cuti = $cuti_superior->concat($cuti_final)->unique('id')->values()->map(function ($item) {
 
@@ -1523,13 +1528,13 @@ class GeneralController extends BaseController
 
 		app(TransactionNotificationService::class)->approved($input["type"], $trn, (string)$nik);
 
-		$res["message"] = __('domain.value_successfully_approved_c32aa0', ['arg1' => (self::TRN_LABELS[$input["type"]])]);
+		$res["message"] = __('domain.value_successfully_approved_c32aa0', ['arg1' => RequestDecisionService::label($input["type"])]);
 		$this->jsonTrue($res);
 	}
 
 	/**
-	 * Approval cuti berurutan: atasan (approved_at/by), lalu untuk pengajuan berisi hari potong gaji penyetuju di
-	 * mst_approval_cuti_potong_gaji (approved_final_at/by). Tanpa potong gaji, atau bila atasan itu sendiri penyetujunya,
+	 * Approval cuti berurutan: atasan (approved_at/by), lalu untuk pengajuan berisi hari potong gaji salah satu
+	 * penyetuju potong gaji (LeaveSaldoService::potongGajiApprovers; approved_final_at/by). Tanpa potong gaji, atau bila atasan itu sendiri penyetujunya,
 	 * approval final langsung terisi bersama approval atasan. trn_activity baru ditulis saat approval final.
 	 */
 	private function approve_cuti(TrnCutiModel $trn, string $nik)
@@ -1540,7 +1545,7 @@ class GeneralController extends BaseController
 			$this->jsonFalse($refusal->payload(), $refusal->status);
 		}
 		$final = $plan["final"];
-		$final_approver = $plan["final_approver"];
+		$final_approvers = $plan["final_approvers"];
 
 		try {
 			DB::beginTransaction();
@@ -1557,10 +1562,10 @@ class GeneralController extends BaseController
 		if ($final) {
 			app(TransactionNotificationService::class)->approved("cuti", $trn, $nik);
 		} else {
-			app(TransactionNotificationService::class)->approvedBySuperior("cuti", $trn, $nik, $final_approver);
+			app(TransactionNotificationService::class)->approvedBySuperior("cuti", $trn, $nik, $final_approvers);
 			(new ApprovalEmailService())->send_cuti_final((string)$trn->id);		}
 
-		$res["message"] = $final ? __('domain.value_successfully_approved_c32aa0', ['arg1' => (self::TRN_LABELS["cuti"])]) : __('domain.leave_has_been_approved_waiting_for_unpaid_leave_approval_09c854');
+		$res["message"] = $final ? __('domain.value_successfully_approved_c32aa0', ['arg1' => RequestDecisionService::label("cuti")]) : __('domain.leave_has_been_approved_waiting_for_unpaid_leave_approval_09c854');
 		$this->jsonTrue($res);
 	}
 
@@ -1614,6 +1619,12 @@ class GeneralController extends BaseController
         if (($input['type'] ?? '') === 'dinas_cancellation') {
             return (new DinasRequestLifecycleController())->reject_cancellation($request);
         }
+
+		// a rejection always carries the reason (the app asks for it); without one this answered 500 "Undefined array key" (12-12-2026)
+		if (trim((string)($input["reason"] ?? '')) === '') {
+			$res["message"] = __('domain.reason_is_required_c745f9');
+			$this->jsonFalse($res);
+		}
 
 		$trn = null;
 
@@ -1693,7 +1704,7 @@ class GeneralController extends BaseController
 
 		app(TransactionNotificationService::class)->rejected($input["type"], $trn, (string)$nik, $input["reason"] ?? null);
 
-		$res["message"] = __('domain.value_successfully_rejected_bfe25f', ['arg1' => (self::TRN_LABELS[$input["type"]])]);
+		$res["message"] = __('domain.value_successfully_rejected_bfe25f', ['arg1' => RequestDecisionService::label($input["type"])]);
 		$this->jsonTrue($res);
 	}
 

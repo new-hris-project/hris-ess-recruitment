@@ -813,4 +813,9 @@ return [
     'exit_interview_saved_7c2f04' => 'The exit interview is saved.',
     'team_insight_often_late' => '{1} :count team member was late more than once this week.|[2,*] :count team members were late more than once this week.',
     'team_insight_often_absent' => '{1} :count team member was absent more than once this week.|[2,*] :count team members were absent more than once this week.',
+    'trn_label_cuti' => 'Leave',
+    'trn_label_izin' => 'Permission',
+    'trn_label_dinas' => 'Business Trip',
+    'trn_label_medical' => 'Medical',
+    'trn_label_attendance' => 'Attendance',
 ];

@@ -651,6 +651,11 @@ class LeaveController extends BaseController
             if (!$plafon) return false;
             $plafon->penyesuaian = (int)$plafon->penyesuaian + (int)$v['days'];
             $plafon->save();
+            // days added: borrowed days still owed move into the room first (like a cancel or reject frees plafon); without this
+            // the debt stayed and the next year's posting cut it although this year's entitlement covered it (12-12-2026)
+            if ((int)$v['days'] > 0) {
+                app(LeaveSaldoService::class)->rebalance($v['nik']);
+            }
             return true;
         });
         if (!$done) {
@@ -678,7 +683,8 @@ class LeaveController extends BaseController
             $date = $item->cuti_detail->pluck('date');
             // Permintaan pembatalan menunggu atasan: cuti masih berlaku sampai disetujui
             $status = LeaveSaldoService::cancelPending($item) ? "Cancel Requested" : $this->realized_status(LeaveSaldoService::status($item), $date);
-            $activity_name = array_unique($item->cuti_detail->pluck('activity.nama')->toArray());
+            // master names may end in a space ("Cuti "): trimmed, else the list reads "Cuti , Cuti Potong Gaji"
+            $activity_name = array_unique(array_map(fn($n) => trim((string)$n), $item->cuti_detail->pluck('activity.nama')->toArray()));
             $act_name = null;
             $kode_act = null;
 
@@ -752,7 +758,8 @@ class LeaveController extends BaseController
             $status = LeaveSaldoService::cancelPending($item) ? "Cancel Requested" : $this->realized_status($status, $date);
             $start_time = $item->izin_detail->pluck('start_time');
             $end_time = $item->izin_detail->pluck('end_time');
-            $activity_name = array_unique($item->izin_detail->pluck('activity.nama')->toArray());
+            // master names may end in a space ("Cuti "): trimmed, else the list reads "Cuti , Cuti Potong Gaji"
+            $activity_name = array_unique(array_map(fn($n) => trim((string)$n), $item->izin_detail->pluck('activity.nama')->toArray()));
             $act_name = null;
             $kode_act = null;
 

@@ -813,4 +813,9 @@ return [
     'exit_interview_saved_7c2f04' => 'Exit interview sudah disimpan.',
     'team_insight_often_late' => '{1} :count anggota tim terlambat lebih dari sekali minggu ini.|[2,*] :count anggota tim terlambat lebih dari sekali minggu ini.',
     'team_insight_often_absent' => '{1} :count anggota tim mangkir lebih dari sekali minggu ini.|[2,*] :count anggota tim mangkir lebih dari sekali minggu ini.',
+    'trn_label_cuti' => 'Cuti',
+    'trn_label_izin' => 'Izin',
+    'trn_label_dinas' => 'Perjalanan Dinas',
+    'trn_label_medical' => 'Klaim medis',
+    'trn_label_attendance' => 'Absensi',
 ];

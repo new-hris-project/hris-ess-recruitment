@@ -117,16 +117,18 @@ class ApprovalEmailService
 
     /**
      * Final step of a cuti with salary-deduction days: the superior approved it, now the unpaid-leave approver
-     * (mst_approval_cuti_potong_gaji, LeaveSaldoService::potongGajiApprover) decides. The push to them is
+     * (LeaveSaldoService::potongGajiApprovers: HRIS User Group right + data scope; one of them) decides. The push to them is
      * TransactionNotificationService::approvedBySuperior. Call after the superior's decision committed. Never throws.
      */
     public function send_cuti_final(string $id): void
     {
         try {
             $trn = TrnCutiModel::find($id);
-            $nik = $trn ? app(LeaveSaldoService::class)->potongGajiApprover((string) $trn->nik) : null;
-            if ($trn && $nik && $nik !== (string) $trn->nik && (new RequestDecisionService())->refusal(self::CUTI, $trn, $nik) === null) {
-                $this->send(self::CUTI, $id, 'final', 1, $nik);
+            // every unpaid-leave approver of the employee gets the email; the first decision counts
+            foreach ($trn ? app(LeaveSaldoService::class)->potongGajiApprovers((string) $trn->nik) : [] as $nik) {
+                if ((new RequestDecisionService())->refusal(self::CUTI, $trn, $nik) === null) {
+                    $this->send(self::CUTI, $id, 'final', 1, $nik);
+                }
             }
         } catch (Throwable $e) {
             Log::error("Approval email not sent: {$e->getMessage()}", ['type' => self::CUTI, 'id' => $id, 'step' => 'final']);

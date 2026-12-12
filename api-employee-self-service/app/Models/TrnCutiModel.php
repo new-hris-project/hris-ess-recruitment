@@ -17,7 +17,7 @@ class TrnCutiModel extends ParentModel
 		$this->table = $this->ess_trn . 'trn_cuti';
 	}
 
-	/** Approved by the superior, has unpaid (potong_gaji) days, so it waits for the final approver. The approver itself is decided in PHP (LeaveSaldoService::potongGajiApprover). */
+	/** Approved by the superior, has unpaid (potong_gaji) days, so it waits for the final approver. The approver itself is decided in PHP (LeaveSaldoService::potongGajiApprovers). */
 	public function scopePendingFinal(Builder $query): Builder
 	{
 		return $query->whereNotNull('approved_at')->whereNull('approved_final_at')->whereNull('rejected_at')->whereNull('canceled_at')

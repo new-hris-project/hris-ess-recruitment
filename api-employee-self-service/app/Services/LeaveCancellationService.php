@@ -45,11 +45,11 @@ class LeaveCancellationService
 
             app(TransactionNotificationService::class)->cancelRejected($type, $trn, $nik, $reason);
 
-            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::LABELS[$type]]);
+            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::label($type)]);
         }
 
         if ($dates->isNotEmpty() && Carbon::parse($dates->min())->lte(Carbon::today())) {
-            throw new ApprovalRefusal(__('domain.this_value_has_already_started_so_the_cancellation_can_no_longer_be_approved_fc81c1', ['arg1' => strtolower(RequestDecisionService::LABELS[$type])]));
+            throw new ApprovalRefusal(__('domain.this_value_has_already_started_so_the_cancellation_can_no_longer_be_approved_fc81c1', ['arg1' => strtolower(RequestDecisionService::label($type))]));
         }
 
         if ($type == "cuti" && isset($trn->approved_final_at) && app(LeaveSaldoService::class)->needsFinalApproval($trn)) {
@@ -108,6 +108,6 @@ class LeaveCancellationService
 
         app(TransactionNotificationService::class)->cancelApproved($type, $trn, $nik);
 
-        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::LABELS[$type]]);
+        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::label($type)]);
     }
 }

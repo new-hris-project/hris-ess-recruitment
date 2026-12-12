@@ -49,5 +49,16 @@ void main() {
       final c = ControllerApprover()..approver.value = ModelApprover(superiors: [p('1', 'EVAN', 'Manager')], unpaidLeaveApprover: p('1', 'EVAN', 'Manager'));
       expect(c.flow(unpaid: true), 'Approved by EVAN (Manager).');
     });
+
+    test('beberapa penyetuju potong gaji (User Group + data scope): salah satu', () {
+      final c = ControllerApprover()
+        ..approver.value = ModelApprover.fromJson({
+          'superiors': [{'nik': '1', 'nama': 'EVAN', 'jabatan': 'Manager'}],
+          'unpaid_leave_approver': {'nik': '3', 'nama': 'ISEN', 'jabatan': 'VP HR'},
+          'unpaid_leave_approvers': [{'nik': '3', 'nama': 'ISEN', 'jabatan': 'VP HR'}, {'nik': '4', 'nama': 'SARI', 'jabatan': 'Site Manager'}],
+        });
+      expect(c.flow(unpaid: true), 'Approved by EVAN (Manager), then ISEN (VP HR) or SARI (Site Manager) for the unpaid days.');
+      expect(c.unpaidApproverLabel, 'ISEN (VP HR) or SARI (Site Manager)');
+    });
   });
 }

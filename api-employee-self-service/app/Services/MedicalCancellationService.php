@@ -34,7 +34,7 @@ class MedicalCancellationService
 
             app(TransactionNotificationService::class)->cancelRejected('medical', $trn, $nik, $reason);
 
-            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::LABELS['medical']]);
+            return __('domain.value_cancellation_rejected_it_stays_approved_409e33', ['arg1' => RequestDecisionService::label('medical')]);
         }
 
         try {
@@ -59,6 +59,6 @@ class MedicalCancellationService
 
         app(TransactionNotificationService::class)->cancelApproved('medical', $trn, $nik);
 
-        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::LABELS['medical']]);
+        return __('domain.value_cancellation_approved_e119eb', ['arg1' => RequestDecisionService::label('medical')]);
     }
 }

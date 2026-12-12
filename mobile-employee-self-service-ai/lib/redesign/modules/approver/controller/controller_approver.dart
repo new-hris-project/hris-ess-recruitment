@@ -31,21 +31,26 @@ class ControllerApprover extends GetxController {
     return s.isEmpty ? 'your leader'.tr : s.map((p) => p.label).join(' or ');
   }
 
-  /// Penyetuju cuti potong gaji, null bila belum di-setting atau atasan sendiri (atasan langsung jadi approval final).
-  ModelApproverPerson? get unpaidApprover {
+  /// Penyetuju cuti potong gaji (hak di User Group HRIS + data scope, salah satu cukup), null bila belum di-setting atau
+  /// atasan termasuk di dalamnya (atasan langsung jadi approval final). API lama hanya mengirim satu orang.
+  List<ModelApproverPerson>? get unpaidApprovers {
     final a = approver.value;
-    final u = a?.unpaidLeaveApprover;
-    if (u == null || a!.superiors.any((s) => s.nik == u.nik)) return null;
+    if (a == null) return null;
+    final u = a.unpaidLeaveApprovers.isNotEmpty ? a.unpaidLeaveApprovers : [if (a.unpaidLeaveApprover != null) a.unpaidLeaveApprover!];
+    if (u.isEmpty || a.superiors.any((s) => u.any((p) => p.nik == s.nik))) return null;
     return u;
   }
+
+  /// "A (VP HR) or B (HR Manager)"; null = lihat [unpaidApprovers].
+  String? get unpaidApproverLabel => unpaidApprovers?.map((p) => p.label).join(' or ');
 
   /// Kalimat alur approval untuk form dan dialog submit:
   /// "Approved by <leader>[, then <penyetuju> for the unpaid days][, then <then>]."
   String flow({String? then, bool unpaid = false}) {
-    final u = unpaid ? unpaidApprover : null;
+    final u = unpaid ? unpaidApproverLabel : null;
     final steps = [
       'Approved by @leader'.trWith({'leader': leader}),
-      if (u != null) 'then @label for the unpaid days'.trWith({'label': u.label}),
+      if (u != null) 'then @label for the unpaid days'.trWith({'label': u}),
       if (then != null) 'then $then',
     ];
     return '${steps.join(', ')}.';

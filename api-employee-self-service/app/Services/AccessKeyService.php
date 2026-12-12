@@ -76,9 +76,10 @@ class AccessKeyService
      *
      * @return list<string>
      */
-    public function holders(string $key): array
+    public function holders(string $key, ?string $for = null): array
     {
-        $cacheKey = 'access_holders:' . $key;
+        // $for: one employee (an approver key, e.g. the unpaid-leave approvers whose HRIS data scope covers that employee)
+        $cacheKey = 'access_holders:' . $key . ($for !== null ? ':' . $for : '');
         $niks = Cache::get($cacheKey);
         if (is_array($niks)) return $niks;
         $down = 'access_holders_down:' . $key;
@@ -98,7 +99,7 @@ class AccessKeyService
             return [];
         }
         try {
-            $response = Http::acceptJson()->timeout(5)->withHeaders([$header => $secret])->get($url, ['key' => $key]);
+            $response = Http::acceptJson()->timeout(5)->withHeaders([$header => $secret])->get($url, ['key' => $key] + ($for !== null ? ['employee_no' => $for] : []));
         } catch (Throwable $e) {
             Log::warning("access holders: $who unreachable for $key: " . $e->getMessage());
             Cache::put($down, true, self::DOWN_SECONDS);

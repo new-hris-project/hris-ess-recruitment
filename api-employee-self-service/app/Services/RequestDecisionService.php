@@ -20,6 +20,15 @@ class RequestDecisionService
         'attendance' => 'Attendance',
     ];
 
+    /** The type's name in the API message language (domain.trn_label_*); LABELS stays English for push and email. */
+    public static function label(string $type): string
+    {
+        $key = 'domain.trn_label_' . $type;
+        $text = __($key);
+
+        return $text === $key ? (self::LABELS[$type] ?? ucfirst($type)) : $text;
+    }
+
     /** Whether $nik is a direct superior of the owner of $trn (mst_biodata.nik_superior_01 / _02). */
     public function is_superior_of(object $trn, string $nik): bool
     {
@@ -37,9 +46,12 @@ class RequestDecisionService
     {
         $final_stage = $type == 'cuti' && isset($trn->approved_at) && ! isset($trn->approved_final_at);
 
-        $allowed = $final_stage
-            ? app(LeaveSaldoService::class)->potongGajiApprover((string) $trn->nik) === $nik
-            : $this->is_superior_of($trn, $nik);
+        // a leave the superior approved: an unpaid-leave approver who comes after another one already decided gets "already processed"
+        $late_final = $type == 'cuti' && isset($trn->approved_at) && isset($trn->approved_final_at)
+            && ! $this->is_superior_of($trn, $nik) && app(LeaveSaldoService::class)->isPotongGajiApprover((string) $trn->nik, $nik);
+        $allowed = $late_final || ($final_stage
+            ? app(LeaveSaldoService::class)->isPotongGajiApprover((string) $trn->nik, $nik)
+            : $this->is_superior_of($trn, $nik));
         if (! $allowed) {
             return new ApprovalRefusal($final_stage
                 ? __('domain.only_the_assigned_unpaid_leave_approver_can_decide_this_leave_bc1eb5')
@@ -50,15 +62,15 @@ class RequestDecisionService
             ? isset($trn->canceled_at) || isset($trn->approved_superior_at) || isset($trn->rejected_superior_at) || isset($trn->approved_hrd_at) || isset($trn->rejected_hrd_at)
             : isset($trn->canceled_at) || isset($trn->rejected_at) || ($type == 'cuti' ? isset($trn->approved_final_at) : isset($trn->approved_at));
 
-        return $processed ? new ApprovalRefusal(__('domain.value_has_already_been_processed_d1b41e', ['arg1' => self::LABELS[$type]])) : null;
+        return $processed ? new ApprovalRefusal(__('domain.value_has_already_been_processed_d1b41e', ['arg1' => self::label($type)])) : null;
     }
 
     /**
-     * Sequential cuti approval: the superior first (approved_at / by), then for a request with salary-deduction days the approver in
-     * mst_approval_cuti_potong_gaji (approved_final_at / by). Without such days, or when the superior is that approver, the final
+     * Sequential cuti approval: the superior first (approved_at / by), then for a request with salary-deduction days one of the unpaid-leave approvers
+     * (LeaveSaldoService::potongGajiApprovers: HRIS User Group right + data scope; approved_final_at / by). Without such days, or when the superior is one of them, the final
      * approval is filled together with the superior's. Call refusal() first. Loads cuti_detail on $trn.
      *
-     * @return array{final: bool, final_approver: ?string} 'final' tells whether this decision completes the cuti
+     * @return array{final: bool, final_approver: ?string, final_approvers: list<string>} 'final' tells whether this decision completes the cuti
      * @throws ApprovalRefusal
      */
     public function cuti_plan(TrnCutiModel $trn, string $nik): array
@@ -71,17 +83,18 @@ class RequestDecisionService
 
         $saldo = app(LeaveSaldoService::class);
         $needs_final = $saldo->needsFinalApproval($trn);
-        $final_approver = $needs_final ? $saldo->potongGajiApprover((string) $trn->nik) : null;
+        $final_approvers = $needs_final ? $saldo->potongGajiApprovers((string) $trn->nik) : [];
+        $final_approver = $final_approvers[0] ?? null;
 
         if ($needs_final && $final_approver === null) {
             throw new ApprovalRefusal(__('domain.unpaid_leave_approval_has_not_been_set_for_this_employee_s_company_and_locat_573983'), 400, 'unpaid_leave_approval_not_set');
         }
 
         $superior_stage = ! isset($trn->approved_at);
-        if (! $superior_stage && $final_approver !== $nik) {
+        if (! $superior_stage && ! in_array($nik, $final_approvers, true)) {
             throw new ApprovalRefusal(__('domain.only_the_assigned_unpaid_leave_approver_can_approve_this_leave_bab38d'), 403);
         }
 
-        return ['final' => ! $superior_stage || ! $needs_final || $final_approver === $nik, 'final_approver' => $final_approver];
+        return ['final' => ! $superior_stage || ! $needs_final || in_array($nik, $final_approvers, true), 'final_approver' => $final_approver, 'final_approvers' => $final_approvers];
     }
 }

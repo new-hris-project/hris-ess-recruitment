@@ -22,13 +22,16 @@ class ModelApproverPerson {
 
 /// Siapa yang akan memutuskan pengajuan karyawan (GET /approver).
 class ModelApprover {
-  ModelApprover({this.superiors = const [], this.unpaidLeaveApprover});
+  ModelApprover({this.superiors = const [], this.unpaidLeaveApprover, this.unpaidLeaveApprovers = const []});
 
   /// Atasan (nik_superior_01 / _02): salah satu cukup untuk approve.
   final List<ModelApproverPerson> superiors;
 
-  /// Penyetuju final cuti dengan hari potong gaji; null = belum di-setting.
+  /// Penyetuju final cuti dengan hari potong gaji (yang pertama); null = belum di-setting.
   final ModelApproverPerson? unpaidLeaveApprover;
+
+  /// Semua penyetuju final cuti potong gaji (hak di User Group HRIS + data scope); salah satu cukup.
+  final List<ModelApproverPerson> unpaidLeaveApprovers;
 
   factory ModelApprover.fromJson(Map<String, dynamic> json) => ModelApprover(
         superiors: [
@@ -38,6 +41,10 @@ class ModelApprover {
         unpaidLeaveApprover: json['unpaid_leave_approver'] is Map
             ? ModelApproverPerson.fromJson((json['unpaid_leave_approver'] as Map).cast<String, dynamic>())
             : null,
+        unpaidLeaveApprovers: [
+          for (final s in (json['unpaid_leave_approvers'] as List?) ?? const [])
+            if (s is Map) ModelApproverPerson.fromJson(s.cast<String, dynamic>()),
+        ],
       );
 }
 

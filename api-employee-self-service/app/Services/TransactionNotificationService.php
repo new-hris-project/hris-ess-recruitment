@@ -162,16 +162,18 @@ class TransactionNotificationService
 	 * [trn] (cuti dengan hari potong gaji) was approved by the superior and now waits for [final_nik]: tells its owner, and
 	 * asks [final_nik] to approve it.
 	 */
-	public function approvedBySuperior(string $context, Model $trn, string $actor_nik, string $final_nik): void
+	/** [final_niks]: the unpaid-leave approvers (one of them decides); each gets the push. */
+	public function approvedBySuperior(string $context, Model $trn, string $actor_nik, array $final_niks): void
 	{
-		$final_name = BiodataModel::where('nik', $final_nik)->value('nama');
+		$final_niks = array_values(array_unique(array_map('strval', $final_niks)));
+		$final_name = count($final_niks) === 1 ? BiodataModel::where('nik', $final_niks[0])->value('nama') : null;
 		$this->to_owner($context, $trn, $actor_nik, 'Disetujui Atasan', 'disetujui', null,
 			', menunggu approval ' . ($final_name ?? 'potong gaji'), 'approvedBySuperior');
 
 		try {
 			$owner = BiodataModel::where('nik', (string)$trn->nik)->value('nama');
 			$label = self::LABELS[$context] ?? ucfirst($context);
-			$this->send($context, $trn, $actor_nik, [$final_nik],
+			$this->send($context, $trn, $actor_nik, $final_niks,
 				"Approval $label Potong Gaji",
 				trim("$owner mengajukan " . strtolower($label) . ' ' . $this->dates($context, $trn)) . ', sudah disetujui atasan',
 				null, 'approvalNeeded');

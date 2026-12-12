@@ -187,7 +187,7 @@ class ApprovalLinkService
         $type = $row->request_type;
         $nik = $row->approver_nik;
 
-        /** @var array{0: Model, 1: array{final: bool, final_approver: ?string}|null} $done */
+        /** @var array{0: Model, 1: array{final: bool, final_approver: ?string, final_approvers: list<string>}|null} $done */
         $done = DB::transaction(function () use ($row, $approve, $reason, $classes, $type, $nik): array {
             $trn = $classes[$type]::where('id', $row->request_id)->lockForUpdate()->first();
             if (! $trn) {
@@ -216,7 +216,7 @@ class ApprovalLinkService
         if (! $approve) {
             $notify->rejected($type, $trn, $nik, $reason);
         } elseif ($plan !== null && ! $plan['final']) {
-            $notify->approvedBySuperior($type, $trn, $nik, (string) $plan['final_approver']);
+            $notify->approvedBySuperior($type, $trn, $nik, $plan['final_approvers']);
             (new ApprovalEmailService())->send_cuti_final((string) $trn->id);
         } else {
             $notify->approved($type, $trn, $nik);

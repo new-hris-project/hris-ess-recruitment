@@ -167,7 +167,7 @@ class _LeaveCard extends StatelessWidget {
       AppStatus.cancelRequested => 'Waiting for @leader to approve the cancellation'.trWith({'leader': ControllerApprover.to.leader}),
       // Sama dengan Medical / Attendance: siapa yang sedang ditunggu. Approved Leader = hari potong gaji menunggu penyetujunya.
       AppStatus.pending => 'Waiting @leader'.trWith({'leader': ControllerApprover.to.leader}),
-      AppStatus.approvedLeader => 'Waiting @leader'.trWith({'leader': ControllerApprover.to.unpaidApprover?.label ?? 'unpaid leave approval'.tr}),
+      AppStatus.approvedLeader => 'Waiting @leader'.trWith({'leader': ControllerApprover.to.unpaidApproverLabel ?? 'unpaid leave approval'.tr}),
       _ => created == null ? null : 'Requested @value'.trWith({'value': DateFormat('d MMM').format(created)}),
     };
 
