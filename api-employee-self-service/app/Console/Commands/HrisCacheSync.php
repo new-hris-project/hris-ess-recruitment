@@ -227,19 +227,48 @@ class HrisCacheSync extends Command
 			'D4' => 'DIPLOMA', 'SMA' => 'SENIOR HIGH SCHOOL', 'SMK' => 'SENIOR HIGH SCHOOL', 'SMP' => 'JUNIOR HIGH SCHOOL', 'SD' => 'PRIMARY SCHOOL'];
 		$levels = ['BACHELOR', 'SENIOR HIGH SCHOOL', 'PRIMARY SCHOOL', 'JUNIOR HIGH SCHOOL', 'DIPLOMA', 'MASTER', 'CERTIFICATION', 'DOCTORAL'];
 
+		// The HRIS family form stores the name of master /family_relation (Spouse, Child, ...; old rows Istri / Anak ...) and of
+		// /status_pernikahan (Nikah). Read like the removed HRIS LegacyDetailsSync (12-12-2026): Spouse = Istri / Suami by the member's
+		// gender, else the other gender of the employee; the marital status as its code; the employee id of a spouse who also works here.
+		$relations = [];
+		foreach (HrisApi::all('masters/family-relations') as $r) {
+			$sys = strtolower(trim((string) ($r['attributes']['sys_rel'] ?? '')));
+			foreach ([$r['code'] ?? null, $r['name'] ?? null] as $k) {
+				if ($k !== null && $k !== '') {
+					$relations[strtolower((string) $k)] = $sys ?: strtolower((string) $r['name']);
+				}
+			}
+		}
+		$old = ['child' => 'Anak', 'anak' => 'Anak', 'father' => 'Ayah', 'ayah' => 'Ayah', 'mother' => 'Ibu', 'ibu' => 'Ibu',
+			'istri' => 'Istri', 'wife' => 'Istri', 'suami' => 'Suami', 'husband' => 'Suami', 'spouse' => 'Spouse'];
+		$marital = DB::table($this->t('mst_status_pernikahan'))->pluck('kode', 'nama')->mapWithKeys(fn ($k, $n) => [mb_strtolower($n) => $k])->all()
+			+ ['single' => 'MS001', 'married' => 'MS004', 'widowed' => 'MS002'];
+		$codes = array_flip(array_values($marital));
+		$genders = DB::table($this->t('mst_biodata'))->whereIn('nik', $niks)->pluck('jenis_kelamin', 'nik')->all();
+
 		$sections = [
-			'family' => ['trn_keluarga', function (string $nik, array $d) {
+			'family' => ['trn_keluarga', function (string $nik, array $d) use ($relations, $old, $marital, $codes, $genders) {
 				$a = $d['attributes'] ?? [];
-				$rel = ucfirst(strtolower((string) ($a['rel'] ?? '')));
-				if (!in_array($rel, ['Istri', 'Suami', 'Ibu', 'Ayah', 'Anak'], true)) {
+				$word = strtolower(trim((string) ($a['rel'] ?? '')));
+				$rel = $old[$relations[$word] ?? $word] ?? $old[$word] ?? null;
+				$jk = match (strtoupper(substr((string) ($a['jk'] ?? ''), 0, 1))) {
+					'M', 'L' => 'L', 'F', 'P' => 'P', default => null,
+				};
+				if ($rel === 'Spouse') {
+					$jk ??= ['L' => 'P', 'P' => 'L'][$genders[$nik] ?? ''] ?? null;
+					$rel = ['L' => 'Suami', 'P' => 'Istri'][$jk] ?? null;
+				}
+				if ($rel === null) {
 					return null;
 				}
+				$jk ??= in_array($rel, ['Ayah', 'Suami'], true) ? 'L' : (in_array($rel, ['Ibu', 'Istri'], true) ? 'P' : 'L');
+				$kawin = trim((string) ($a['kawin'] ?? ''));
 
 				return ['relasi' => $rel, 'nama_keluarga' => $this->s($a['nama'] ?? $d['name'] ?? '', 50),
 					'tanggal_lahir' => $this->date($a['tgl'] ?? null) ?? '1900-01-01', 'tanggal_nikah' => $this->date($a['tgl_nikah'] ?? null),
-					'kode_status_pernikahan' => (string) ($a['kawin'] ?? ''), 'hidup' => ($a['hidup'] ?? 'Yes') === 'No' ? 0 : 1,
-					'jenis_kelamin' => str_starts_with(strtolower((string) ($a['jk'] ?? '')), 'f') || ($a['jk'] ?? '') === 'P' ? 'P' : 'L',
-					'nik_karyawan' => null, 'is_working' => $this->yn($a['kerja'] ?? null) ?? 0, 'is_student' => $this->yn($a['siswa'] ?? null) ?? 0,
+					'kode_status_pernikahan' => isset($codes[$kawin]) ? $kawin : ($marital[mb_strtolower($kawin)] ?? ''), 'hidup' => ($a['hidup'] ?? 'Yes') === 'No' ? 0 : 1,
+					'jenis_kelamin' => $jk, 'nik_karyawan' => ($n = trim((string) ($a['nik_karyawan'] ?? ''))) === '' ? null : $this->s($n, 10),
+					'is_working' => $this->yn($a['kerja'] ?? null) ?? 0, 'is_student' => $this->yn($a['siswa'] ?? null) ?? 0,
 					'student_until' => null];
 			}],
 			'education' => ['trn_pendidikan', function (string $nik, array $d) use ($schools, $majors, $level, $levels) {

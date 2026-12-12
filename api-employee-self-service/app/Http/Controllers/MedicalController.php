@@ -292,8 +292,8 @@ class MedicalController extends BaseController
             $trn_medical->tgl_dokumen = $input["tgl_dokumen"];
             $trn_medical->pembayaran_muka = $input["pembayaran_muka"];
             $trn_medical->diagnosa = $input["diagnosa"];
-            $trn_medical->hari = $input["hari"];
-            $trn_medical->actual_biaya_kamar = $input["actual_biaya_kamar"];
+            $trn_medical->hari = $input["hari"] ?? null;
+            $trn_medical->actual_biaya_kamar = $input["actual_biaya_kamar"] ?? null;
             $trn_medical->klaim_total = $total_klaim;
             $trn_medical->klaim_total_penyesuaian = $total_klaim;
             $trn_medical->created_at = Carbon::now();
