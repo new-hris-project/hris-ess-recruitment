@@ -235,6 +235,14 @@ class ControllerLeaveForm extends GetxController {
 
   static String _days(int n) => n == 1 ? 'day'.tr : 'days'.tr;
 
+  /// Ada hari potong gaji: jenis Cuti Potong Gaji, atau cuti tahunan melebihi saldo + batas pinjam. Dipakai teks alur
+  /// approval di form (ikut berubah saat tanggal dipilih) dan dialog submit, supaya penyetuju potong gaji sudah terlihat.
+  bool get hasUnpaidDays {
+    final t = type.value;
+    if (t == null) return false;
+    return t.isUnpaid || (t.usesAnnualBalance && dates.length > (t.maxDay ?? 0) + (t.maxPinjamCuti ?? 0));
+  }
+
   String get summary {
     final t = type.value;
     final range = dates.isEmpty ? '' : Format.dateRange(DateFormat('yyyy-MM-dd').format(dates.first), DateFormat('yyyy-MM-dd').format(dates.last));
@@ -250,9 +258,7 @@ class ControllerLeaveForm extends GetxController {
       return;
     }
     if (!await _checkBalance()) return;
-    final t0 = type.value!;
-    // Ada hari potong gaji: jenis Cuti Potong Gaji, atau cuti tahunan melebihi saldo + batas pinjam.
-    final unpaid = t0.isUnpaid || (t0.usesAnnualBalance && dates.length > (t0.maxDay ?? 0) + (t0.maxPinjamCuti ?? 0));
+    final unpaid = hasUnpaidDays;
     final ok = await ConfirmDialog.show(
       title: 'Submit this leave request?'.tr,
       message: '$summary. ${ControllerApprover.to.flow(unpaid: unpaid)}',

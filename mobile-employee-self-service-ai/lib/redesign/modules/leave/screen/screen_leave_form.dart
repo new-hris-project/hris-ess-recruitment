@@ -179,7 +179,7 @@ class ScreenLeaveForm extends StatelessWidget {
               onOpen: (i) => FileService.openBase64(controller.images, index: i),
             ),
             if (controller.attachmentError.value != null) Padding(padding: EdgeInsets.only(top: 6.sp), child: Text(controller.attachmentError.value!, style: AppText.caption.copyWith(color: appDanger))),
-            ApproverNote(unpaid: t?.isUnpaid == true, suffix: 'They are notified as soon as you submit.'.tr),
+            ApproverNote(unpaid: controller.hasUnpaidDays, suffix: 'They are notified as soon as you submit.'.tr),
           ],
         ],
       );
