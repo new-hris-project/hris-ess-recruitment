@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Portal;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
 

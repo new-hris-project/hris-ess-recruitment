@@ -3,12 +3,11 @@
 namespace App\Jobs;
 
 use App\Mail\PsikotesInvitationEmail;
-use App\Models\PesertaPsikotesModel;
+use App\Support\PsikotesApi;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
@@ -18,6 +17,7 @@ use Throwable;
  * One psikotes invitation (spec 2026-10-26-email-queue-design.md). Carries only the participant's email; the password is decrypted
  * when it is sent. No psikotes account or an undecryptable password is logged and dropped at once; a failed send is tried 3 times a
  * minute apart. There is no timeline for it: a failure is only logged, as before. On sync a failure is logged, never thrown.
+ * full-api (12-12-2026): the account, its password and the schedule come from api-psikotes (it owns the psikotes database).
  */
 class SendPsikotesInvitation implements ShouldQueue
 {
@@ -33,24 +33,18 @@ class SendPsikotesInvitation implements ShouldQueue
 	public function handle(): void
 	{
 		try {
-			$peserta = PesertaPsikotesModel::where('email', $this->email)->get()
-				->first(fn($p) => strtolower($p->email) === strtolower($this->email));
-			if (!$peserta) {
+			$invite = PsikotesApi::data('GET', 'invitation', ['email' => $this->email]);
+			if (empty($invite['found'])) {
 				$this->drop('no psikotes account');
 				return;
 			}
-			try {
-				$password = Crypt::decryptString($peserta->password);
-			} catch (Throwable $e) {
+			if (!isset($invite['password'])) {
 				$this->drop('the password cannot be decrypted');
 				return;
 			}
 
 			// the schedule of the attempt the participant takes now: the latest (its batch's, or its own)
-			$attempt = $peserta->latestAttempt();
-			$start = $attempt->start()?->format('Y-m-d H:i:s');
-			$end = $attempt->end()?->format('Y-m-d H:i:s');
-			Mail::to($this->email)->send(new PsikotesInvitationEmail($this->email, $password, $start, $end));
+			Mail::to($this->email)->send(new PsikotesInvitationEmail($this->email, (string) $invite['password'], $invite['start'] ?? null, $invite['end'] ?? null));
 		} catch (Throwable $e) {
 			if ($this->job?->getConnectionName() !== 'sync') throw $e;
 			$this->failed($e);

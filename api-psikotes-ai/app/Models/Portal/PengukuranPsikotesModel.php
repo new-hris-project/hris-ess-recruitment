@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Portal;
 
 /** Table mst_pengukuran in the psikotes database: score thresholds and descriptions per personality aspect. No timestamps. */
 class PengukuranPsikotesModel extends ParentModel

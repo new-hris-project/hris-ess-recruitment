@@ -89,16 +89,7 @@ return [
     // the psikotes site (psikotest.fr-chr.com), the button of the psikotes invitation email
     'psikotes_url' => env('PSIKOTES_URL') ?: null,
 
-    // the camera photos api-psikotes saves per attempt: psikotes_foto/ in api-hris's shared storage (HRIS_STORAGE_PATH, else
-    // ../api-hris/storage next to this project), like the CVs; PsikotesSesiModel::photoFolder() is the folder of one attempt
-    'psikotes_photo_path' => env('HRIS_STORAGE_PATH')
-        ? rtrim(env('HRIS_STORAGE_PATH'), '/') . '/psikotes_foto'
-        : (is_dir(base_path('../api-hris/storage')) ? base_path('../api-hris/storage/psikotes_foto') : null),
-
-    // the photos saved before the attempts (api-psikotes storage/saveImage/{year}/{email}), read for an attempt 1 without a
-    // psikotes_foto folder; empty = ../api-psikotes/storage/saveImage next to this API
-    'psikotes_image_path' => rtrim((string) env('PSIKOTES_IMAGE_PATH'), '/')
-        ?: (is_dir(base_path('../api-psikotes/storage/saveImage')) ? base_path('../api-psikotes/storage/saveImage') : null),
+    // the camera photos of the tests are read by api-psikotes (full-api, 12-12-2026), which saves them
 
     // the secret of POST /cron/run (header X-Cron-Key), curled every minute by the host's cron; empty = the URL is off (404)
     'cron_key' => (string) env('CRON_KEY', ''),
@@ -106,6 +97,10 @@ return [
     // the secret between this API and api-employee-self-service (header X-Internal-Key, the same value in both .env files): MSS's
     // screening approvals come in through /internal/*, and the MSS pushes go out to ESS's /internal/notification. Empty = off (404)
     'internal_api_key' => (string) env('INTERNAL_API_KEY', ''),
+
+    // full-api (12-12-2026): api-psikotes, which owns the psikotes database; the portal reads and writes the psikotes accounts,
+    // attempts, batches and scores there (api/internal/portal/*, X-Internal-Key = INTERNAL_API_KEY), e.g. http://127.0.0.1:8213/api
+    'psikotes_api_url' => rtrim((string) env('PSIKOTES_API_URL', ''), '/'),
 
     // base URL of api-employee-self-service (…/public/api), where the MSS pushes are sent; empty = pushes are skipped and logged
     'ess_api_url' => rtrim((string) env('ESS_API_URL'), '/') ?: null,

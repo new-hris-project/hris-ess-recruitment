@@ -2,12 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 /**
  * Table trn_candidate_psikotes in the talent_recruitment database: the psikotes attempt a candidate's Psychotest step uses: one made
  * for this candidate, or (digunakan_ulang) the email's latest attempt from another PTK / batch the recruiter chose to use.
  * id_sesi_sebelumnya: the attempt used before, for cancelling a retest that has no answers yet.
+ * id_sesi is an attempt of api-psikotes (full-api, 12-12-2026: read with PsikotesApi::attempt, no relation across databases).
  */
 class TrnCandidatePsikotesModel extends ParentModel
 {
@@ -23,10 +22,5 @@ class TrnCandidatePsikotesModel extends ParentModel
 	{
 		parent::__construct($attributes);
 		$this->table = $this->talent_recruitment . 'trn_candidate_psikotes';
-	}
-
-	public function sesi(): BelongsTo
-	{
-		return $this->belongsTo(PsikotesSesiModel::class, 'id_sesi', 'id');
 	}
 }

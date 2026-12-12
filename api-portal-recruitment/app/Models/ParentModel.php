@@ -11,7 +11,6 @@ class ParentModel extends Model
 	protected $hr_access;
 	protected $talent_acquisition;
 	protected $informance;
-	protected $psikotes;
 	protected $ess_mst;
 	protected $ess_trn;
 	protected $talent_development;
@@ -25,7 +24,6 @@ class ParentModel extends Model
 		$prefix = resolve('db_prefix');
 		$this->talent_acquisition = $prefix . resolve('db_talent_acquisition');
 		$this->hr_access = $prefix . resolve('db_access');
-		$this->psikotes = $prefix . resolve('db_psikotes');
 		$this->informance = $prefix . resolve('db_informance');
 		$this->ess_mst = $prefix . resolve('db_ess_mst');
 		$this->ess_trn = $prefix . resolve('db_ess_trn');

@@ -2,56 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ForwardsPsikotes;
 use App\Http\Requests\BatchPsikotesRequest;
 use App\Jobs\SendPsikotesInvitation;
-use App\Models\BatchPesertaModel;
-use App\Models\PesertaPsikotesModel;
-use App\Models\PsikotesSesiModel;
-use App\Models\SoalPsikotesModel;
-use App\Models\TrnPsikotesIsiModel;
-use App\Models\TrnPsikotesModel;
 use App\Support\AfterResponse;
-use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 
+/**
+ * Psikotes batches. full-api (12-12-2026): the batches, participants and answers are in api-psikotes (it owns the psikotes database);
+ * the portal validates and forwards, and still sends the invitation emails (SendPsikotesInvitation).
+ */
 class PsikotesController extends BaseController
 {
+	use ForwardsPsikotes;
+
 	/** POST /psikotes/batches: creates the batch and registers each email as its participant (an email can be in one batch only). */
 	public function batchPsikotest(BatchPsikotesRequest $request)
 	{
-		$emails = $request->validated('email');
-
-		$registered = PesertaPsikotesModel::whereIn('email', $emails)->pluck('email');
-		if ($registered->isNotEmpty()) {
-			return $this->jsonFalse(['message' => $registered->implode(', ') . ' is already registered']);
-		}
-
-		$batch = DB::transaction(function () use ($request, $emails) {
-			$batch = BatchPesertaModel::create($request->batchAttributes());
-			$this->addParticipants($batch, $emails);
-
-			return $batch;
-		});
-
-		return $this->jsonTrue(['message' => 'New batch has been saved', 'data' => $batch]);
-	}
-
-	/**
-	 * Registers each email as a participant of the batch, with a generated psikotes password (sent later by the invitation), and its
-	 * attempt in this batch (the tests and the schedule are read from the batch).
-	 */
-	private function addParticipants(BatchPesertaModel $batch, iterable $emails): void
-	{
-		foreach ($emails as $email) {
-			$peserta = $batch->peserta()->create([
-				'email' => $email,
-				'password' => Crypt::encryptString($this->generateRandomStrings(10)),
-			]);
-			PsikotesSesiModel::create(['id_peserta' => $peserta->id, 'ke' => 1, 'id_batch_peserta' => $batch->id]);
-		}
+		return $this->forwardPsikotes('POST', 'batches', ['email' => array_values((array) $request->validated('email')), 'attributes' => $request->batchAttributes()]);
 	}
 
 	/**
@@ -60,125 +28,19 @@ class PsikotesController extends BaseController
 	 */
 	public function updateBatch(Request $request, $id)
 	{
-		$input = $request->all();
-
-		$batch_peserta = BatchPesertaModel::find($id);
-
-		if (!$batch_peserta) {
-			return $this->jsonFalse(['message' => "Batch not found " . $id]);
-		}
-
-		// no email list = no participants to add (the old code failed with "Error update batch")
-		$emails = array_unique((array)($input["email"] ?? []));
-		$registered = PesertaPsikotesModel::whereIn('email', $emails)->pluck('email')->all();
-
-		try {
-			DB::transaction(function () use ($input, $batch_peserta, $emails, $registered) {
-				$batch_peserta->fill(array_filter(Arr::only($input, $batch_peserta->getFillable()), fn($value) => $value !== null));
-				$batch_peserta->touch();
-
-				$this->addParticipants($batch_peserta, array_diff($emails, $registered));
-			});
-		} catch (Exception $e) {
-			return $this->jsonFalse(['message' => "Error update batch"]);
-		}
-
-		return $this->jsonTrue(['message' => "Batch has been updated", 'data' => $batch_peserta]);
+		return $this->forwardPsikotes('PATCH', 'batches/' . rawurlencode((string) $id), $request->all());
 	}
 
-	/** GET /psikotes/batches?text=&limit=&page=: the batches, newest first; text searches nama, limit (default 10) is kept between 1 and 100. */
+	/** GET /psikotes/batches?text=&limit=&page=: the batches, newest first. */
 	public function getAllBatchPsikotest(Request $request)
 	{
-		$text = $request->input('text');
-		$limit = min(max((int)$request->input('limit', 10), 1), 100);
-
-		$batches = BatchPesertaModel::when(isset($text), fn($query) => $query->where('nama', 'LIKE', '%' . $text . '%'))
-			->orderBy('id', 'desc')
-			->paginate($limit);
-
-		return $this->jsonTrue([
-			"data" => $batches->items(),
-			"total_page" => $batches->lastPage(),
-			"current_page" => $batches->currentPage(),
-		]);
+		return $this->forwardPsikotes('GET', 'batches', $request->only(['text', 'limit', 'page']));
 	}
 
-	/**
-	 * The tests a batch can include, as shown per participant: the batch's flag, where the answers are stored (trn_psikotes or
-	 * trn_psikotes_isi) and the soal kode_test values that all must have answers for the test to count as done.
-	 */
-	private const BATCH_TESTS = [
-		'cfit' => ['is_cfit', 'trn_psikotes', ['CFIT1', 'CFIT2', 'CFIT3', 'CFIT4']],
-		'papi' => ['is_papi', 'trn_psikotes', ['PAPI']],
-		'kraeplin' => ['is_kraeplin', 'trn_psikotes_isi', ['KPL']],
-		'ist_ra' => ['is_ist_ra', 'trn_psikotes_isi', ['IST-RA']],
-		'ist_zr' => ['is_ist_zr', 'trn_psikotes_isi', ['IST-ZR']],
-	];
-
-	/**
-	 * GET /psikotes/batches/{batch}: the batch and, per participant, each test as true (done), false (not done) or null (not in
-	 * the batch), and a status: Completed, In Progress (logged in), Not Started, or Ended (no login chances left).
-	 */
+	/** GET /psikotes/batches/{batch}: the batch and each participant's tests and status. */
 	public function getPesertaByBatch($id)
 	{
-		$batch = BatchPesertaModel::find($id);
-
-		if (!$batch) {
-			return $this->jsonFalse(['message' => "Batch not found " . $id]);
-		}
-
-		$participants = $batch->peserta()->orderBy('id')->get(['id', 'email', 'token', 'login_chances']);
-		$answered = [
-			'trn_psikotes' => $this->answeredTests(TrnPsikotesModel::class, $batch),
-			'trn_psikotes_isi' => $this->answeredTests(TrnPsikotesIsiModel::class, $batch),
-		];
-
-		$result = [];
-
-		foreach ($participants as $p) {
-			$row = ["email" => $p->email];
-
-			foreach (self::BATCH_TESTS as $key => [$flag, $source, $kode_tests]) {
-				$done = !array_diff($kode_tests, $answered[$source][$p->id] ?? []);
-				$row[$key] = $batch->$flag == 1 && $done ? true : ($batch->$flag == 0 ? null : false);
-			}
-
-			$row["status"] = !in_array(false, $row, true) ? "Completed"
-				: ($p->token != null ? "In Progress" : ($p->login_chances > 0 ? "Not Started" : "Ended"));
-
-			$result[] = $row;
-		}
-
-		return $this->jsonTrue(["data" => [
-			"deskripsi" => $batch->deskripsi,
-			"nama" => $batch->nama,
-			"is_cfit" => $batch->is_cfit,
-			"is_papi" => $batch->is_papi,
-			"is_kraeplin" => $batch->is_kraeplin,
-			"is_ist_ra" => $batch->is_ist_ra,
-			"is_ist_zr" => $batch->is_ist_zr,
-			"tanggal_awal" => $batch->tanggal_awal,
-			"tanggal_akhir" => $batch->tanggal_akhir,
-			"peserta" => $result
-		]]);
-	}
-
-	/**
-	 * The soal kode_test values each participant has at least one answer for in the given answer table, in its attempts of this
-	 * batch: [id_peserta => [kode_test, ...]].
-	 */
-	private function answeredTests(string $answerModel, BatchPesertaModel $batch): array
-	{
-		return $answerModel::query()
-			->from((new $answerModel)->getTable() . ' as t')
-			->join((new SoalPsikotesModel)->getTable() . ' as s', 's.id', '=', 't.id_soal')
-			->join((new PsikotesSesiModel)->getTable() . ' as a', 'a.id', '=', 't.id_sesi')
-			->where('a.id_batch_peserta', $batch->id)
-			->distinct()
-			->get(['t.id_peserta', 's.kode_test'])
-			->groupBy('id_peserta')
-			->map(fn($rows) => $rows->pluck('kode_test')->all())
-			->all();
+		return $this->forwardPsikotes('GET', 'batches/' . rawurlencode((string) $id));
 	}
 
 	/**

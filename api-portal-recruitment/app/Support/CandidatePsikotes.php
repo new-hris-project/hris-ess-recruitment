@@ -2,40 +2,44 @@
 
 namespace App\Support;
 
-use App\Models\PesertaPsikotesModel;
-use App\Models\PsikotesSesiModel;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnCandidatePsikotesModel;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * A candidate's psikotes (the user's call, 2026-10-29): the account is the person's (by email), the candidate's Psychotest step uses
  * one attempt (trn_candidate_psikotes): one made for it, or the email's latest attempt from another PTK / batch. The attempts of
  * the email are its psikotes history, each with where it was taken (PTK / batch), when, and who ran it (PIC).
+ * full-api (12-12-2026): the accounts and attempts are read through api-psikotes (PsikotesApi), not its database.
  */
 class CandidatePsikotes
 {
 	/** The psikotes account of the candidate's email, or null. */
-	public static function account(TrnCandidateModel $candidate): ?PesertaPsikotesModel
+	public static function account(TrnCandidateModel $candidate): ?PsikotesAccount
 	{
-		return $candidate->email ? PesertaPsikotesModel::where('email', $candidate->email)->first() : null;
+		return PsikotesApi::account($candidate->email)['account'];
+	}
+
+	/** The latest attempt of the candidate's email, or null. */
+	public static function latest(TrnCandidateModel $candidate): ?PsikotesAttempt
+	{
+		return PsikotesApi::account($candidate->email)['latest'];
 	}
 
 	/** The attempt the candidate's Psychotest step uses, or null. */
-	public static function attempt(TrnCandidateModel $candidate): ?PsikotesSesiModel
+	public static function attempt(TrnCandidateModel $candidate): ?PsikotesAttempt
 	{
-		return TrnCandidatePsikotesModel::find($candidate->kode)?->sesi;
+		return PsikotesApi::attempt(TrnCandidatePsikotesModel::find($candidate->kode)?->id_sesi);
 	}
 
 	/** The attempt the step uses is one made for this candidate (not used from another PTK / batch). */
-	public static function own(PsikotesSesiModel $sesi, TrnCandidateModel $candidate): bool
+	public static function own(PsikotesAttempt $sesi, TrnCandidateModel $candidate): bool
 	{
 		return $sesi->kode_candidate === $candidate->kode;
 	}
 
 	/** The step uses $sesi from now on. */
-	public static function choose(TrnCandidateModel $candidate, PsikotesSesiModel $sesi, ?string $nik): void
+	public static function choose(TrnCandidateModel $candidate, PsikotesAttempt $sesi, ?string $nik): void
 	{
 		$row = TrnCandidatePsikotesModel::find($candidate->kode) ?? new TrnCandidatePsikotesModel(['kode_candidate' => $candidate->kode, 'created_by' => $nik]);
 		$previous = $row->exists && (int) $row->id_sesi !== (int) $sesi->id ? $row->id_sesi : $row->id_sesi_sebelumnya;
@@ -48,17 +52,15 @@ class CandidatePsikotes
 	 * The attempts as the HR screen shows them, newest first: {id, ke, source: ptk|batch, kode_candidate, kode_ptk, position, batch,
 	 * tests, progress, complete, running, tanggal_awal, tanggal_akhir, tested_at, pic, created_at, latest, used, own}.
 	 *
-	 * @param Collection<PsikotesSesiModel> $attempts
+	 * @param Collection<PsikotesAttempt> $attempts
 	 */
-	public static function present(Collection $attempts, TrnCandidateModel $candidate, ?PsikotesSesiModel $used = null): array
+	public static function present(Collection $attempts, TrnCandidateModel $candidate, ?PsikotesAttempt $used = null): array
 	{
 		if ($attempts->isEmpty()) return [];
-		$attempts = (new \Illuminate\Database\Eloquent\Collection($attempts->all()))->loadMissing('batch');
-		$latestKe = PsikotesSesiModel::where('id_peserta', $attempts->first()->id_peserta)->max('ke');
 		$lowongan = TalentRequest::lowongan($attempts->pluck('kode_ptk')->all());
 		$names = collect(HrisPeople::names($attempts->pluck('created_by')->filter()->unique()->values()->all()));
 
-		return $attempts->sortByDesc('ke')->values()->map(function (PsikotesSesiModel $sesi) use ($candidate, $used, $latestKe, $lowongan, $names) {
+		return $attempts->sortByDesc('ke')->values()->map(function (PsikotesAttempt $sesi) use ($candidate, $used, $lowongan, $names) {
 			$progress = $sesi->testProgress();
 			$ptk = $sesi->kode_ptk ? ($lowongan[$sesi->kode_ptk] ?? null) : null;
 			// who ran it: the recruiter who set the attempt up, else the PTK's recruiter (attempts made before this was kept)
@@ -83,7 +85,7 @@ class CandidatePsikotes
 				'tested_at' => $sesi->testedAt(),
 				'pic' => $pic,
 				'created_at' => $sesi->created_at?->format('Y-m-d H:i:s'),
-				'latest' => (int) $sesi->ke === (int) $latestKe,
+				'latest' => $sesi->isLatest(),
 				'used' => $used?->id === $sesi->id,
 				'own' => self::own($sesi, $candidate),
 			];
@@ -91,15 +93,15 @@ class CandidatePsikotes
 	}
 
 	/** One attempt as present() shows it, or null. */
-	public static function presentOne(?PsikotesSesiModel $sesi, TrnCandidateModel $candidate, ?PsikotesSesiModel $used = null): ?array
+	public static function presentOne(?PsikotesAttempt $sesi, TrnCandidateModel $candidate, ?PsikotesAttempt $used = null): ?array
 	{
 		return $sesi ? self::present(collect([$sesi]), $candidate, $used)[0] : null;
 	}
 
 	/** Why a new attempt cannot start now: the latest attempt is still running (its next answers would go to the new one). */
-	public static function blockedByRunning(PesertaPsikotesModel $account, TrnCandidateModel $candidate): ?string
+	public static function blockedByRunning(PsikotesAccount $account, TrnCandidateModel $candidate): ?string
 	{
-		$latest = PsikotesSesiModel::latestOf($account->id);
+		$latest = self::latest($candidate);
 		if (!$latest || !$latest->running()) return null;
 
 		$until = $latest->end()?->format('d M Y H:i') ?? 'no end';

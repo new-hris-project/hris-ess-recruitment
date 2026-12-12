@@ -2,60 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\BatchPesertaModel;
-use App\Models\PesertaPsikotesModel;
+use App\Http\Controllers\Concerns\ForwardsPsikotes;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Validator;
 
+/** Psikotes participants without a batch. full-api (12-12-2026): answered by api-psikotes (it owns the psikotes database). */
 class PesertaPsikotesController extends BaseController
 {
+	use ForwardsPsikotes;
+
+	/** POST /psikotes/candidates {email, nama_lengkap}: registers a participant with a generated password. */
 	public function register(Request $request)
 	{
-		$input = $request->all();
-		$validator = Validator::make($input, [
-			'email' => 'required|email|unique:' . resolve('db_psikotes') . 'mst_peserta,email',
-			'nama_lengkap' => 'required'
-		], [
-			'email.required' => 'Email harus dimasukkan',
-			'email.email' => 'Format yang diisi harus berformat email',
-			'email.unique' => 'Email harus unique',
-			'nama_lengkap' => 'Nama lengkap peserta harus diisikan'
-		]);
-
-		if ($validator->fails()) {
-			$res["message"] = $validator->errors()->first();
-			$this->jsonFalse($res);
-		}
-
-		$password = $this->generateRandomStrings(10);
-		$peserta = new PesertaPsikotesModel();
-		$peserta->email = $input["email"];
-		$peserta->password = Crypt::encryptString($password);
-		$peserta->nama_lengkap = $input["nama_lengkap"];
-		unset($peserta->psikotes);
-		$peserta->save();
-
-		$res["id"] = $peserta->id;
-		$res["password"] = $password;
-		$res["message"] = "Peserta telah didaftarkan, silahkan simpan password secara manual " . $password;
-		$this->jsonTrue($res);
+		return $this->forwardPsikotes('POST', 'peserta/register', $request->only(['email', 'nama_lengkap']));
 	}
 
+	/** POST /psikotes/candidates/{email}/reset-login: the participant can log in again (3 chances). */
 	public function resetTokenPsikotes($email)
 	{
-		$peserta = PesertaPsikotesModel::where('email', $email)->first();
-
-		if (!$peserta) {
-			$res["message"] = "Akun Psikotes tidak ada";
-			$this->jsonFalse($res);
-		}
-
-		$peserta->token = null;
-		$peserta->login_chances = 3;
-		$peserta->save();
-
-		$res["message"] = "Akun telah di reset";
-		$this->jsonTrue($res);
+		return $this->forwardPsikotes('POST', 'peserta/' . rawurlencode($email) . '/reset-login');
 	}
 }

@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Portal;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Table trn_psikotes_isi in the psikotes database: a participant's answer to a fill-in question (IST, Kraepelin). */
-class TrnPsikotesIsiModel extends ParentModel
+/** Table trn_psikotes in the psikotes database: a participant's answer to a choice question (options picked in trn_psikotes_detail). */
+class TrnPsikotesModel extends ParentModel
 {
 	public function __construct(array $attributes = [])
 	{
 		parent::__construct($attributes);
-		$this->table = $this->psikotes . 'trn_psikotes_isi';
+		$this->table = $this->psikotes . 'trn_psikotes';
 	}
 
 	public function peserta(): BelongsTo
@@ -24,9 +24,8 @@ class TrnPsikotesIsiModel extends ParentModel
 		return $this->belongsTo(SoalPsikotesModel::class, 'id_soal', 'id');
 	}
 
-	/** The filled-in values (trn_psikotes_detail_isi). Same name as in TrnPsikotesModel so the score code reads both alike. */
 	public function trnPsikotesDetail(): HasMany
 	{
-		return $this->hasMany(TrnPsikotesDetailIsiModel::class, 'id_trn_psikotes', 'id');
+		return $this->hasMany(TrnPsikotesDetailModel::class, 'id_trn_psikotes', 'id');
 	}
 }

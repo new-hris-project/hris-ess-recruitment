@@ -4,15 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\RecruitmentStep;
 use App\Jobs\SendPsikotesInvitation;
-use App\Models\PesertaPsikotesModel;
-use App\Models\PsikotesSesiModel;
 use App\Models\TrnCandidateModel;
 use App\Models\TrnCandidatePsikotesModel;
 use App\Models\TrnPsikotesRetestRequestModel;
 use App\Support\AfterResponse;
 use App\Support\CandidatePsikotes;
+use App\Support\PsikotesApi;
+use App\Support\PsikotesAttempt;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -21,6 +20,7 @@ use Illuminate\Validation\Rule;
  * (by email): one password, many attempts. HR picks the tests and the schedule and a new attempt starts (the first psikotes, a
  * retest, or a new psikotes for another PTK), or HR uses the email's latest finished attempt from another PTK / batch. The
  * candidate takes the tests on the psikotes site (api-psikotes saves to the latest attempt). Old attempts stay as history.
+ * full-api (12-12-2026): the accounts and attempts are read and written through api-psikotes (PsikotesApi), not its database.
  */
 class CandidatePsikotesController extends BaseController
 {
@@ -35,9 +35,10 @@ class CandidatePsikotesController extends BaseController
 
 	private function state(TrnCandidateModel $candidate): array
 	{
-		$account = CandidatePsikotes::account($candidate);
+		$state = PsikotesApi::account($candidate->email);
+		$account = $state['account'];
 		$attempt = CandidatePsikotes::attempt($candidate);
-		$latest = $account ? PsikotesSesiModel::latestOf($account->id) : null;
+		$latest = $state['latest'];
 
 		return [
 			'account' => $account ? [
@@ -48,7 +49,7 @@ class CandidatePsikotesController extends BaseController
 			] : null,
 			'attempt' => CandidatePsikotes::presentOne($attempt, $candidate, $attempt),
 			'latest' => $latest && $latest->id !== $attempt?->id ? CandidatePsikotes::presentOne($latest, $candidate, $attempt) : null,
-			'attempts_count' => $account ? PsikotesSesiModel::where('id_peserta', $account->id)->count() : 0,
+			'attempts_count' => $state['attempts_count'],
 			// the latest retest request (UAT 2026-11-30): pending = waiting for the Recruitment Asst. Manager / Manager
 			'retest_request' => TrnPsikotesRetestRequestModel::where('kode_candidate', $candidate->kode)->orderByDesc('id')->first()?->present(),
 		];
@@ -57,8 +58,7 @@ class CandidatePsikotesController extends BaseController
 	/** GET /candidates/{kode}/psikotes/history — {attempts: every attempt of the email, newest first} */
 	public function history(TrnCandidateModel $candidate)
 	{
-		$account = CandidatePsikotes::account($candidate);
-		$attempts = $account ? $account->attempts()->get() : collect();
+		$attempts = collect(PsikotesApi::attempts($candidate->email));
 
 		return $this->jsonTrue(['data' => ['attempts' => CandidatePsikotes::present($attempts, $candidate, CandidatePsikotes::attempt($candidate))]]);
 	}
@@ -67,7 +67,7 @@ class CandidatePsikotesController extends BaseController
 	{
 		return [
 			'tests' => [$create ? 'required' : 'prohibited', 'array', 'min:1'],
-			'tests.*' => ['distinct', Rule::in(array_keys(PesertaPsikotesModel::TESTS))],
+			'tests.*' => ['distinct', Rule::in(self::TESTS)],
 			'tanggal_awal' => ['required', 'date_format:Y-m-d H:i:s'],
 			// a test window that has already ended cannot be taken (QA B38, the user 11-12-2026); a start already passed is fine
 			'tanggal_akhir' => ['required', 'date_format:Y-m-d H:i:s', 'after:tanggal_awal',
@@ -76,6 +76,9 @@ class CandidatePsikotesController extends BaseController
 				}],
 		];
 	}
+
+	/** The tests a psikotes can give (api-psikotes PesertaPsikotesModel::TESTS). */
+	private const TESTS = ['cfit', 'papi', 'kraeplin', 'ist_ra', 'ist_zr'];
 
 	private const MESSAGES = [
 		'tests.required' => 'Pick at least one test.',
@@ -104,7 +107,7 @@ class CandidatePsikotesController extends BaseController
 		if (!CandidatePsikotes::own($attempt, $candidate)) {
 			return $this->jsonFalse('This candidate uses the psikotes result of another PTK / batch. Start a new psikotes to change it.', 409);
 		}
-		if (PsikotesSesiModel::latestOf($attempt->id_peserta)?->id !== $attempt->id) {
+		if (!$attempt->isLatest()) {
 			return $this->jsonFalse('The email has a newer psikotes attempt elsewhere; this one can no longer be taken.', 409);
 		}
 
@@ -115,7 +118,7 @@ class CandidatePsikotesController extends BaseController
 	private function ownRunning(TrnCandidateModel $candidate)
 	{
 		$attempt = $this->ownLatest($candidate);
-		if ($attempt instanceof PsikotesSesiModel && $attempt->complete()) {
+		if ($attempt instanceof PsikotesAttempt && $attempt->complete()) {
 			return $this->jsonFalse("The candidate has done every test of attempt {$attempt->ke}: its schedule, invitation and login can no longer change.", 409);
 		}
 
@@ -213,39 +216,25 @@ class CandidatePsikotesController extends BaseController
 	}
 
 	/** Creates the attempt (and the account the first time), the step uses it, and the invitation is queued. */
-	private function startAttempt(TrnCandidateModel $candidate, array $data, ?string $nik): PsikotesSesiModel
+	private function startAttempt(TrnCandidateModel $candidate, array $data, ?string $nik): PsikotesAttempt
 	{
-		$account = CandidatePsikotes::account($candidate);
-		$sesi = DB::transaction(function () use ($candidate, $data, $account, $nik) {
-			if ($account) {
-				// an account of the old paths without attempts gets its attempt 1 (its old answers) before the new one; not an
-				// account whose only attempt was cancelled (that made an empty attempt 1, bug 09-12-2026)
-				if ($account->hasLegacyAttempt()) $account->latestAttempt();
-				$account->update(['token' => null, 'login_chances' => 3]);
-			} else {
-				$account = PesertaPsikotesModel::create([
-					'email' => $candidate->email,
-					'password' => Crypt::encryptString($this->generateRandomStrings(10)),
-					'nama_lengkap' => $candidate->fullName(),
-					'id_batch_peserta' => null,
-					'kode_candidate' => $candidate->kode,
-				]);
+		// the account (the first time) and the attempt in api-psikotes, then the step uses it; when the step cannot be saved the
+		// attempt, which has no answers yet, is removed again (the two databases cannot share one transaction)
+		$sesi = new PsikotesAttempt(PsikotesApi::data('POST', 'attempts', [
+			'email' => $candidate->email, 'nama_lengkap' => $candidate->fullName(), 'kode_candidate' => $candidate->kode,
+			'kode_ptk' => $candidate->kode_talent_request, 'tests' => array_values($data['tests']),
+			'tanggal_awal' => $data['tanggal_awal'], 'tanggal_akhir' => $data['tanggal_akhir'], 'created_by' => $nik,
+		]));
+		PsikotesApi::forget($candidate->email);
+		try {
+			DB::transaction(fn() => CandidatePsikotes::choose($candidate, $sesi, $nik));
+		} catch (\Throwable $e) {
+			try {
+				PsikotesApi::call('DELETE', 'attempts/' . $sesi->id);
+			} catch (\Throwable) {
 			}
-			$sesi = PsikotesSesiModel::create([
-				'id_peserta' => $account->id,
-				'ke' => PsikotesSesiModel::nextKe($account->id),
-				'kode_candidate' => $candidate->kode,
-				'kode_ptk' => $candidate->kode_talent_request,
-				...array_map(fn($column) => 0, array_flip(PesertaPsikotesModel::TESTS)),
-				...array_fill_keys(array_map(fn($test) => PesertaPsikotesModel::TESTS[$test], $data['tests']), 1),
-				'tanggal_awal' => $data['tanggal_awal'],
-				'tanggal_akhir' => $data['tanggal_akhir'],
-				'created_by' => $nik,
-			]);
-			CandidatePsikotes::choose($candidate, $sesi, $nik);
-
-			return $sesi;
-		});
+			throw $e;
+		}
 		$candidate->refreshStage();
 
 		SendPsikotesInvitation::dispatch($candidate->email);
@@ -263,9 +252,9 @@ class CandidatePsikotesController extends BaseController
 		if ($response = $this->locked($candidate)) return $response;
 		$data = $request->validate(['id_sesi' => ['required', 'integer']]);
 		$account = CandidatePsikotes::account($candidate);
-		$sesi = $account ? PsikotesSesiModel::where('id_peserta', $account->id)->find($data['id_sesi']) : null;
+		$sesi = $account ? PsikotesApi::attempt($data['id_sesi'], $account->id) : null;
 		if (!$sesi) return $this->jsonFalse('Psikotes attempt not found for this email.', 404);
-		if (PsikotesSesiModel::latestOf($account->id)?->id !== $sesi->id) return $this->jsonFalse('Only the latest psikotes result can be used.', 409);
+		if (!$sesi->isLatest()) return $this->jsonFalse('Only the latest psikotes result can be used.', 409);
 		if (!$sesi->complete()) return $this->jsonFalse('Only a psikotes result with every test done can be used.', 409);
 
 		CandidatePsikotes::choose($candidate, $sesi, $this->nik($request));
@@ -283,20 +272,26 @@ class CandidatePsikotesController extends BaseController
 	{
 		if ($response = $this->locked($candidate)) return $response;
 		$attempt = $this->ownLatest($candidate);
-		if (!$attempt instanceof PsikotesSesiModel) return $attempt;
+		if (!$attempt instanceof PsikotesAttempt) return $attempt;
 		if ($attempt->answeredAt()) {
 			return $this->jsonFalse("The candidate already answered tests in attempt {$attempt->ke}, so it stays as history. End it earlier with Edit Schedule instead.", 409);
 		}
 
 		$nik = $this->nik($request);
-		DB::transaction(function () use ($candidate, $attempt, $nik) {
-			$row = TrnCandidatePsikotesModel::find($candidate->kode);
-			// the attempt used before; made before that was kept: the candidate's own attempt before this one
-			$previous = ($row?->id_sesi_sebelumnya ? PsikotesSesiModel::find($row->id_sesi_sebelumnya) : null)
-				?? PsikotesSesiModel::where('id_peserta', $attempt->id_peserta)->where('kode_candidate', $candidate->kode)
-					->where('ke', '<', $attempt->ke)->orderByDesc('ke')->first();
-			$attempt->peserta->update(['token' => null]);
-			$attempt->delete();
+		$row = TrnCandidatePsikotesModel::find($candidate->kode);
+		// the attempt used before; made before that was kept: the candidate's own attempt before this one
+		$previous = ($row?->id_sesi_sebelumnya ? PsikotesApi::attempt($row->id_sesi_sebelumnya) : null)
+			?? collect(PsikotesApi::attempts($attempt->peserta->email))
+				->filter(fn(PsikotesAttempt $a) => $a->id_peserta === $attempt->id_peserta && $a->kode_candidate === $candidate->kode && $a->ke < $attempt->ke)
+				->sortByDesc('ke')->first();
+		// api-psikotes removes the attempt and ends an open psikotes login (409 when answers came in meanwhile)
+		[$status, $json] = PsikotesApi::call('DELETE', 'attempts/' . $attempt->id);
+		if ($status === 409) {
+			return $this->jsonFalse("The candidate already answered tests in attempt {$attempt->ke}, so it stays as history. End it earlier with Edit Schedule instead.", 409);
+		}
+		if ($status !== 200) return $this->jsonFalse((string) ($json['message'] ?? 'The psikotes attempt could not be cancelled.'), $status);
+		PsikotesApi::forget($candidate->email);
+		DB::transaction(function () use ($candidate, $row, $previous, $nik) {
 			if ($previous) {
 				$row->update([
 					'id_sesi' => $previous->id, 'id_sesi_sebelumnya' => null,
@@ -316,10 +311,11 @@ class CandidatePsikotesController extends BaseController
 	{
 		if ($response = $this->locked($candidate)) return $response;
 		$attempt = $this->ownRunning($candidate);
-		if (!$attempt instanceof PsikotesSesiModel) return $attempt;
+		if (!$attempt instanceof PsikotesAttempt) return $attempt;
 		$data = $request->validate($this->rules(false), self::MESSAGES);
 
-		$attempt->update($data);
+		PsikotesApi::data('PATCH', 'attempts/' . $attempt->id, $data);
+		PsikotesApi::forget($candidate->email);
 
 		return $this->jsonTrue(['data' => $this->state($candidate), 'message' => 'The psikotes schedule was updated.']);
 	}
@@ -328,7 +324,7 @@ class CandidatePsikotesController extends BaseController
 	public function invitation(TrnCandidateModel $candidate)
 	{
 		$attempt = $this->ownRunning($candidate);
-		if (!$attempt instanceof PsikotesSesiModel) return $attempt;
+		if (!$attempt instanceof PsikotesAttempt) return $attempt;
 
 		SendPsikotesInvitation::dispatch($candidate->email);
 		AfterResponse::workQueue();
@@ -340,9 +336,10 @@ class CandidatePsikotesController extends BaseController
 	public function resetLogin(TrnCandidateModel $candidate)
 	{
 		$attempt = $this->ownRunning($candidate);
-		if (!$attempt instanceof PsikotesSesiModel) return $attempt;
+		if (!$attempt instanceof PsikotesAttempt) return $attempt;
 
-		$attempt->peserta->update(['token' => null, 'login_chances' => 3]);
+		PsikotesApi::data('POST', 'account/reset-login', ['email' => $attempt->peserta->email]);
+		PsikotesApi::forget($candidate->email);
 
 		return $this->jsonTrue(['data' => $this->state($candidate), 'message' => 'The psikotes login was reset.']);
 	}
@@ -356,7 +353,7 @@ class CandidatePsikotesController extends BaseController
 		$account = CandidatePsikotes::account($candidate);
 		$id = $request->query('attempt');
 		$sesi = $id && $account
-			? PsikotesSesiModel::where('id_peserta', $account->id)->find($id)
+			? PsikotesApi::attempt($id, $account->id)
 			: CandidatePsikotes::attempt($candidate);
 
 		return $sesi ?? $this->jsonFalse('This candidate has no psikotes yet.', 404);
@@ -371,7 +368,7 @@ class CandidatePsikotesController extends BaseController
 		$type = self::SCORE_TYPES[$test] ?? null;
 		if (!$type) return $this->jsonFalse('Unknown psikotes test.', 404);
 		$sesi = $this->attemptFor($request, $candidate);
-		if (!$sesi instanceof PsikotesSesiModel) return $sesi;
+		if (!$sesi instanceof PsikotesAttempt) return $sesi;
 
 		return app(PsikotesScoreController::class)->getTestScore($sesi->peserta->email, $type, $sesi->id);
 	}
@@ -380,7 +377,7 @@ class CandidatePsikotesController extends BaseController
 	public function images(Request $request, TrnCandidateModel $candidate)
 	{
 		$sesi = $this->attemptFor($request, $candidate);
-		if (!$sesi instanceof PsikotesSesiModel) return $sesi;
+		if (!$sesi instanceof PsikotesAttempt) return $sesi;
 
 		return app(PsikotesScoreController::class)->getTestImage($sesi->peserta->email, $sesi->id);
 	}
