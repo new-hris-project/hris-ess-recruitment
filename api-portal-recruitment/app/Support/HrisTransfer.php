@@ -208,7 +208,7 @@ class HrisTransfer
 			}
 			if ($row->tambahan_bpjs_kes) $tambahan[] = count($family);
 			$family[] = [
-				'relasi' => $relation, 'nama' => $row->nama, 'jekel' => $row->jenis_kelamin->value, 'kode_status_pernikahan' => $row->kode_status_pernikahan,
+				'relasi' => $relation, 'nama' => $row->nama, 'jekel' => $row->jenis_kelamin->value, 'kode_status_pernikahan' => $row->maritalCode(),
 				'tanggal_lahir' => $row->tanggal_lahir?->format('Y-m-d'), 'masih_hidup' => $row->masih_hidup ? 'yes' : 'no',
 			];
 		}
@@ -324,7 +324,7 @@ class HrisTransfer
 		return match (true) {
 			!isset(TrnCandidateFamilyModel::HRIS_RELATION[$row->kode_hubungan]) => 'a relation HRIS does not take.',
 			$row->jenis_kelamin === null => 'no gender.',
-			blank($row->kode_status_pernikahan) => 'no marital status.',
+			blank($row->maritalCode()) => 'no marital status.',
 			$row->tanggal_lahir === null => 'no birth date.',
 			default => null,
 		};
@@ -367,7 +367,7 @@ class HrisTransfer
 	 *
 	 * @return array<string, array<string, mixed>>
 	 */
-	private static function documentData(\App\Models\TrnCandidateModel $candidate): array
+	public static function documentData(\App\Models\TrnCandidateModel $candidate): array
 	{
 		$request = $candidate->documentAdministrations()->where('status', '!=', 'cancelled')->orderByDesc('id')->first();
 		if (!$request) return [];

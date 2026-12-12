@@ -726,6 +726,7 @@ class OnboardingController extends BaseController
 		$candidate = $onboarding->candidate;
 		$proposal = $onboarding->terms();
 		$detail = $candidate->detail;
+		$ktp = \App\Support\HrisTransfer::documentData($candidate)['KTP'] ?? [];
 		$locale = fn($date) => $date?->copy()->locale('id');
 
 		$fixedTerm = $proposal?->kode_tipe_karyawan ? TrnOnboardingModel::isFixedTerm($proposal->kode_tipe_karyawan) : null;
@@ -769,18 +770,20 @@ class OnboardingController extends BaseController
 				// the city of the work location: the place on the signature line (UAT 2026-11-26)
 				'kota' => HrisMasters::value('mst_kota', HrisMasters::value('mst_lokasi', $proposal?->kode_lokasi, 'kode_kota')),
 			],
+			// the KTP data HR approved in the document administration wins over the profile, as in the HRIS transfer (12-12-2026:
+			// the letter showed the profile's NIK and address while HRIS got the KTP's)
 			'pihak_kedua' => [
 				'nik' => $onboarding->nik,
-				'nama' => $candidate->fullName(),
-				'jenis_kelamin' => $detail?->jenis_kelamin,
-				'tempat_lahir' => $this->nameOf('mst_kota', $detail?->tempat_lahir),
-				'tanggal_lahir' => $detail?->tanggal_lahir?->format('Y-m-d'),
-				'agama' => $this->nameOf('mst_agama', $detail?->kode_agama),
+				'nama' => $ktp['nama'] ?? $candidate->fullName(),
+				'jenis_kelamin' => $ktp['jenis_kelamin'] ?? $detail?->jenis_kelamin,
+				'tempat_lahir' => $this->nameOf('mst_kota', $ktp['tempat_lahir'] ?? $detail?->tempat_lahir),
+				'tanggal_lahir' => $ktp['tanggal_lahir'] ?? $detail?->tanggal_lahir?->format('Y-m-d'),
+				'agama' => $this->nameOf('mst_agama', $ktp['kode_agama'] ?? $detail?->kode_agama),
 				'alamat' => \App\Support\CandidateAddress::full($detail, 'saat_ini'),
 				// the template's "Alamat Tetap": the KTP address, which is the current one when the candidate said they are the same
-				'alamat_ktp' => (filled($detail?->alamat_ktp) ? \App\Support\CandidateAddress::full($detail, 'ktp') : null)
+				'alamat_ktp' => $ktp['alamat'] ?? (filled($detail?->alamat_ktp) ? \App\Support\CandidateAddress::full($detail, 'ktp') : null)
 					?? \App\Support\CandidateAddress::full($detail, 'saat_ini'),
-				'no_ktp' => $detail?->no_identitas,
+				'no_ktp' => $ktp['nik'] ?? $detail?->no_identitas,
 			],
 			// from the C&B proposal's lines when the offer was made from one (TrnOnboardingModel::letterPay)
 			'kompensasi' => $onboarding->letterPay(),

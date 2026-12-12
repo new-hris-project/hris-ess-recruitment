@@ -447,15 +447,20 @@ class CnbProposalController extends BaseController
 		if ($waiting) return $this->jsonFalse("Version {$waiting->versi} is waiting for VP HR; wait for the decision first.", 409);
 		$offer = self::agreedOffer($candidate);
 
-		return $offer ? $this->jsonFalse('The candidate agreed to C&B proposal version ' . ($offer->cnbProposal?->versi ?? '-')
-			. '; cancel the offering first to change the numbers.', 409) : null;
+		if (!$offer) return null;
+		$passed = $offer->offering?->status === \App\Enums\OfferingStatus::Passed;
+
+		return $this->jsonFalse('The candidate agreed to C&B proposal version ' . ($offer->cnbProposal?->versi ?? '-')
+			. ($passed ? '; the offering is passed, so the numbers cannot change any more.' : '; cancel the offering first to change the numbers.'), 409);
 	}
 
 	/** The latest version of the candidate's open offering when it carries an agreed offer (approved, offered or accepted), else null. */
 	private static function agreedOffer(TrnCandidateModel $candidate): ?TrnOfferingProposalModel
 	{
 		$offering = $candidate->latestOffering();
-		if (!$offering?->isOpen()) return null;
+		// a passed offering locks too (the user's rule: a version the candidate agreed to is never cancelled or duplicated; 12-12-2026:
+		// Duplicate still made v3 after Offering Passed)
+		if (!$offering?->isOpen() && $offering?->status !== \App\Enums\OfferingStatus::Passed) return null;
 		$latest = $offering->latestProposal();
 
 		return $latest && $latest->id_cnb_proposal

@@ -159,7 +159,7 @@ export type FamilyRow = {
   kode_hubungan: string;
   /** L / P; diisi API untuk ayah, ibu, suami, istri. */
   jenis_kelamin: string | null;
-  /** Diisi API ("SP001 Nikah") untuk suami / istri. */
+  /** Diisi API (kode "Nikah" master HRIS, mis. MS004) untuk suami / istri. */
   kode_status_pernikahan: string | null;
   tanggal_lahir: string | null;
   masih_hidup: boolean;
