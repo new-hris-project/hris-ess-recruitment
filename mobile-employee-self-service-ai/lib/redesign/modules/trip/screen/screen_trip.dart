@@ -35,7 +35,7 @@ class ScreenTripHistory extends StatelessWidget {
     controller.load();
   }
 
-  /// Trip baru: aksi mengikuti flag server (can_edit / can_finish / can_cancel), jadi detailnya dimuat dulu.
+  /// Trip baru: aksi mengikuti flag server (can_edit / can_cancel; trip ditutup OM di HRIS), jadi detailnya dimuat dulu.
   Future<void> _dinasActions(ModelTrip t) async {
     final c = ControllerTripDinasDetail(t.id!);
     LoadingDialog.show(message: 'Loading trip...'.tr);
@@ -67,7 +67,6 @@ class ScreenTripHistory extends StatelessWidget {
             Get.back();
             if (await openTripReturn(d)) controller.load();
           }),
-        if (d.canFinish) EssActionRow(icon: Icons.flag_outlined, label: 'Finish trip'.tr, caption: 'Set the day you came back'.tr, onTap: () => after(c.finish)),
         if (d.canCancel) EssActionRow(icon: Icons.cancel_outlined, label: 'Cancel request'.tr, danger: true, onTap: () => after(c.cancel)),
       ]),
     );

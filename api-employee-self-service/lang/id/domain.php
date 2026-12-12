@@ -699,6 +699,7 @@ return [
     'dinas_trip_never_approved' => 'Perjalanan dinas belum disetujui',
     'dinas_trip_not_started' => 'Perjalanan dinas belum dimulai',
     'dinas_approve_superior_only' => 'Hanya atasan karyawan yang dapat menyetujui perjalanan dinas ini',
+    'dinas_trip_closed_in_hris' => 'Perjalanan dinas ditutup oleh Office Management di HRIS',
     'dinas_trip_finished' => 'Perjalanan dinas telah diselesaikan',
     'dinas_only_requester_can_cancel' => 'Hanya pemohon yang dapat membatalkan perjalanan dinas ini',
     'dinas_trip_type_route_type_and_request_type_are_required' => 'Jenis perjalanan, jenis rute, dan jenis pengajuan wajib diisi',

@@ -642,7 +642,8 @@ class DinasRequestController extends BaseController
             'can_edit' => $this->edit_refusal($trip, $user) === null,
             'can_cancel' => $this->cancel_refusal($trip, $user) === null,
             'cancel_denial_reason' => $this->cancel_refusal($trip, $user)?->getMessage(),
-            'can_finish' => $this->finish_refusal($trip, $user) === null,
+            // Closing a trip is done by Office Management in HRIS, never from the mobile app (user, 12-12-2026).
+            'can_finish' => false,
             'can_approve' => $this->approval_refusal($trip, $user) === null,
         ];
     }
@@ -695,29 +696,6 @@ class DinasRequestController extends BaseController
     protected function cancel_blockers(TrnDinasNewModel $trip): array
     {
         return (new DinasCancellationService)->blockers($trip);
-    }
-
-    // F4: the requester or the employee, once the trip reached final approval in some revision and has started (also before the
-    // estimated end date: an early return trims the attendance).
-    protected function finish_refusal(TrnDinasNewModel $trip, string $user): ?DinasRefusal
-    {
-        if ($trip->pending_cancellation) {
-            return DinasRefusal::key('cancellation_pending');
-        }
-        if (! in_array($user, [$trip->created_by, $trip->nik], true)) {
-            return DinasRefusal::key('finish_requester_or_employee_only');
-        }
-        if ($error = $this->closed_refusal($trip)) {
-            return $error;
-        }
-        if (! $trip->ever_approved_final) {
-            return DinasRefusal::key('trip_never_approved');
-        }
-        if (Carbon::today()->format('Y-m-d') < Carbon::parse($trip->start_date)->format('Y-m-d')) {
-            return DinasRefusal::key('trip_not_started');
-        }
-
-        return null;
     }
 
     // A2: step 1 by approver_nik only, while the current revision waits for it.

@@ -1,7 +1,6 @@
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
 import 'package:mobile_employee_self_service/redesign/helper/file_service.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/controller/controller_trip_item_edit.dart';
@@ -152,37 +151,6 @@ class ControllerTripDinasDetail extends GetxController {
     LoadingDialog.hide();
     if (saved > 0) changed = true;
     await _finishDecision(!failed, error, failure: 'Confirmed @saved of @itemsCount. Please try the rest again.'.trWith({'saved': '$saved', 'itemsCount': '${items.length}'}), success: 'All bookings confirmed'.tr);
-  }
-
-  /// Tutup trip dengan tanggal pulang sebenarnya (dari tanggal berangkat sampai hari ini).
-  Future<void> finish() async {
-    final t = trip.value;
-    if (t == null) return;
-    final today = dateOnly(DateTime.now());
-    final start = DateTime.tryParse(t.startDate);
-    if (start == null) return;
-    final end = DateTime.tryParse(t.endDate);
-    final initial = end != null && end.isBefore(today) ? end : today;
-    final day = await DatePickerSheet.show(title: 'Actual return date'.tr, initial: initial, firstDate: start, lastDate: today);
-    if (day == null) return;
-    final ok = await ConfirmDialog.show(
-      title: 'Finish this business trip?'.tr,
-      message: 'You came back on @value. Days after that no longer count as business trip.'.trWith({'value': DateFormat('d MMM y').format(day)}),
-      confirmText: 'Finish trip'.tr,
-      cancelText: 'Back'.tr,
-      icon: Icons.flag_outlined,
-    );
-    if (!ok) return;
-    LoadingDialog.show(message: 'Finishing...'.tr);
-    final (done, message) = await api.finish(t.id, DateFormat('yyyy-MM-dd').format(day));
-    LoadingDialog.hide();
-    if (!done) {
-      CustomToast.error(message.isEmpty ? 'Failed to finish the trip'.tr : message);
-      return;
-    }
-    changed = true;
-    CustomToast.success('Trip finished'.tr);
-    await load();
   }
 
   /// Satu perubahan pada trip: tunggu server, beri tahu hasilnya, muat ulang.

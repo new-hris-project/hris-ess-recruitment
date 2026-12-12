@@ -1092,7 +1092,7 @@ class TripSummary extends StatelessWidget {
 }
 
 /// Detail business trip dari server: ringkasan, penumpang, rute dengan transport dan hotel (tiket, harga, file),
-/// riwayat persetujuan. Tombol mengikuti `can_cancel` dan `can_finish` dari server.
+/// riwayat persetujuan. Tombol mengikuti `can_cancel` dari server; trip ditutup OM di HRIS (Close Trip), tidak dari mobile.
 class ScreenTripDinasDetail extends StatelessWidget {
   const ScreenTripDinasDetail({super.key, required this.id, this.tag});
 
@@ -1227,7 +1227,6 @@ class ScreenTripDinasDetail extends StatelessWidget {
               }
             },
           ),
-        if (t.canFinish) EssButton(label: 'Finish trip'.tr, variant: EssButtonVariant.secondary, size: EssButtonSize.medium, onPressed: c.finish),
         if (t.canCancel)
           TripOutlineButton(label: 'Cancel trip'.tr, danger: true, large: true, onTap: c.cancel)
         // Masih terbuka tetapi server menolak, misalnya ada booking aktif: tombol tetap ada supaya alasannya terbaca.

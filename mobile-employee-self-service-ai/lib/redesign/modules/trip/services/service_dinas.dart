@@ -223,8 +223,6 @@ class ServiceDinas {
   /// Mengirim permintaan pembatalan, bukan langsung membatalkan.
   Future<(bool, String)> cancel(String id, int revision, String reason) => _patch('/dinas_request/cancel', {'id': id, 'revision': revision, 'reason': reason});
 
-  Future<(bool, String)> finish(String id, String actualReturnDate) => _patch('/dinas_request/finish', {'id': id, 'actual_return_date': actualReturnDate});
-
   /// Tiket / booking milik trip ini. Memeriksa pemilik di server, jadi dipakai menggantikan /getFile.
   Future<(Uint8List, String)?> file(String id, String filePath) async {
     final d = await _get('/dinas_request/file', {'id': id, 'file_path': filePath});

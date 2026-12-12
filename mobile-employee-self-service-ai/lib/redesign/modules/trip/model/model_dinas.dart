@@ -1024,7 +1024,6 @@ class DinasDetail {
     this.canEdit = false,
     this.canCancel = false,
     this.cancelDenialReason,
-    this.canFinish = false,
     this.canApprove = false,
     this.cancellationPending = false,
     this.cancellationRejectedReason,
@@ -1093,7 +1092,6 @@ class DinasDetail {
 
   /// Alasan server saat Cancel trip belum bisa, misalnya masih ada booking aktif.
   final String? cancelDenialReason;
-  final bool canFinish;
   final bool canApprove;
 
   /// Permintaan pembatalan trip sedang menunggu keputusan.
@@ -1279,7 +1277,6 @@ class DinasDetail {
         canEdit: _flag(j['can_edit']),
         canCancel: _flag(j['can_cancel']),
         cancelDenialReason: asString(j['cancel_denial_reason']),
-        canFinish: _flag(j['can_finish']),
         canApprove: _flag(j['can_approve']),
         cancellationPending: _flag(j['cancellation_pending']),
         cancellationRejectedReason: _rejectedCancellation(j['cancellation']),

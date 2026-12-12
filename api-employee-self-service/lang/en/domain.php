@@ -699,6 +699,7 @@ return [
     'dinas_trip_never_approved' => 'Business trip has not been approved yet',
     'dinas_trip_not_started' => 'Business trip has not started yet',
     'dinas_approve_superior_only' => 'Only the employee\'s superior can approve this business trip',
+    'dinas_trip_closed_in_hris' => 'Business trips are closed by Office Management in HRIS',
     'dinas_trip_finished' => 'Business trip has been finished',
     'dinas_only_requester_can_cancel' => 'Only the requester can cancel this business trip',
     'dinas_trip_type_route_type_and_request_type_are_required' => 'Trip type, route type and request type are required',

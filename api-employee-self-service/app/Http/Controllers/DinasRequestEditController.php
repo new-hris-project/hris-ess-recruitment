@@ -8,7 +8,6 @@ use App\Services\DinasRowChangeRequestService;
 use App\Services\DinasRuleService;
 use Illuminate\Support\Facades\DB;
 
-use DateTime;
 
 use App\Services\ApprovalEmailService;
 
@@ -250,49 +249,11 @@ class DinasRequestEditController extends DinasRequestController
         return (new DinasRequestLifecycleController())->submit_cancellation($request);
     }
 
-    // PATCH dinas_request/finish: id, actual_return_date (start_date..today). Rule F4: the requester or the employee.
+    // PATCH dinas_request/finish: closed for the mobile app (user, 12-12-2026). Office Management closes a trip in HRIS (Close Trip,
+    // POST finish_dinas), so an older app that still shows the button gets this answer.
     public function finish_trip(Request $request): void
     {
-        $actual = trim((string) $request->input('actual_return_date', ''));
-        $date = DateTime::createFromFormat('!Y-m-d', $actual);
-        if (! $date || $date->format('Y-m-d') !== $actual) {
-            $this->jsonFalse(DinasRefusal::key('actual_return_date_is_required_yyyy_mm_dd')->payload());
-        }
-
-        $this->close_trip($request->input('id', ''), function (TrnDinasNewModel $trip, string $user) use ($actual) {
-            if ($error = $this->finish_refusal($trip, $user)) {
-                throw $error;
-            }
-            if ($actual < $trip->start_date || $actual > Carbon::today()->format('Y-m-d')) {
-                throw DinasRefusal::key('actual_return_date_must_be_between_the_start_date_and_today');
-            }
-            $trip->finished_at = Carbon::now();
-            $trip->finished_by = $user;
-            $trip->actual_return_date = $actual;
-        }, __('domain.business_trip_finished_9254bc'));
-    }
-
-    // Locks the trip, $change($trip, $user) sets the columns, saves and re-syncs trn_activity. Answers with the trip detail.
-    private function close_trip(mixed $id, callable $change, string $message): void
-    {
-        $user = (string) $this->getNik(request()->bearerToken());
-        $id_saved = '';
-
-        $this->in_transaction(function () use ($id, $change, $user, &$id_saved) {
-            $trip = $this->lock_trip($id);
-            (new DinasCancellationService())->refuse_if_cancellation_pending($trip);
-            if (! in_array($user, [$trip->nik, $trip->created_by], true)) {
-                throw DinasRefusal::key('business_trip_not_found');
-            }
-            $change($trip, $user);
-            $trip->updated_at = Carbon::now();
-            $trip->updated_by = $user;
-            $trip->save();
-            (new DinasActivitySync())->sync($trip, $user);
-            $id_saved = $trip->id;
-        }, __('domain.failed_to_update_business_trip_4024b5'));
-
-        $this->answer($id_saved, $user, $message);
+        $this->jsonFalse(DinasRefusal::key('trip_closed_in_hris')->payload());
     }
 
     //### HELPERS ####
