@@ -1873,6 +1873,8 @@ const Map<String, String> id = {
   'The hotel reschedule was rejected. The current booking stays valid, and that item cannot be rescheduled again.': 'Reschedule hotel ditolak. Booking saat ini tetap berlaku, dan item itu tidak dapat di-reschedule lagi.',
   'Reschedule rejected by your leader. This booking stays valid and cannot be rescheduled again.': 'Reschedule ditolak atasan. Booking ini tetap berlaku dan tidak dapat di-reschedule lagi.',
   'Reschedule rejected by your leader. This ticket stays valid and cannot be rescheduled again.': 'Reschedule ditolak atasan. Tiket ini tetap berlaku dan tidak dapat di-reschedule lagi.',
+  'Reschedule not available. Office Management could not get the new dates; this booking stays valid.': 'Reschedule tidak tersedia. Office Management tidak mendapat tanggal baru; booking ini tetap berlaku.',
+  'Reschedule not available. Office Management could not get the new schedule; this ticket stays valid.': 'Reschedule tidak tersedia. Office Management tidak mendapat jadwal baru; tiket ini tetap berlaku.',
   'Trip Approved': 'Perjalanan disetujui',
   'Refund in progress': 'Refund sedang diproses',
   'Refund': 'Refund',

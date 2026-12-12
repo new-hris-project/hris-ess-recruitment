@@ -364,7 +364,8 @@ class MssApprovalCompact extends StatelessWidget {
 
   static String typeOf(ModelApprovalItem a) => switch (a.kind) {
         ApprovalKind.leave || ApprovalKind.permission => '${a.activityName ?? a.kind.label}${a.cancelStage ? ' cancellation' : ''}',
-        ApprovalKind.trip => 'Business Trip'.tr,
+        // Reschedule tiket/hotel issued: judul "Business Trip · Reschedule" agar tidak tertukar dengan trip baru (F-D).
+        ApprovalKind.trip => a.isDinasReschedule ? '${'Business Trip'.tr} · ${'Reschedule'.tr}' : 'Business Trip'.tr,
         ApprovalKind.medical => 'Medical Claim'.tr,
         ApprovalKind.attendance => 'Attendance Correction'.tr,
       };

@@ -533,6 +533,7 @@ class DinasTransportRow {
     this.reschedule,
     this.rescheduleRejected = false,
     this.rescheduleRejectedReason,
+    this.rescheduleUnavailableReason,
     this.capabilities = const DinasRowCapabilities(),
     this.operatorRequested,
     this.operator,
@@ -572,6 +573,9 @@ class DinasTransportRow {
   /// `reschedule_rejected`: atasan menolak reschedule baris ini; booking tetap, baris ini tidak bisa di-reschedule lagi.
   final bool rescheduleRejected;
   final String? rescheduleRejectedReason;
+
+  /// `reschedule_unavailable`: OM menjawab request reschedule terakhir baris ini "not available" (null = tidak ada). Isinya alasan OM ('' bila kosong).
+  final String? rescheduleUnavailableReason;
   final DinasRowCapabilities capabilities;
   final String type;
   final String from;
@@ -624,6 +628,7 @@ class DinasTransportRow {
       reschedule: DinasReschedule.fromJson(j['after_issue_request']),
       rescheduleRejected: j['reschedule_rejected'] is Map,
       rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
+      rescheduleUnavailableReason: j['reschedule_unavailable'] is Map ? (asString(j['reschedule_unavailable']['reason']) ?? '') : null,
       capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
       type: asString(j['nama_transport_type']) ?? '-',
       from: place('origin_location', 'origin_text'),
@@ -665,6 +670,7 @@ class DinasHotelRow {
     this.reschedule,
     this.rescheduleRejected = false,
     this.rescheduleRejectedReason,
+    this.rescheduleUnavailableReason,
     this.capabilities = const DinasRowCapabilities(),
     this.roomCount,
     this.rooms = const [],
@@ -702,6 +708,9 @@ class DinasHotelRow {
   /// `reschedule_rejected`: atasan menolak reschedule baris ini; booking tetap, baris ini tidak bisa di-reschedule lagi.
   final bool rescheduleRejected;
   final String? rescheduleRejectedReason;
+
+  /// `reschedule_unavailable`: OM menjawab request reschedule terakhir baris ini "not available" (null = tidak ada). Isinya alasan OM ('' bila kosong).
+  final String? rescheduleUnavailableReason;
   final DinasRowCapabilities capabilities;
 
   /// `jumlah_kamar`. Null bila server belum mengirimnya.
@@ -752,6 +761,7 @@ class DinasHotelRow {
         reschedule: DinasReschedule.fromJson(j['after_issue_request']),
         rescheduleRejected: j['reschedule_rejected'] is Map,
         rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
+        rescheduleUnavailableReason: j['reschedule_unavailable'] is Map ? (asString(j['reschedule_unavailable']['reason']) ?? '') : null,
         capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
         name: asString(j['nama_hotel']) ?? '-',
         checkIn: asString(j['check_in']) ?? '',

@@ -1588,7 +1588,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
   }
 
   /// Catatan di bawah satu transport / hotel: siapa yang memegang langkah berikutnya.
-  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason}) {
+  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason, String? rescheduleUnavailableReason}) {
     final booked = isBookedRow(status);
     // Jawaban atas penawaran OM menggantikan baris "Booked." (canvas TripCaseItemMore). Selama perubahan menunggu, tidak relevan.
     final answer = changePending ? null : bookingConfirmationLabel(status, confirmation);
@@ -1608,6 +1608,9 @@ class ScreenTripDinasDetail extends StatelessWidget {
       // Reschedule item ini ditolak atasan: catatan di kartu itu sendiri, bukan hanya badge trip.
       if (reschedule == null && rescheduleRejected)
         info(_withReason((hotel ? 'Reschedule rejected by your leader. This booking stays valid and cannot be rescheduled again.' : 'Reschedule rejected by your leader. This ticket stays valid and cannot be rescheduled again.').tr, rescheduleRejectedReason)),
+      // OM menjawab reschedule terakhir "not available" (F-F): booking lama tetap berlaku, boleh mengajukan lagi.
+      if (reschedule == null && rescheduleUnavailableReason != null)
+        info(_withReason((hotel ? 'Reschedule not available. Office Management could not get the new dates; this booking stays valid.' : 'Reschedule not available. Office Management could not get the new schedule; this ticket stays valid.').tr, rescheduleUnavailableReason)),
       if (refundRequested) wait('Refund requested. Office Management is checking with the agent.'.tr),
       if (outOfRange) info('These dates are outside the trip dates. Office Management will fix them.'.tr),
     ];
@@ -1759,7 +1762,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: x.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: false, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason),
+          : _itemNotes(t, hotel: false, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason, rescheduleUnavailableReason: x.rescheduleUnavailableReason),
       actions: actions,
     );
   }
@@ -1839,7 +1842,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: h.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound], rescheduleRejected: h.rescheduleRejected, rescheduleRejectedReason: h.rescheduleRejectedReason),
+          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound], rescheduleRejected: h.rescheduleRejected, rescheduleRejectedReason: h.rescheduleRejectedReason, rescheduleUnavailableReason: h.rescheduleUnavailableReason),
       actions: actions,
     );
   }

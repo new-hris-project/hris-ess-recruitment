@@ -95,6 +95,27 @@ class DinasRescheduleTest extends DinasDatabaseTestCase
         $service->decide_superior($request, true, '', 'EMP');
     }
 
+    public function test_superior_and_om_notes_do_not_overwrite_the_requesters_reason(): void
+    {
+        [$row, , $round] = $this->issuedTransport();
+        $service = new DinasRescheduleService();
+        $request = $service->request($row, ['id_round' => $round->id, 'departure_at' => '2027-01-02 09:00:00', 'reason' => 'Meeting moved'], 'EMP');
+        $service->decide_superior($request, false, 'Not needed', 'SUPERIOR');
+        $this->assertSame('Meeting moved', $request->fresh()->reason);
+        $this->assertSame('Not needed', $request->fresh()->decision_note());
+    }
+
+    public function test_om_unavailable_note_does_not_overwrite_the_requesters_reason(): void
+    {
+        [$row2, , $round2] = $this->issuedTransport();
+        $service = new DinasRescheduleService();
+        $other = $service->request($row2, ['id_round' => $round2->id, 'departure_at' => '2027-01-02 09:00:00', 'reason' => 'Flight changed'], 'EMP');
+        $service->decide_superior($other, true, '', 'SUPERIOR');
+        $service->process_available($other, false, 'Fully booked', 0, 'OM');
+        $this->assertSame('Flight changed', $other->fresh()->reason);
+        $this->assertSame('Fully booked', $other->fresh()->decision_note());
+    }
+
     public function test_replacement_ticket_is_staged_until_issue_and_keeps_the_same_round(): void
     {
         [$row, $passenger, $round] = $this->issuedTransport();
