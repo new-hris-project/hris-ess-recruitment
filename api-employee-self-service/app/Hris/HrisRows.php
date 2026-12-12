@@ -300,7 +300,7 @@ class HrisRows
 					'tanggal_lahir' => self::date($a['tgl'] ?? null) ?? '1900-01-01', 'tanggal_nikah' => self::date($a['tgl_nikah'] ?? null),
 					'kode_status_pernikahan' => isset($codes[$kawin]) ? $kawin : ($marital[mb_strtolower($kawin)] ?? ''), 'hidup' => ($a['hidup'] ?? 'Yes') === 'No' ? 0 : 1,
 					'jenis_kelamin' => $jk, 'nik_karyawan' => ($n = trim((string) ($a['nik_karyawan'] ?? ''))) === '' ? null : self::s($n, 10),
-					'is_working' => self::yn($a['kerja'] ?? null) ?? 0, 'is_student' => self::yn($a['siswa'] ?? null) ?? 0,
+					'is_working' => self::working($a['kerja'] ?? null), 'is_student' => self::yn($a['siswa'] ?? null) ?? 0,
 					'student_until' => null];
 			},
 			'trn_pendidikan' => function (string $nik, array $d) use ($ctx) {
@@ -354,6 +354,12 @@ class HrisRows
 	private static function code(string $key): int
 	{
 		return crc32($key) ?: 1;
+	}
+
+	/** Family work status: the HRIS master code (WRK / NWRK, since 12-12-2026) or the Yes/No of older rows. */
+	public static function working($v): int
+	{
+		return strtoupper(trim((string) $v)) === 'WRK' ? 1 : (self::yn($v) ?? 0);
 	}
 
 	public static function yn($v): ?int
