@@ -24,20 +24,25 @@ class DinasBookingRoundTest extends TestCase
 
     private string $by = '9900000002';
 
-    // A real employee made a subordinate of $this->by; the change is rolled back with the rest of the test.
+    private \Tests\Support\OverlayHrisLive $hris;
+
+    // A real employee of HRIS made a subordinate of $this->by. Since full-api option 2 HRIS data is read-only in api-ess, the
+    // test lays it over the HRIS answer (OverlayHrisLive) instead of saving mst_biodata.
     private function requester_under_by(): string
     {
-        $person = \App\Models\BiodataModel::on('ess_transaction')->where('nik', '<>', $this->by)->firstOrFail();
-        $person->nik_superior_01 = $this->by;
-        $person->save();
+        $nik = (string) \App\Models\BiodataModel::where('nik', '<>', $this->by)->value('nik');
+        $this->assertNotSame('', $nik, 'HRIS has no employee');
+        $this->hris->person($nik, ['nik_superior_01' => $this->by, 'nik_superior_02' => null]);
 
-        return (string) $person->nik;
+        return $nik;
     }
 
     protected function setUp(): void
     {
         parent::setUp();
         DB::connection('ess_transaction')->beginTransaction();
+        // $this->by is a test employee: HRIS does not need to know them (OverlayHrisLive adds them)
+        $this->hris = \Tests\Support\OverlayHrisLive::install()->person($this->by, ['nama' => 'TEST BOOKER']);
         $source = TrnDinasNewModel::firstOrFail();
         $this->trip = $source->replicate();
         $this->trip->id = 'BTEST'.bin2hex(random_bytes(6));
@@ -333,9 +338,7 @@ class DinasBookingRoundTest extends TestCase
 
     public function test_self_superior_cannot_submit_cancellation(): void
     {
-        $person = \App\Models\BiodataModel::on('ess_transaction')->where('nik', $this->by)->firstOrFail();
-        $person->nik_superior_01 = $this->by;
-        $person->save();
+        $this->hris->person($this->by, ['nik_superior_01' => $this->by, 'nik_superior_02' => null]);
         $this->expectException(DinasRefusal::class);
         (new \App\Services\DinasCancellationService())->request_trip($this->trip, $this->trip->revision, 'Self', $this->by);
     }
@@ -512,7 +515,9 @@ class DinasBookingRoundTest extends TestCase
         }
         $this->assertNull($this->trip->fresh()->canceled_at);
 
-        $service->complete_booking_cancellation($supplier[0]->fresh(), 'Cancelled with the supplier', $this->by, 'money', 'cancel.pdf', [$this->passenger->id => 0]);
+        // the payment method is required too since the refund flow asks for it (refund_option_and_file_required)
+        $payment = (string) \App\Models\MstDinasMetodePembayaranModel::where('active', 1)->value('kode');
+        $service->complete_booking_cancellation($supplier[0]->fresh(), 'Cancelled with the supplier', $this->by, 'money', 'cancel.pdf', [$this->passenger->id => 0], $payment);
 
         $this->assertNotNull($this->trip->fresh()->canceled_at);
         $this->assertSame('No longer needed', $this->trip->fresh()->canceled_reason);

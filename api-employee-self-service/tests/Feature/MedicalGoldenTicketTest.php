@@ -19,48 +19,79 @@ use Tests\TestCase;
 // Needs an employee with a medical balance: NIK, type and expense below are rows of the dev database.
 class MedicalGoldenTicketTest extends TestCase
 {
-    private const NIK = '9900000006';
+    // chosen in setUp from the data: an employee with a claimable MT001 balance (it used to be a fixed NIK of one dev database)
+    private string $nik = '';
 
     private const TYPE = 'MT001';
 
-    private const EXPENSE = 'EXP001';
+    private string $expense = '';
 
     private bool $own_default = true;
 
     protected function setUp(): void
     {
         parent::setUp();
-        DB::connection('ess_transaction')->beginTransaction();
-        // full-api: the default connection may open the same ESS database (persistent PDO = the same handle); one transaction then
+        // full-api: the default connection may open the same ESS database (persistent PDO = the same handle). Then only the
+        // default connection opens the test's transaction, so create_medical's own DB::beginTransaction() nests in it (savepoint).
         $this->own_default = config('database.connections.'.config('database.default').'.database') !== config('database.connections.ess_transaction.database');
         if ($this->own_default) {
-            DB::beginTransaction();
+            DB::connection('ess_transaction')->beginTransaction();
         }
+        DB::beginTransaction();
         Mail::fake();
+        $this->pick_employee();
         app()->instance(PushNotificationService::class, \Mockery::mock(PushNotificationService::class)->shouldReceive('sendToNiks')->andReturn([])->getMock());
+    }
+
+    /**
+     * An employee of the HRIS data with an MT001 balance that can be claimed today (enough left for the small claim) and a
+     * superior of their own (the claim without a ticket waits for the superior), plus an expense of that balance's template.
+     */
+    private function pick_employee(): void
+    {
+        $saldo = app(\App\Services\MedicalSaldoService::class);
+        $niks = \App\Models\SaldoMedicalModel::where('kode_medical', self::TYPE)->whereDate('start_date', '<=', Carbon::today())
+            ->whereDate('exp_date', '>=', Carbon::today())->whereNull('id_keluarga')->distinct()->limit(300)->pluck('nik')->all();
+        foreach (\App\Models\BiodataModel::whereIn('nik', $niks)->get() as $person) {
+            if (trim((string) ($person->nik_superior_01 ?: $person->nik_superior_02)) === '') {
+                continue;
+            }
+            $line = $saldo->available($person, null, self::TYPE)->first();
+            if (! $line || $line['sisa_plafon'] <= 20000) {
+                continue;
+            }
+            // the template's own expenses; a template without a list takes any expense of the master
+            $expense = optional(optional($line['detail'])->expense)->first()?->kode_expense ?? \App\Models\MedicalExpenseModel::value('kode');
+            if ($expense) {
+                $this->nik = (string) $person->nik;
+                $this->expense = (string) $expense;
+                return;
+            }
+        }
+        $this->markTestSkipped('the data has no employee with a claimable '.self::TYPE.' balance and a superior');
     }
 
     protected function tearDown(): void
     {
+        DB::rollBack();
         if ($this->own_default) {
-            DB::rollBack();
+            DB::connection('ess_transaction')->rollBack();
         }
-        DB::connection('ess_transaction')->rollBack();
         parent::tearDown();
     }
 
     private function ticket(int $for_medical): void
     {
-        DB::table((new GoldenTicketModel())->getTable())->where('nik', self::NIK)->delete();
+        DB::table((new GoldenTicketModel())->getTable())->where('nik', $this->nik)->delete();
         DB::table((new GoldenTicketModel())->getTable())->insert([
-            'nik' => self::NIK, 'active' => 1, 'for_dinas' => 0, 'for_leave' => 0, 'for_medical' => $for_medical,
+            'nik' => $this->nik, 'active' => 1, 'for_dinas' => 0, 'for_leave' => 0, 'for_medical' => $for_medical,
         ]);
     }
 
     /** Submits one claim of $amount as the employee and returns what the controller answered with. */
     private function submit(int $amount): array
     {
-        $controller = new class(self::NIK) extends MedicalController {
+        $controller = new class($this->nik) extends MedicalController {
             public function __construct(private string $caller)
             {
             }
@@ -89,7 +120,7 @@ class MedicalGoldenTicketTest extends TestCase
                 'diagnosa' => 'ticket test',
                 'hari' => null,
                 'actual_biaya_kamar' => 0,
-                'detail' => [['kode_expense' => self::EXPENSE, 'jumlah_klaim' => $amount, 'deskripsi' => 'ticket test']],
+                'detail' => [['kode_expense' => $this->expense, 'jumlah_klaim' => $amount, 'deskripsi' => 'ticket test']],
             ]));
         } catch (RuntimeException $answer) {
             return json_decode($answer->getMessage(), true);
@@ -99,7 +130,7 @@ class MedicalGoldenTicketTest extends TestCase
 
     private function claim(): ?TrnMedicalModel
     {
-        return TrnMedicalModel::where('nik', self::NIK)->where('diagnosa', 'ticket test')->first();
+        return TrnMedicalModel::where('nik', $this->nik)->where('diagnosa', 'ticket test')->first();
     }
 
     public function test_a_medical_ticket_skips_the_superior_and_leaves_om_pending(): void
@@ -111,7 +142,7 @@ class MedicalGoldenTicketTest extends TestCase
         $this->assertTrue($answer['ok'], json_encode($answer));
         $claim = $this->claim();
         $this->assertNotNull($claim->approved_superior_at);
-        $this->assertSame(self::NIK, (string) $claim->approved_superior_by);
+        $this->assertSame($this->nik, (string) $claim->approved_superior_by);
         $this->assertNull($claim->approved_hrd_at);
     }
 
