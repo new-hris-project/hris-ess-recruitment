@@ -170,6 +170,18 @@ class MSSController extends BaseController
 		'digantikan_biodata',
 	];
 
+	/** full-api, option 2: the HRIS tables of this request (app/Hris/HrisLive), read from HRIS API v1 now */
+	private function hrisDb(): \Illuminate\Database\Connection
+	{
+		return DB::connection(\App\Hris\HrisLive::DB);
+	}
+
+	/** NIKs of everyone who held the structure nodes $ids: a join with mst_biodata then loads only them (HrisLive::within) */
+	private function holders(array $ids): array
+	{
+		return $ids ? $this->hrisDb()->table('trn_struktur_organisasi')->whereIn('id_so_detail', $ids)->pluck('nik')->map(fn ($n) => (string) $n)->unique()->values()->all() : [];
+	}
+
 	/** Structure nodes [nik] holds today (trn_struktur_organisasi, started and not ended), with allow_request_ptk. */
 	private function heldNodes(string $nik): array
 	{
@@ -177,7 +189,7 @@ class MSSController extends BaseController
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$today = Carbon::now(resolve('app_timezone'))->toDateString();
 
-		return DB::select("SELECT n.id, n.allow_request_ptk
+		return $this->hrisDb()->select("SELECT n.id, n.allow_request_ptk
 			FROM {$hr_trn}trn_struktur_organisasi m
 			INNER JOIN {$hr_mst}mst_struktur_organisasi_detail n ON n.id = m.id_so_detail
 			WHERE m.nik = ? AND m.start_date <= ? AND (m.end_date IS NULL OR m.end_date > ?)", [$nik, $today, $today]);
@@ -259,7 +271,7 @@ class MSSController extends BaseController
 			$bindings[] = $id;
 		}
 
-		$nodes = DB::select("WITH RECURSIVE below AS (
+		$nodes = $this->hrisDb()->select("WITH RECURSIVE below AS (
 				SELECT c.id, 1 AS lvl
 				FROM {$hr_mst}mst_struktur_organisasi_detail c
 				WHERE c.id_so_detail IN (
@@ -309,13 +321,13 @@ class MSSController extends BaseController
 		$today = Carbon::now(resolve('app_timezone'))->toDateString();
 		$ids = array_map(fn($n) => (int)$n->id, $nodes);
 
-		$trn = DB::table("{$hr_trn}trn_struktur_organisasi as t")
+		$trn = app(\App\Hris\HrisLive::class)->within($this->holders($ids), fn () => $this->hrisDb()->table("{$hr_trn}trn_struktur_organisasi as t")
 			->leftJoin("{$hr_mst}mst_biodata as b", 'b.nik', '=', 't.nik')
 			->whereIn('t.id_so_detail', $ids)->where('t.start_date', '<=', $today)
 			->orderByDesc('t.end_date')->orderByDesc('t.id')
-			->get(['t.id_so_detail', 't.nik', 't.end_date', 'b.nama', 'b.tanggal_resign'])->groupBy('id_so_detail');
+			->get(['t.id_so_detail', 't.nik', 't.end_date', 'b.nama', 'b.tanggal_resign'])->groupBy('id_so_detail'));
 		$niks = $trn->flatten(1)->pluck('nik')->unique()->all();
-		$position_end = DB::table("{$hr_trn}trn_riwayat_posisi")->whereIn('nik', $niks)->orderBy('id')->pluck('tanggal_akhir', 'nik');
+		$position_end = $this->hrisDb()->table("{$hr_trn}trn_riwayat_posisi")->whereIn('nik', $niks)->orderBy('id')->pluck('tanggal_akhir', 'nik');
 
 		// Only PTKs of a kind of hire that takes a seat of the structure (mst_tipe_karyawan.check_so = 1) hold an empty seat
 		// A PTK keeps its seat until it is closed or canceled: pending, approved, or approved and posted to the portal
@@ -389,15 +401,15 @@ class MSSController extends BaseController
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$today = Carbon::now(resolve('app_timezone'))->toDateString();
 
-		$nodes = DB::table("{$hr_mst}mst_struktur_organisasi_detail as n")
+		$nodes = $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail as n")
 			->leftJoin("{$hr_trn}trn_posisi as tp", 'tp.id', '=', 'n.id_trn_posisi')
 			->leftJoin("{$hr_mst}mst_posisi as p", 'p.kode', '=', 'tp.kode_posisi')
 			->whereIn('n.id', $ids)->get(['n.id', 'n.alias', 'p.nama'])->keyBy('id');
-		$people = DB::table("{$hr_trn}trn_struktur_organisasi as t")
+		$people = app(\App\Hris\HrisLive::class)->within($this->holders($ids), fn () => $this->hrisDb()->table("{$hr_trn}trn_struktur_organisasi as t")
 			->join("{$hr_mst}mst_biodata as b", 'b.nik', '=', 't.nik')
 			->whereIn('t.id_so_detail', $ids)->where('t.start_date', '<=', $today)
 			->where(fn($q) => $q->whereNull('t.end_date')->orWhere('t.end_date', '>', $today))
-			->orderBy('b.nama')->get(['t.id_so_detail', 't.nik', 'b.nama'])->groupBy('id_so_detail');
+			->orderBy('b.nama')->get(['t.id_so_detail', 't.nik', 'b.nama'])->groupBy('id_so_detail'));
 
 		$out = [];
 		foreach ($nodes as $id => $node) {
@@ -451,12 +463,12 @@ class MSSController extends BaseController
 
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
-		$node = DB::table("{$hr_mst}mst_struktur_organisasi_detail as n")
+		$node = $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail as n")
 			->leftJoin("{$hr_trn}trn_posisi as tp", 'tp.id', '=', 'n.id_trn_posisi')
 			->where('n.id', $id)->first(['n.id', 'tp.kode_posisi']);
 		if (!$node) return $this->jsonFalse(__('domain.structure_position_value_not_found_b1fac3', ['arg1' => ($id)]), 404);
 
-		$rows = $node->kode_posisi ? DB::table("{$hr_mst}mst_posisi_detail")->where('kode_posisi', $node->kode_posisi)->orderBy('id')
+		$rows = $node->kode_posisi ? $this->hrisDb()->table("{$hr_mst}mst_posisi_detail")->where('kode_posisi', $node->kode_posisi)->orderBy('id')
 			->get(['id', 'main_desc', 'job_desc', 'job_req_general', 'job_req_core', 'job_req_managerial', 'job_req_teknikal', 'job_req_sertifikasi'])
 			->map(fn($row) => (array)$row)->all() : [];
 
@@ -502,7 +514,7 @@ class MSSController extends BaseController
 		$pick = fn($kode, $nama) => $kode === null ? null : ["kode" => $kode, "nama" => $nama];
 		$me = BiodataModel::where('nik', $nik)->value('nama');
 
-		$rows = $ids ? DB::table("{$hr_mst}mst_struktur_organisasi_detail as n")
+		$rows = $ids ? $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail as n")
 			->leftJoin("{$hr_trn}trn_posisi as tp", 'tp.id', '=', 'n.id_trn_posisi')
 			->leftJoin("{$hr_mst}mst_posisi as p", 'p.kode', '=', 'tp.kode_posisi')
 			->leftJoin("{$hr_trn}trn_department as td", 'td.id', '=', 'tp.id_trn_department')
@@ -563,7 +575,7 @@ class MSSController extends BaseController
 		$level = [$unit];
 		$seen = [$unit => true];
 		for ($depth = 1; $level && $depth <= 10; $depth++) {
-			$children = DB::table("{$hr_mst}mst_struktur_organisasi_detail as n")
+			$children = $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail as n")
 				->leftJoin("{$hr_trn}trn_posisi as tp", 'tp.id', '=', 'n.id_trn_posisi')
 				->leftJoin("{$hr_mst}mst_posisi as p", 'p.kode', '=', 'tp.kode_posisi')
 				->leftJoin("{$hr_trn}trn_department as td", 'td.id', '=', 'tp.id_trn_department')
@@ -871,7 +883,7 @@ class MSSController extends BaseController
 	private function structureNodes(): array
 	{
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
-		return DB::table("{$hr_mst}mst_struktur_organisasi_detail")->get(['id', 'id_so_detail', 'kode_group_tingkat_jabatan'])
+		return $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail")->get(['id', 'id_so_detail', 'kode_group_tingkat_jabatan'])
 			->mapWithKeys(fn($n) => [(int)$n->id => ['parent' => $n->id_so_detail ? (int)$n->id_so_detail : null, 'grup' => strtoupper((string)$n->kode_group_tingkat_jabatan)]])
 			->all();
 	}
@@ -909,7 +921,7 @@ class MSSController extends BaseController
 		for ($id = $nodes[$requester_node]['parent'] ?? null, $i = 0; $id !== null && $i < 50; $id = $nodes[$id]['parent'] ?? null, $i++) {
 			$ids[] = $id;
 		}
-		$holders = $ids ? DB::table("{$hr_trn}trn_struktur_organisasi")->whereIn('id_so_detail', $ids)
+		$holders = $ids ? $this->hrisDb()->table("{$hr_trn}trn_struktur_organisasi")->whereIn('id_so_detail', $ids)
 			->where('start_date', '<=', $today)->where(fn($q) => $q->whereNull('end_date')->orWhere('end_date', '>', $today))
 			->where('nik', '!=', $requester_nik)->orderBy('nik')->get(['nik', 'id_so_detail'])->groupBy('id_so_detail') : collect();
 

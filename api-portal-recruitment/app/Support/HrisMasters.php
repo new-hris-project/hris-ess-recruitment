@@ -3,13 +3,12 @@
 namespace App\Support;
 
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * full-api: the HRIS masters from the HRIS API v1 (GET masters/{name}) instead of the hr_master tables. Asked by the old
  * table name; each row is an object with the old columns: kode, nama, aktif (1/0) and the record's attributes (most keep
- * the old column names; the ones that differ are copied under the old name, see ALIAS). Kept 5 minutes
- * (Cache-Control max-age=300 of the API). The PTKP statuses are a fixed list (FIXED). Kecamatan, kop surat and logo come with the
+ * the old column names; the ones that differ are copied under the old name, see ALIAS). Asked once
+ * per request (full-api, option 2: no cache). The PTKP statuses are a fixed list (FIXED). Kecamatan, kop surat and logo come with the
  * HRIS masters of point B (12-12-2026). @throws \RuntimeException when HRIS cannot answer
  */
 class HrisMasters
@@ -68,11 +67,8 @@ class HrisMasters
 			return self::$memo[$table] = collect($fixed);
 		}
 		$name = self::NAMES[$table] ?? throw new \InvalidArgumentException("HRIS API v1 has no master for $table");
-		$rows = Cache::get('hris-api:master:' . $name);
-		if ($rows === null) {
-			$rows = array_map(fn ($r) => self::row($table, $r), HrisApi::all('masters/' . $name));
-			Cache::put('hris-api:master:' . $name, $rows, 300);
-		}
+		// full-api, option 2: asked from HRIS on every request, kept only within the request
+		$rows = array_map(fn ($r) => self::row($table, $r), HrisApi::all('masters/' . $name));
 
 		return self::$memo[$table] = collect($rows)->map(fn ($r) => (object) $r)->keyBy('kode');
 	}

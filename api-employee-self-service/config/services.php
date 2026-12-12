@@ -47,8 +47,8 @@ return [
         'service_key' => (string) env('HRIS_ESS_SERVICE_KEY', ''),
     ],
 
-    // full-api: HRIS API v1 (employees, masters, org), key of api-ess. Feeds the HRIS copy (HRIS_CACHE_DATABASE) through
-    // php artisan hris:cache-sync; api-ess never reads the old hr_master / hr_transaksi / payroll databases.
+    // full-api, option 2: HRIS API v1 (employees, masters, org), key of api-ess, asked at the time of each request
+    // (app/Hris/HrisLive); no copy, no cache; api-ess never reads the old hr_master / hr_transaksi / payroll databases.
     'hris_api_v1' => [
         'url' => rtrim((string) env('HRIS_API_V1_URL'), '/'),
         'key' => (string) env('HRIS_API_V1_KEY', ''),

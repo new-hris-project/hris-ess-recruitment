@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -10,7 +9,7 @@ use RuntimeException;
 /**
  * full-api: employee and master data come from the HRIS API v1 (hris-backend docs/KONTRAK-API-FULL-API.md), not from
  * hr_master_2026 / hr_transaksi_2026. One key for this application (X-Service-Key, env HRIS_API_V1_KEY).
- * Masters are cached 5 minutes (the API sends Cache-Control: max-age=300).
+ * full-api, option 2: nothing is cached, every answer is asked from HRIS at the time of the request.
  */
 class HrisApi
 {
@@ -56,14 +55,14 @@ class HrisApi
 		return $niks;
 	}
 
-	/** One master record {code, name, attributes, ...}, or null. Cached 5 minutes. */
+	/** One master record {code, name, attributes, ...}, or null. Asked from HRIS each request (full-api, option 2: no cache). */
 	public static function master(string $name, ?string $code): ?array
 	{
 		if ($code === null || $code === '') {
 			return null;
 		}
 
-		return Cache::remember("hris_api_master:$name:$code", 300, fn () => self::get('masters/' . $name . '/' . rawurlencode($code), [], true)['data'] ?? null);
+		return self::get('masters/' . $name . '/' . rawurlencode($code), [], true)['data'] ?? null;
 	}
 
 	private static function client()

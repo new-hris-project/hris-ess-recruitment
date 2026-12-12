@@ -393,7 +393,7 @@ class InformanceUploadController extends BaseController
 	{
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
-		$row = DB::selectOne("SELECT bio.nama, mp.nama AS jabatan
+		$row = app(\App\Hris\HrisLive::class)->within([(string) $nik], fn () => DB::connection(\App\Hris\HrisLive::DB)->selectOne("SELECT bio.nama, mp.nama AS jabatan
             FROM {$hr_mst}mst_biodata bio
             LEFT JOIN {$hr_trn}trn_riwayat_posisi rp ON rp.id = (
                 SELECT x.id FROM {$hr_trn}trn_riwayat_posisi x
@@ -402,7 +402,7 @@ class InformanceUploadController extends BaseController
             )
             LEFT JOIN {$hr_trn}trn_posisi tp ON tp.id = rp.id_posisi
             LEFT JOIN {$hr_mst}mst_posisi mp ON mp.kode = tp.kode_posisi
-            WHERE bio.nik = ? LIMIT 1", [$nik]);
+            WHERE bio.nik = ? LIMIT 1", [$nik]));
 		return [(string)($row->nama ?? ''), (string)($row->jabatan ?? '')];
 	}
 }

@@ -22,7 +22,7 @@ class TalentRequestApproverPicker
         if (self::$ranks === null) {
             self::$ranks = [];
             try {
-                foreach (\Illuminate\Support\Facades\DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_grup_tingkat_jabatan')
+                foreach (\Illuminate\Support\Facades\DB::connection(\App\Hris\HrisLive::DB)->table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_grup_tingkat_jabatan')
                     ->whereNotNull('urutan_ptk')->where('urutan_ptk', '<>', '')->get(['kode', 'urutan_ptk']) as $row) {
                     self::$ranks[strtoupper((string)$row->kode)] = strtoupper((string)$row->urutan_ptk);
                 }

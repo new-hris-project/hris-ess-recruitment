@@ -24,7 +24,8 @@ class PositionName
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$in = implode(',', array_fill(0, count($niks), '?'));
 
-		$rows = DB::select("SELECT bio.nik,
+		// full-api, option 2: these employees asked from HRIS now, the query runs on them (app/Hris/HrisLive)
+		$rows = app(\App\Hris\HrisLive::class)->within($niks, fn () => DB::connection(\App\Hris\HrisLive::DB)->select("SELECT bio.nik,
 			mp.nama AS nama_jabatan
 			FROM {$hr_mst}mst_biodata bio
 			LEFT JOIN {$hr_trn}trn_riwayat_posisi rp ON rp.id = (
@@ -35,7 +36,7 @@ class PositionName
 			)
 			LEFT JOIN {$hr_trn}trn_posisi tp ON tp.id = rp.id_posisi
 			LEFT JOIN {$hr_mst}mst_posisi mp ON mp.kode = tp.kode_posisi
-			WHERE bio.nik IN ($in)", $niks);
+			WHERE bio.nik IN ($in)", $niks));
 
 		$titles = [];
 		foreach ($rows as $row) {

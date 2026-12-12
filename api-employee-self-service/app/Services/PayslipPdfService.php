@@ -44,7 +44,8 @@ class PayslipPdfService
             'position' => $this->given($payslip, 'jabatan') ?? PositionName::forNiks([$nik])[$nik] ?? '-',
             'department' => $this->given($payslip, 'department') ?? $this->department($hrMst, $hrTrn, $nik),
             // HRIS gives the active account masked (bank); the old table only when HRIS does not
-            'bank' => (string) ($payslip['bank'] ?? $this->bank($hrMst, $hrTrn, $nik)),
+            // full-api, option 2: HRIS gives the bank with the payslip; the old bank table is not in HRIS API v1
+            'bank' => (string) ($payslip['bank'] ?? '-'),
             'rows' => max(count($payslip['income']), count($payslip['deduction'])),
         ];
 
@@ -62,7 +63,7 @@ class PayslipPdfService
     private function employeeName(string $hrMst, string $nik): string
     {
         /** @var ?object $row */
-        $row = DB::selectOne("SELECT nama FROM {$hrMst}mst_biodata WHERE nik = ? LIMIT 1", [$nik]);
+        $row = DB::connection(\App\Hris\HrisLive::DB)->selectOne("SELECT nama FROM {$hrMst}mst_biodata WHERE nik = ? LIMIT 1", [$nik]);
 
         return $row === null ? '-' : (string) $row->nama;
     }
@@ -70,7 +71,7 @@ class PayslipPdfService
     private function department(string $hrMst, string $hrTrn, string $nik): string
     {
         /** @var ?object $row */
-        $row = DB::selectOne(
+        $row = DB::connection(\App\Hris\HrisLive::DB)->selectOne(
             "SELECT d.nama
             FROM {$hrTrn}trn_riwayat_posisi rp
             JOIN {$hrTrn}trn_posisi tp ON tp.id = rp.id_posisi
@@ -83,34 +84,5 @@ class PayslipPdfService
         );
 
         return $row === null ? '-' : (string) $row->nama;
-    }
-
-    /** "<bank> - <account holder>" and the masked account number, or '-' when the employee has no active bank row. */
-    private function bank(string $hrMst, string $hrTrn, string $nik): string
-    {
-        /** @var ?object $row */
-        $row = DB::selectOne(
-            "SELECT b.nama AS bank, k.atas_nama, k.nomor_akun
-            FROM {$hrTrn}trn_bank_karyawan k
-            LEFT JOIN {$hrMst}mst_bank b ON b.kode = k.kode_bank
-            WHERE k.nik = ? AND k.aktif = 1
-            ORDER BY k.id DESC LIMIT 1",
-            [$nik]
-        );
-        if ($row === null) {
-            return '-';
-        }
-
-        return trim($row->bank . ' - ' . $row->atas_nama) . ' ' . $this->maskAccount((string) $row->nomor_akun);
-    }
-
-    private function maskAccount(string $account): string
-    {
-        $account = trim($account);
-        if (strlen($account) <= 4) {
-            return $account;
-        }
-
-        return str_repeat('*', strlen($account) - 4) . substr($account, -4);
     }
 }

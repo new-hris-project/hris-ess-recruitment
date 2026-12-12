@@ -617,9 +617,16 @@ class LeaveController extends BaseController
         $v = $request->validate([
             'year' => 'required|integer|between:2000,2200',
             'nik' => 'required|array|max:20000', 'nik.*' => 'string|max:30',
+            'niks_only' => 'sometimes|boolean',
         ]);
-        $saldo = app(LeaveSaldoService::class);
         $have = PlafonCutiModel::whereIn('nik', $v['nik'])->whereYear('date', $v['year'])->distinct()->pluck('nik')->all();
+        // Annual Leave Posting HRIS per halaman (pengguna 12-12-2026): hanya NIK yang punya periode tahun itu, tanpa menghitung
+        // saldo; HRIS memotong per halaman lalu meminta saldo untuk NIK di halaman itu saja.
+        if ($request->boolean('niks_only')) {
+            $res["data"] = array_values(array_map('strval', $have));
+            $this->jsonTrue($res);
+        }
+        $saldo = app(LeaveSaldoService::class);
 
         $res["data"] = collect($have)->flatMap(fn ($nik) => $saldo->yearRows((string)$nik, (int)$v['year'])->map(fn ($p) => ["nik" => (string)$nik] + $p))->values()->all();
         $this->jsonTrue($res);

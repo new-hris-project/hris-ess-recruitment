@@ -56,8 +56,8 @@ class TrnIDPModel extends ParentModel
 	public function scopeWithJobAtRegistration($query)
 	{
 		$query->addSelect('trn_idp.*');
-		$query->selectRaw('(' . self::job_at_registration_sql('trn_idp.nik_leader') . ') AS leader_job');
-		$query->selectRaw('(' . self::job_at_registration_sql('trn_idp.nik_staff') . ') AS staff_job');
+		// full-api, option 2: filled after the query from the HRIS tables of the request (one SQL cannot join HRIS any more)
+		$query->afterQuery(fn ($rows) => \App\Hris\JobAtDate::fill($rows, ['leader_job' => ['nik_leader', 'created_at'], 'staff_job' => ['nik_staff', 'created_at']]));
 
 		return $query;
 	}

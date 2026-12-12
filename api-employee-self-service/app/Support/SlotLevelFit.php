@@ -21,14 +21,14 @@ class SlotLevelFit
 		$prefix = resolve('db_prefix');
 		$mst = $prefix . resolve('db_hr_master');
 		$trn = $prefix . resolve('db_hr_transaksi');
-		$slot = DB::table($mst . 'mst_struktur_organisasi_detail as d')
+		$slot = DB::connection(\App\Hris\HrisLive::DB)->table($mst . 'mst_struktur_organisasi_detail as d')
 			->leftJoin($trn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
 			->leftJoin($mst . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
 			->where('d.id', $slotId)
 			->first(['d.kode_group_tingkat_jabatan as grup', 'p.kode_posisi', 'mp.nama as posisi', 'mp.kode_tingkat_jabatan_awal as awal', 'mp.kode_tingkat_jabatan_akhir as akhir']);
 		if (!$slot) return null;
 
-		$levels = DB::table($mst . 'mst_tingkat_jabatan')->where('aktif', 1)->get(['kode', 'kode_grup_tingkat_jabatan']);
+		$levels = DB::connection(\App\Hris\HrisLive::DB)->table($mst . 'mst_tingkat_jabatan')->where('aktif', 1)->get(['kode', 'kode_grup_tingkat_jabatan']);
 		$grup = trim((string) $slot->grup);
 		$allowed = $grup !== '' ? $levels->where('kode_grup_tingkat_jabatan', $grup)->pluck('kode')->all() : null;
 		if ($allowed === []) {

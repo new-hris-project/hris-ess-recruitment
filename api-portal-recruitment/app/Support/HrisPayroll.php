@@ -2,12 +2,11 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Cache;
 
 /**
  * full-api: the payroll masters and the C&B proposal settings from the HRIS API v1 (GET masters/{name}, scope masters.payroll)
  * instead of the payroll_2026 tables. Each row is an array: the record's attributes plus kode (the record key), nama (its name,
- * unless the attributes have one) and aktif (bool). Kept 5 minutes (Cache-Control max-age=300 of the API) and once per request.
+ * unless the attributes have one) and aktif (bool). Asked once per request (full-api, option 2: no cache).
  * @throws \RuntimeException when HRIS cannot answer
  */
 class HrisPayroll
@@ -19,14 +18,11 @@ class HrisPayroll
 	public static function rows(string $name): array
 	{
 		if (isset(self::$memo[$name])) return self::$memo[$name];
-		$rows = Cache::get('hris-api:payroll:' . $name);
-		if ($rows === null) {
-			$rows = [];
-			foreach (HrisApi::all('masters/' . $name) as $r) {
-				$a = (array) ($r['attributes'] ?? []);
-				$rows[(string) $r['code']] = $a + ['kode' => (string) $r['code'], 'nama' => $r['name'] ?? null, 'aktif' => (bool) ($r['active'] ?? false)];
-			}
-			Cache::put('hris-api:payroll:' . $name, $rows, 300);
+		// full-api, option 2: asked from HRIS on every request, kept only within the request
+		$rows = [];
+		foreach (HrisApi::all('masters/' . $name) as $r) {
+			$a = (array) ($r['attributes'] ?? []);
+			$rows[(string) $r['code']] = $a + ['kode' => (string) $r['code'], 'nama' => $r['name'] ?? null, 'aktif' => (bool) ($r['active'] ?? false)];
 		}
 
 		return self::$memo[$name] = $rows;

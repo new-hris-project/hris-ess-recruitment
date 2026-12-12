@@ -2,18 +2,15 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Cache;
 
 /**
  * full-api: the organization structure from the HRIS API v1 (GET org/slots?history=1, scope org.read) instead of
  * hr_master.mst_struktur_organisasi_detail + hr_transaksi.trn_struktur_organisasi / trn_posisi. Every slot, also the ones that
- * ended, with its holders (start_date, end_date). Kept 60 seconds and once per request.
+ * ended, with its holders (start_date, end_date). Asked once per request (full-api, option 2: no cache).
  * @throws \RuntimeException when HRIS cannot answer
  */
 class HrisOrg
 {
-	private const TTL = 60;
-
 	/** @var array<int, array>|null */
 	private static ?array $memo = null;
 
@@ -21,13 +18,10 @@ class HrisOrg
 	public static function slots(): array
 	{
 		if (self::$memo !== null) return self::$memo;
-		$rows = Cache::get('hris-api:org:slots');
-		if ($rows === null) {
-			$rows = [];
-			foreach (HrisApi::get('org/slots', ['history' => 1])['data'] ?? [] as $s) $rows[(int) $s['so_detail_id']] = $s;
-			ksort($rows);
-			Cache::put('hris-api:org:slots', $rows, self::TTL);
-		}
+		// full-api, option 2: asked from HRIS on every request, kept only within the request
+		$rows = [];
+		foreach (HrisApi::get('org/slots', ['history' => 1])['data'] ?? [] as $s) $rows[(int) $s['so_detail_id']] = $s;
+		ksort($rows);
 
 		return self::$memo = $rows;
 	}

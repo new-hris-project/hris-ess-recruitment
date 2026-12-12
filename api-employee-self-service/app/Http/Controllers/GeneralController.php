@@ -156,7 +156,7 @@ class GeneralController extends BaseController
 		$provinsi = (new ProvinsiModel())->getTable();
 		$text = trim((string) $request->query('text'));
 
-		$res['data'] = DB::table($provinsi . ' as p')
+		$res['data'] = DB::connection(\App\Hris\HrisLive::DB)->table($provinsi . ' as p')
 			->join($kota . ' as k', 'k.kode_provinsi', '=', 'p.kode')
 			->where('p.kode_negara', config('dinas.domestic_negara'))->where('p.aktif', 1)
 			->where('k.aktif', 1)->where('k.tampil_regional', 1)
@@ -248,7 +248,11 @@ class GeneralController extends BaseController
 		$token = $request->bearerToken();
 		$nik = $this->getNik($token);
 
-		$biodata = DB::select("SELECT * FROM mst_biodata ");
+		// full-api, option 2: only the people under $nik, asked from HRIS level by level (no copy of every employee)
+		// $nik itself too: when the superior data loops back to $nik, get_team() reaches them as before (old: every employee)
+		$live = app(\App\Hris\HrisLive::class);
+		$team = array_merge([(string) $nik], $live->loadTeam((string) $nik));
+		$biodata = $live->within($team, fn () => DB::connection(\App\Hris\HrisLive::DB)->table('hrisv1.mst_biodata')->whereIn('nik', $team)->get()->all());
 
 		$map = [];
 
@@ -269,7 +273,10 @@ class GeneralController extends BaseController
 		$token = $request->bearerToken();
 		$nik = $this->getNik($token);
 
-		$data = DB::select("SELECT * FROM mst_biodata WHERE nik_superior_01 = '" . $nik . "' OR nik_superior_02 = '" . $nik . "'");
+		// full-api, option 2: the direct (superior_1) and second-level (superior_2) people of $nik, asked from HRIS
+		$live = app(\App\Hris\HrisLive::class);
+		$under = array_merge($live->loadUnder(1, [(string) $nik]), $live->loadUnder(2, [(string) $nik]));
+		$data = DB::connection(\App\Hris\HrisLive::DB)->table('hrisv1.mst_biodata')->whereIn('nik', $under ?: [''])->get()->all();
 
 		return $data;
 	}

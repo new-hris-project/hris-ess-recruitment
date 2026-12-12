@@ -6,6 +6,9 @@ namespace App\Models;
 
 class SODetailModel extends ParentModel
 {
+	// full-api, option 2: read from the HRIS API v1 at the time of the request (app/Hris/HrisLive)
+	use \App\Hris\ReadsHrisLive;
+
     public function __construct()
     {
         parent::__construct();

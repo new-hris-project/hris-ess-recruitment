@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Cache;
 
 /**
  * full-api: employees from the HRIS API v1 instead of hr_master.mst_biodata. The portal key may only search
@@ -12,8 +11,6 @@ use Illuminate\Support\Facades\Cache;
  */
 class HrisPeople
 {
-	private const TTL = 300;
-
 	/** @var array<string, ?object> within one request */
 	private static array $memo = [];
 
@@ -37,12 +34,8 @@ class HrisPeople
 			if (array_key_exists($nik, self::$memo)) {
 				continue;
 			}
-			$hit = Cache::get(self::key($nik));
-			if ($hit !== null) {
-				self::$memo[$nik] = $hit === false ? null : (object) $hit;
-			} else {
-				$todo[$nik] = ['q' => $nik, 'status' => 'all', 'per_page' => 50];
-			}
+			// full-api, option 2: asked from HRIS on every request, kept only within the request
+			$todo[$nik] = ['q' => $nik, 'status' => 'all', 'per_page' => 50];
 		}
 		if ($todo) {
 			foreach (HrisApi::pool('employees', $todo) as $nik => $res) {
@@ -53,7 +46,6 @@ class HrisPeople
 						break;
 					}
 				}
-				Cache::put(self::key((string) $nik), $row ?? false, $row ? self::TTL : 60);
 				self::$memo[(string) $nik] = $row ? (object) $row : null;
 			}
 		}
@@ -87,12 +79,12 @@ class HrisPeople
 	}
 
 	/**
-	 * Every active employee (status=active, all pages), kept 5 minutes: for pickers that list and sort by name, which
+	 * Every active employee (status=active, all pages), asked from HRIS each request: for pickers that list and sort by name, which
 	 * the search (ordered by employee_no) cannot do. @return object[]
 	 */
 	public static function active(): array
 	{
-		$rows = Cache::remember('hris-api:employees:active', self::TTL, fn () => array_map(fn ($e) => self::row($e), HrisApi::all('employees', ['status' => 'active'])));
+		$rows = array_map(fn ($e) => self::row($e), HrisApi::all('employees', ['status' => 'active']));
 		$out = array_map(fn ($r) => (object) $r, $rows);
 		foreach ($out as $r) {
 			self::$memo[$r->nik] ??= $r;
@@ -114,11 +106,6 @@ class HrisPeople
 		return ['nik' => (string) $e['employee_no'], 'nama' => (string) ($e['full_name'] ?? ''), 'email_kantor' => $e['office_email'] ?? null,
 			'tanggal_resign' => $e['termination_date'] ?? null, 'nik_superior_01' => $e['superior_1'] ?? null, 'nik_superior_02' => $e['superior_2'] ?? null,
 			'aktif' => ($e['status'] ?? '') === 'active', 'api' => $e];
-	}
-
-	private static function key(string $nik): string
-	{
-		return 'hris-api:employee:' . sha1($nik);
 	}
 
 	/** tests */

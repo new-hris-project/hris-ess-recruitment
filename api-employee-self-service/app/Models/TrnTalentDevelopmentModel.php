@@ -50,8 +50,8 @@ class TrnTalentDevelopmentModel extends ParentModel
 		$table = \Illuminate\Support\Str::afterLast($this->getTable(), '.');
 
 		$query->addSelect($table . '.*');
-		$query->selectRaw('(' . self::job_at_registration_sql($table . '.nik_leader', $table . '.created_at') . ') AS leader_job');
-		$query->selectRaw('(' . self::job_at_registration_sql($table . '.nik_staff', $table . '.created_at') . ') AS staff_job');
+		// full-api, option 2: filled after the query from the HRIS tables of the request (same SQL as TrnIDPModel, see JobAtDate)
+		$query->afterQuery(fn ($rows) => \App\Hris\JobAtDate::fill($rows, ['leader_job' => ['nik_leader', 'created_at'], 'staff_job' => ['nik_staff', 'created_at']]));
 
 		return $query;
 	}

@@ -51,7 +51,8 @@ class TeamController extends BaseController
             )
             WHERE (bio.tanggal_resign IS NULL OR bio.tanggal_resign = '0000-00-00' OR bio.tanggal_resign >= CURDATE()) AND bio.nik = ? LIMIT 1";
 
-        $data = DB::select($query, [$nik]);
+        // full-api, option 2: the employee asked from HRIS now, the query runs on it (app/Hris/HrisLive)
+        $data = app(\App\Hris\HrisLive::class)->within([(string) $nik], fn () => DB::connection(\App\Hris\HrisLive::DB)->select($query, [$nik]));
         foreach ($data as $key => $value) {
             $has_photo = $this->file_exists_check($value->nik, 'employee_photo');
             $data[$key]->has_photo = $has_photo ? true : false;

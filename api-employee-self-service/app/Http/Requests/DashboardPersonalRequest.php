@@ -26,7 +26,7 @@ class DashboardPersonalRequest extends FormRequest
 	public function rules(): array
 	{
 		return [
-			'nik' => ['required', 'string', 'exists:mst_biodata,nik'],
+			'nik' => ['required', 'string', 'exists:hrisv1.mst_biodata,nik'],
 			'tahun' => ['nullable', 'integer', 'digits:4', 'required_with:bulan'],
 			'bulan' => ['nullable', 'integer', 'between:1,12', 'required_with:tahun'],
 		];

@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * full-api: the HRIS API v1 (hris-backend docs/KONTRAK-API-FULL-API.md) with the key of api-ess (X-Service-Key,
- * HRIS_API_V1_KEY). Used by php artisan hris:cache-sync to fill the HRIS copy of api-ess. Errors never log a NIK.
+ * HRIS_API_V1_KEY). full-api, option 2: asked at the time of each request (app/Hris/HrisLive), no copy. Errors never log a NIK.
  */
 class HrisApi
 {
@@ -70,6 +70,30 @@ class HrisApi
 	 * GET employees/{nik}/{type} for many NIKs, $concurrency at a time. NIK => rows. A NIK HRIS does not know (404) gives [].
 	 * @throws RuntimeException when HRIS fails for another reason
 	 */
+	/** GET masters/{name}/{code} for a few codes at once: the records HRIS has (a code it does not know is left out). @throws RuntimeException */
+	public static function masterRecords(string $name, array $codes): array
+	{
+		$codes = array_values(array_unique(array_map('strval', $codes)));
+		$responses = Http::pool(fn (Pool $pool) => array_map(
+			fn ($code) => self::client($pool->as($code))->get('masters/' . $name . '/' . rawurlencode($code)), $codes));
+		$out = [];
+		foreach ($codes as $code) {
+			$res = $responses[$code] ?? null;
+			if ($res instanceof \Throwable || $res === null) {
+				throw new RuntimeException('HRIS is not reachable.');
+			}
+			if ($res->status() === 404) {
+				continue;
+			}
+			if (!$res->successful()) {
+				throw new RuntimeException('HRIS answered ' . $res->status() . ' for masters/' . $name . '.');
+			}
+			$out[] = $res->json('data');
+		}
+
+		return $out;
+	}
+
 	public static function details(array $niks, string $type, int $concurrency = 10): array
 	{
 		$out = [];
@@ -107,6 +131,6 @@ class HrisApi
 
 		return ($request ?? Http::getFacadeRoot())->baseUrl($url)
 			->withHeaders(['X-Service-Key' => $key, 'User-Agent' => 'api-employee-self-service'])
-			->acceptJson()->timeout(60);
+			->acceptJson()->timeout(15);
 	}
 }

@@ -24,6 +24,13 @@ class ScreeningReviewReader
 
 		$rows = $query->orderByDesc('r.id')->forPage($page, $limit)->get($this->columns());
 		$names = $this->names($rows->pluck('diputuskan_by')->filter()->unique()->values()->all());
+		$places = $this->places($rows->pluck('id_struktur_organisasi_detail')->filter()->unique()->values()->all());
+		foreach ($rows as $row) {
+			$place = $places[(string) $row->id_struktur_organisasi_detail] ?? null;
+			$row->posisi_nama = $place->posisi_nama ?? null;
+			$row->department_nama = $place->department_nama ?? null;
+			$row->lokasi_nama = $place->lokasi_nama ?? null;
+		}
 
 		$pending = $this->mine($nik)->where('r.status', 'pending')->count();
 		$all = $this->mine($nik)->count();
@@ -40,19 +47,32 @@ class ScreeningReviewReader
 	{
 		$prefix = resolve('db_prefix');
 		$talent = $prefix . resolve('db_talent_recruitment');
-		$hrMaster = $prefix . resolve('db_hr_master');
-		$hrTrn = $prefix . resolve('db_hr_transaksi');
 
+		// full-api, option 2: the place of the PTK slot is read from HRIS afterwards (places()), one SQL cannot join HRIS
 		return DB::table($talent . 'trn_candidate_screening_review as r')
 			->join($talent . 'trn_candidate_screening_reviewer as rv', fn($join) => $join->on('rv.id_review', '=', 'r.id')->where('rv.nik', $nik))
 			->leftJoin($talent . 'trn_candidate as c', 'c.kode', '=', 'r.kode_candidate')
-			->leftJoin($talent . 'trn_talent_request as t', 't.kode', '=', 'r.kode_talent_request')
-			->leftJoin($hrMaster . 'mst_struktur_organisasi_detail as d', 'd.id', '=', 't.id_struktur_organisasi_detail')
+			->leftJoin($talent . 'trn_talent_request as t', 't.kode', '=', 'r.kode_talent_request');
+	}
+
+	/**
+	 * @param array<int, int|string> $slots structure slot ids of the PTKs
+	 * @return array<string, object> slot id => {posisi_nama, department_nama, lokasi_nama}
+	 */
+	private function places(array $slots): array
+	{
+		if (!$slots) return [];
+		$hrMaster = resolve('db_prefix') . resolve('db_hr_master');
+		$hrTrn = resolve('db_prefix') . resolve('db_hr_transaksi');
+
+		return DB::connection(\App\Hris\HrisLive::DB)->table($hrMaster . 'mst_struktur_organisasi_detail as d')
 			->leftJoin($hrTrn . 'trn_posisi as p', 'p.id', '=', 'd.id_trn_posisi')
 			->leftJoin($hrMaster . 'mst_posisi as mp', 'mp.kode', '=', 'p.kode_posisi')
 			->leftJoin($hrTrn . 'trn_department as td', 'td.id', '=', 'p.id_trn_department')
 			->leftJoin($hrMaster . 'mst_department as md', 'md.kode', '=', 'td.kode_department')
-			->leftJoin($hrMaster . 'mst_lokasi as l', 'l.kode', '=', 'td.kode_lokasi');
+			->leftJoin($hrMaster . 'mst_lokasi as l', 'l.kode', '=', 'td.kode_lokasi')
+			->whereIn('d.id', $slots)->get(['d.id', 'mp.nama as posisi_nama', 'md.nama as department_nama', 'l.nama as lokasi_nama'])
+			->keyBy(fn ($x) => (string) $x->id)->all();
 	}
 
 	/** @return array<int, string> */
@@ -61,7 +81,7 @@ class ScreeningReviewReader
 		return [
 			'r.id', 'r.status', 'r.kode_candidate', 'r.kode_talent_request', 'r.created_at', 'r.diputuskan_by', 'r.diputuskan_at',
 			'rv.peran', 'rv.level', 'rv.keputusan', 'c.nama_depan', 'c.nama_belakang', 'c.status_rekrutmen',
-			'mp.nama as posisi_nama', 'md.nama as department_nama', 'l.nama as lokasi_nama',
+			't.id_struktur_organisasi_detail',
 		];
 	}
 
@@ -73,7 +93,7 @@ class ScreeningReviewReader
 	{
 		if (!$niks) return [];
 
-		return DB::table(resolve('db_prefix') . resolve('db_hr_master') . 'mst_biodata')->whereIn('nik', $niks)->pluck('nama', 'nik')->all();
+		return \App\Models\BiodataModel::whereIn('nik', $niks)->pluck('nama', 'nik')->all();
 	}
 
 	/**

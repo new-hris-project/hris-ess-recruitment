@@ -54,7 +54,8 @@ class TrnIDPTargetModel extends ParentModel
 	public function scopeWithJobAtRegistration($query)
 	{
 		$query->addSelect('trn_idp_target.*');
-		$query->selectRaw('(' . TrnIDPModel::job_at_registration_sql('trn_idp_target.nik_pic', 'trn_idp_target.created_at') . ') AS pic_job');
+		// full-api, option 2: filled after the query from the HRIS tables of the request (JobAtDate)
+		$query->afterQuery(fn ($rows) => \App\Hris\JobAtDate::fill($rows, ['pic_job' => ['nik_pic', 'created_at']]));
 
 		return $query;
 	}

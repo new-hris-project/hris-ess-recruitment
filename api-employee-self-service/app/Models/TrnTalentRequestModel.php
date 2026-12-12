@@ -213,7 +213,9 @@ class TrnTalentRequestModel extends ParentModel
     {
         if (!$nik) return null;
         $hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
-        $query = fn() => DB::table("{$hr_trn}trn_riwayat_detail_perusahaan as r")
+        // full-api, option 2: HRIS tables of the request (app/Hris/HrisLive)
+        app(\App\Hris\HrisLive::class)->loadEmployees([(string) $nik]);
+        $query = fn() => DB::connection(\App\Hris\HrisLive::DB)->table("{$hr_trn}trn_riwayat_detail_perusahaan as r")
             ->join("{$hr_trn}trn_detail_perusahaan as d", 'd.id', '=', 'r.id_detail_perusahaan')
             ->where('r.nik', $nik)->orderByDesc('r.tanggal_awal')->orderByDesc('r.id');
         $day = $date ? substr($date, 0, 10) : null;

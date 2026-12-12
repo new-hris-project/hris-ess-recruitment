@@ -22,7 +22,7 @@ class GetEmployeeRequest extends FormRequest
 	public function rules(): array
 	{
 		return [
-			'nik' => ['string', 'required', 'exists:mst_biodata,nik']
+			'nik' => ['string', 'required', 'exists:hrisv1.mst_biodata,nik']
 		];
 	}
 

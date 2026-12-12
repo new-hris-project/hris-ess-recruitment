@@ -171,7 +171,7 @@ class NotificationService
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		foreach ($codes as $type => $fields_by_code) {
 			[$table, $column] = NotificationTargetType::from($type)->master();
-			$found = DB::table($hr_mst . $table)->whereIn($column, array_map('strval', array_keys($fields_by_code)))->pluck($column)->all();
+			$found = DB::connection(\App\Hris\HrisLive::DB)->table($hr_mst . $table)->whereIn($column, array_map('strval', array_keys($fields_by_code)))->pluck($column)->all();
 			foreach (array_diff(array_map('strval', array_keys($fields_by_code)), array_map('strval', $found)) as $code) {
 				foreach (array_unique($fields_by_code[$code]) as $field) $errors[$field][] = __('domain.value_value_not_found_4be046', ['arg1' => ($type), 'arg2' => ($code)]);
 			}
@@ -211,6 +211,9 @@ class NotificationService
 
 		$any = [];
 		$bindings = [];
+		// every group names its employees (nik / superior): only they are asked from HRIS, not every employee
+		$only = [];
+		$named = true;
 		foreach ($groups as $group) {
 			$all = [];
 			foreach ($group as $type => $codes) {
@@ -218,6 +221,7 @@ class NotificationService
 				if ($type === NotificationTargetType::Superior) {
 					$base = new BaseController();
 					$codes = array_values(array_unique(array_merge(...array_map(fn($nik) => $base->subordinate_niks($nik), $codes))));
+					$subordinates = $codes;
 					if (!$codes) {
 						$all[] = '1 = 0';
 						continue;
@@ -227,6 +231,12 @@ class NotificationService
 				array_push($bindings, ...$codes);
 			}
 			$any[] = $all ? '(' . implode(' AND ', $all) . ')' : '1 = 1';
+			$these = array_merge($group[NotificationTargetType::Nik->value] ?? [], $subordinates ?? []);
+			$subordinates = null;
+			if (!isset($group[NotificationTargetType::Nik->value]) && !isset($group[NotificationTargetType::Superior->value])) {
+				$named = false;
+			}
+			array_push($only, ...$these);
 		}
 
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
@@ -236,7 +246,7 @@ class NotificationService
 			WHERE x.nik = bio.nik AND (x.tanggal_akhir IS NULL OR x.tanggal_akhir = '0000-00-00' OR x.tanggal_akhir >= NOW())
 			ORDER BY x.tanggal_awal DESC, x.id DESC LIMIT 1)";
 
-		$rows = DB::select("SELECT DISTINCT bio.nik
+		$run = fn () => DB::connection(\App\Hris\HrisLive::DB)->select("SELECT DISTINCT bio.nik
 			FROM {$hr_mst}mst_biodata bio
 			LEFT JOIN {$hr_trn}trn_riwayat_posisi rp ON rp.id = {$current('trn_riwayat_posisi')}
 			LEFT JOIN {$hr_trn}trn_posisi tp ON tp.id = rp.id_posisi
@@ -252,6 +262,7 @@ class NotificationService
 			LEFT JOIN {$hr_trn}trn_riwayat_tipe_karyawan rtk ON rtk.id = {$current('trn_riwayat_tipe_karyawan')}
 			WHERE (bio.tanggal_resign IS NULL OR bio.tanggal_resign = '0000-00-00' OR bio.tanggal_resign >= CURDATE())
 			AND (" . implode(' OR ', $any) . ")", $bindings);
+		$rows = $named ? app(\App\Hris\HrisLive::class)->within(array_values(array_unique($only)), $run) : $run();
 
 		return array_map(fn($row) => (string)$row->nik, $rows);
 	}

@@ -80,14 +80,8 @@ class BaseController extends Controller
     {
         static $cache = [];
         if (!isset($cache[$nik])) {
-            $hr_mst = resolve('db_prefix') . resolve('db_hr_master');
-            // UNION (not UNION ALL) drops repeated rows, so a loop in the superior data cannot recurse forever
-            $rows = DB::select("WITH RECURSIVE team AS (
-                    SELECT nik FROM {$hr_mst}mst_biodata WHERE nik_superior_01 = ? OR nik_superior_02 = ?
-                    UNION
-                    SELECT b.nik FROM {$hr_mst}mst_biodata b INNER JOIN team t ON b.nik_superior_01 = t.nik OR b.nik_superior_02 = t.nik
-                ) SELECT nik FROM team WHERE nik <> ?", [$nik, $nik, $nik]);
-            $cache[$nik] = array_map(fn($row) => (string)$row->nik, $rows);
+            // full-api, option 2: asked from HRIS level by level (superior_1 / superior_2), a loop in the data stops
+            $cache[$nik] = array_values(array_diff(app(\App\Hris\HrisLive::class)->loadTeam($nik), [$nik]));
         }
         return $cache[$nik];
     }

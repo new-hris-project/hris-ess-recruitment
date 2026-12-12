@@ -22,7 +22,7 @@ class GetTeamMemberAttendanceRequest extends FormRequest
 	public function rules(): array
 	{
 		return [
-			'nik' => ['string', 'required', 'exists:mst_biodata,nik'],
+			'nik' => ['string', 'required', 'exists:hrisv1.mst_biodata,nik'],
 			'month' => ['string', 'required', 'date_format:Y-m'],
 			'date' => ['string', 'date_format:Y-m-d']
 		];

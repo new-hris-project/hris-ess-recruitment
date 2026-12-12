@@ -297,7 +297,7 @@ class PayrollRates
 		$body = ['company_code' => $company, 'location_code' => (string) $location, 'payroll_location_code' => (string) $payrollLocation, 'job_level_code' => (string) $jobLevel];
 		$key = 'hris-api:memberships:' . md5(json_encode($body));
 		if (isset(self::$memberships[$key])) return self::$memberships[$key];
-		$d = \Illuminate\Support\Facades\Cache::remember($key, 60, fn() => HrisApi::post('payroll/memberships', $body)['data'] ?? []);
+		$d = HrisApi::post('payroll/memberships', $body)['data'] ?? [];
 		$pair = fn($x) => is_array($x) && filled($x['code'] ?? null) ? ['kode' => (string) $x['code'], 'nama' => filled($x['name'] ?? null) ? (string) $x['name'] : null] : null;
 
 		return self::$memberships[$key] = ['kpp' => $pair($d['tax_office'] ?? null), 'npp_tk' => $pair($d['bpjs_employment'] ?? null),

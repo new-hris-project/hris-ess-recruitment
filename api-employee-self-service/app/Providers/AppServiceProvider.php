@@ -15,7 +15,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // full-api, option 2 (the user, 12-12-2026): HRIS data of one request only (app/Hris/HrisLive), never kept
+        $this->app->scoped(\App\Hris\HrisLive::class);
     }
 
     /**
@@ -27,6 +28,19 @@ class AppServiceProvider extends ServiceProvider
         if (!$this->app->runningInConsole() && class_exists(AuditTrailMiddleware::class)) {
             $this->app->make(HttpKernel::class)->pushMiddleware(AuditTrailMiddleware::class);
         }
+
+        // full-api, option 2: the old HRIS tables are read through the connection "hrisv1" (HRIS API v1 at the time of the
+        // request). No other connection may name them: the former copy (HRIS_CACHE_DATABASE) is gone.
+        \Illuminate\Support\Facades\DB::extend(\App\Hris\HrisLive::DB, fn () => new \App\Hris\HrisLiveConnection());
+        $this->app['events']->listen(\Illuminate\Database\Events\ConnectionEstablished::class, function ($e) {
+            if ($e->connection->getName() !== \App\Hris\HrisLive::DB) {
+                $e->connection->beforeExecuting(function ($sql) {
+                    if (preg_match('/[`"\s(,]hrisv1[`"]?\./i', ' ' . $sql)) {
+                        throw new \RuntimeException('HRIS tables are read through the hrisv1 connection only (HRIS API v1).');
+                    }
+                });
+            }
+        });
 
         Schema::defaultStringLength(150);
         config(['app.locale' => 'id']);
@@ -42,14 +56,12 @@ class AppServiceProvider extends ServiceProvider
         app()->instance('company_group', getenv('COMPANY_GROUP'));
         app()->instance('db_prefix', getenv('DB_PREFIX'));
         app()->instance('db_default', getenv('DB_DATABASE'));
-        // full-api: the hr_master / hr_transaksi / payroll tables are read from the HRIS copy of api-ess (HRIS_CACHE_DATABASE,
-        // filled by php artisan hris:cache-sync from the HRIS API v1), never from the old databases; without it they fail
-        $hrisCache = getenv('HRIS_CACHE_DATABASE') ?: '';
-        app()->instance('db_hris_cache', $hrisCache);
-        app()->instance('db_hr_master', $hrisCache.'.');
+        // full-api, option 2 (the user, 12-12-2026): the hr_master / hr_transaksi / payroll tables are read from the HRIS API v1
+        // at the time of the request (connection "hrisv1", app/Hris/HrisLive); no copy, no cache, never the old databases
+        app()->instance('db_hr_master', \App\Hris\HrisLive::DB . '.');
         // full-api: login accounts and tokens live in the access database (ACCESS_DB_DATABASE, hr_access_api), owned by api-users-new
         app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access') . '.');
-        app()->instance('db_hr_transaksi', $hrisCache.'.');
+        app()->instance('db_hr_transaksi', \App\Hris\HrisLive::DB . '.');
         app()->instance('db_talent_acquisition', getenv('DB_DATABASE').'.');
         app()->instance('db_psikotes', getenv('DB_PSIKOTES_DATABASE').'.');
         // informance is gone (the user, 10-12-2026): IDP / Talent Development live in talent_development, "see all" in HRIS User Group
@@ -58,8 +70,7 @@ class AppServiceProvider extends ServiceProvider
         // Tanpa nilai di .env nama DB kosong ("u1043214_.trn_talent_request"), jadi pakai nama standar
         app()->instance('db_talent_development', (getenv('DB_TALENT_DEVELOPMENT_DATABASE') ?: 'talent_development').'.');
         app()->instance('db_bsc', getenv('DB_BSC_DATABASE').'.');
-        // full-api: payroll tables (trn_gaji_final) are read from the HRIS copy too
-        app()->instance('db_payroll', $hrisCache.'.');
+        app()->instance('db_payroll', \App\Hris\HrisLive::DB . '.');
         app()->instance('db_talent_recruitment', (getenv('DB_TALENT_RECRUITMENT_DATABASE') ?: 'talent_recruitment').'.');
         app()->instance('VALIDATE_TOKEN_URL', getenv('VALIDATE_TOKEN_URL'));
         app()->instance('APP_URL', getenv('APP_URL'));

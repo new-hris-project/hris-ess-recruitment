@@ -34,6 +34,8 @@ return [
     */
 
     'connections' => [
+        // full-api, option 2 (the user, 12-12-2026): HRIS data from the HRIS API v1 at the time of the request (app/Hris/HrisLive)
+        'hrisv1' => ['driver' => 'hrisv1'],
         'talent_acquisition' => [
             'driver' => 'mysql',
             'url' => env('DATABASE_URL'),
@@ -61,8 +63,9 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            // full-api: HRIS_CACHE_DATABASE = the HRIS copy of api-ess (php artisan hris:cache-sync); the old database only without it
-            'database' => env('DB_PREFIX', '').env('HRIS_CACHE_DATABASE', ''),
+            // full-api, option 2 (12-12-2026): no HRIS copy any more; this default connection only runs queries on fully named ESS
+            // tables, so it opens the ESS transaction database. HRIS tables are read through "hrisv1" (app/Hris/HrisLive).
+            'database' => env('DB_PREFIX', '').env('DB_ESS_TRANSACTION_DATABASE', ''),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
@@ -84,7 +87,7 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_PREFIX', '').env('HRIS_CACHE_DATABASE', ''),
+            'database' => env('DB_PREFIX', '').env('DB_ESS_TRANSACTION_DATABASE', ''),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),

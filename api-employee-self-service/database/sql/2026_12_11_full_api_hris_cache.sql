@@ -1,3 +1,5 @@
+-- NOT USED since 12-12-2026 (full-api, option 2): api-ess reads HRIS data from the HRIS API v1 at the time of the
+-- request (app/Hris/HrisLive); this copy database is not created any more. Kept for history only; do not run.
 -- full-api: read-only copy (cache) of the HRIS data that api-ess reads, in its own database (HRIS_CACHE_DATABASE,
 -- e.g. ess_hris_cache_api). Filled ONLY by `php artisan hris:cache-sync` from the HRIS API v1; nothing else writes here.
 -- Same table and column names as the old hr_master_2026 / hr_transaksi_2026 tables, so the models and queries of

@@ -22,7 +22,7 @@ class GetTeamMemberSummaryRequest extends FormRequest
 	public function rules(): array
 	{
 		return [
-			"nik" => ["required", 'exists:mst_biodata,nik'],
+			"nik" => ["required", 'exists:hrisv1.mst_biodata,nik'],
 			"year" => ["required", "date_format:Y"]
 		];
 	}

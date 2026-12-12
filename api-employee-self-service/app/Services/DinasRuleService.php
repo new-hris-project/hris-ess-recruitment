@@ -780,7 +780,8 @@ class DinasRuleService
         $kota_table = (new KotaModel())->getTable();
         $provinsi_table = preg_replace('/mst_kota$/', 'mst_provinsi', $kota_table);
 
-        return DB::table($kota_table . ' as k')
+        // full-api, option 2: HRIS tables of the request (app/Hris/HrisLive)
+        return DB::connection(\App\Hris\HrisLive::DB)->table($kota_table . ' as k')
             ->leftJoin($provinsi_table . ' as p', 'p.kode', '=', 'k.kode_provinsi')
             ->whereIn('k.kode', $codes)
             ->get(['k.*', 'p.kode_negara'])

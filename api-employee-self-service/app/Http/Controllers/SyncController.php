@@ -256,8 +256,9 @@ class SyncController extends BaseController
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 
+		// full-api, option 2: HRIS tables of this request (app/Hris/HrisLive): everyone for a user who sees everyone, else the team
 		if ($roles) {
-			$data = DB::select("
+			$data = DB::connection(\App\Hris\HrisLive::DB)->select("
                 SELECT
                 bio.nik,
                 bio.nama AS `nama`,
@@ -403,7 +404,8 @@ class SyncController extends BaseController
 				$query .= " AND bio.nik NOT IN ($ex)";
 			}
 
-			$data = DB::select($query);
+			$team = array_merge([(string) $nik], app(\App\Hris\HrisLive::class)->loadTeam((string) $nik));
+			$data = app(\App\Hris\HrisLive::class)->within($team, fn () => DB::connection(\App\Hris\HrisLive::DB)->select($query));
 
 			$nik_get = collect($data)->pluck('nik')->toArray();
 
@@ -480,7 +482,7 @@ class SyncController extends BaseController
 					$query_2 .= " AND bio.nik NOT IN ($ex)";
 				}
 
-				$data_idp_td = DB::select($query_2);
+				$data_idp_td = app(\App\Hris\HrisLive::class)->within($include, fn () => DB::connection(\App\Hris\HrisLive::DB)->select($query_2));
 			}
 
 			$data = array_merge($data, $data_idp_td);
@@ -512,7 +514,9 @@ class SyncController extends BaseController
 
 		if ($roles || $only_nik) {
 			$only = $only_nik ? " WHERE nik = ?" : "";
-			$data = DB::select("WITH
+			// one person: only that employee from HRIS; everyone: HrisLive loads every employee
+			$run = fn (callable $q) => $only_nik ? app(\App\Hris\HrisLive::class)->within([(string) $only_nik], $q) : $q();
+			$data = $run(fn () => DB::connection(\App\Hris\HrisLive::DB)->select("WITH
             rp_n  AS (SELECT nik, tanggal_awal, ROW_NUMBER() OVER (PARTITION BY nik ORDER BY tanggal_awal, id) AS rn FROM {$hr_trn}trn_riwayat_posisi{$only}),
             rtj_n AS (SELECT nik, tanggal_awal, ROW_NUMBER() OVER (PARTITION BY nik ORDER BY tanggal_awal, id) AS rn FROM {$hr_trn}trn_riwayat_tingkat_jabatan{$only}),
             rtk_n AS (SELECT nik, tanggal_awal, ROW_NUMBER() OVER (PARTITION BY nik ORDER BY tanggal_awal, id) AS rn FROM {$hr_trn}trn_riwayat_tipe_karyawan{$only}),
@@ -564,9 +568,10 @@ class SyncController extends BaseController
                 (SELECT w.id FROM {$hr_trn}trn_riwayat_detail_perusahaan w WHERE w.nik = tl.nik AND w.tanggal_awal <= tl.tanggal_awal ORDER BY w.tanggal_awal DESC, w.id DESC LIMIT 1),                 (SELECT w.id FROM {$hr_trn}trn_riwayat_detail_perusahaan w WHERE w.nik = tl.nik ORDER BY w.tanggal_awal, w.id LIMIT 1)
             )
             WHERE (bio.tanggal_resign IS NULL OR bio.tanggal_resign = '0000-00-00')" . ($only_nik ? " AND bio.nik = ?" : "") . "
-            ORDER BY bio.nik, tl.tanggal_awal", $only_nik ? array_fill(0, 5, $only_nik) : []);
+            ORDER BY bio.nik, tl.tanggal_awal", $only_nik ? array_fill(0, 5, $only_nik) : []));
 		} else {
-			$data = DB::select("WITH RECURSIVE team_hierarchy AS (
+			$team = array_merge([(string) $user_nik], app(\App\Hris\HrisLive::class)->loadTeam((string) $user_nik));
+			$data = app(\App\Hris\HrisLive::class)->within($team, fn () => DB::connection(\App\Hris\HrisLive::DB)->select("WITH RECURSIVE team_hierarchy AS (
             SELECT *, 0 AS `is_team`
             FROM {$hr_mst}mst_biodata
             WHERE nik IN ('" . $user_nik . "')
@@ -629,7 +634,7 @@ class SyncController extends BaseController
                 (SELECT w.id FROM {$hr_trn}trn_riwayat_detail_perusahaan w WHERE w.nik = tl.nik AND w.tanggal_awal <= tl.tanggal_awal ORDER BY w.tanggal_awal DESC, w.id DESC LIMIT 1),                 (SELECT w.id FROM {$hr_trn}trn_riwayat_detail_perusahaan w WHERE w.nik = tl.nik ORDER BY w.tanggal_awal, w.id LIMIT 1)
             )
             WHERE (bio.tanggal_resign IS NULL OR bio.tanggal_resign = '0000-00-00')
-            ORDER BY bio.nik, tl.tanggal_awal");
+            ORDER BY bio.nik, tl.tanggal_awal"));
 		}
 
 		return $data;
@@ -638,6 +643,7 @@ class SyncController extends BaseController
 	private function getEducationData($roles, $nik, array $ids)
 	{
 		if ($roles) {
+			app(\App\Hris\HrisLive::class)->loadAll('trn_pendidikan');
 			$data = TrnEducationModel::with(['institusi', 'jurusan'])->get()->map(function ($item) {
 				return [
 					"id" => (string)$item->id,
@@ -676,6 +682,7 @@ class SyncController extends BaseController
 		$data = [];
 
 		if ($roles) {
+			app(\App\Hris\HrisLive::class)->loadAll('trn_pengalaman_kerja');
 			$data = TrnJobExperienceModel::get()->map(function ($item) {
 				return [
 					"id" => (string)$item->id,
