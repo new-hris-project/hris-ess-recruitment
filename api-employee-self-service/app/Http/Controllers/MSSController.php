@@ -9,8 +9,6 @@ use App\Http\Requests\ListTalentRequestRequest;
 use App\Http\Requests\VacantPositionsRequest;
 use App\Models\BiodataModel;
 use App\Models\TipeKaryawanModel;
-use App\Models\KpiResultAchievementModel;
-use App\Models\KpiResultModel;
 use App\Models\PerusahaanModel;
 use App\Models\TalentRequestRuleModel;
 use App\Models\TrnRiwayatTingkatJabatanModel;
@@ -83,70 +81,10 @@ class MSSController extends BaseController
 			$this->jsonFalse($res, 403);
 		}
 
-		$query = KpiResultModel::with('groups.sub_groups.achievement')->where('nik', $nik);
-		if ($request->filled('tahun')) {
-			$query->where('year', (int)$request->input('tahun'))->where('month', (int)$request->input('bulan'));
-		} else {
-			$query->orderByDesc('year')->orderByDesc('month');
-		}
-		$result = $query->first();
-
-		if (!isset($result)) {
-			$res["message"] = __('domain.kpi_result_not_found_e7ef8a');
-			$this->jsonFalse($res, 404);
-		}
-
-		$previousMonth = Carbon::create($result->year, $result->month)->subMonth();
-		$previous = KpiResultModel::where('nik', $nik)
-			->where('year', $previousMonth->year)
-			->where('month', $previousMonth->month)
-			->first();
-
-		// Ranked by point then achievement among people of the same level in the same month
-		$peers = KpiResultModel::where('level', $result->level)->where('year', $result->year)->where('month', $result->month);
-		$ranking = (clone $peers)->where(function ($q) use ($result) {
-				$q->where('point', '>', $result->point)
-					->orWhere(fn($q) => $q->where('point', $result->point)->where('achievement', '>', $result->achievement));
-			})->count() + 1;
-
-		$detail = $result->groups->flatMap(fn($group) => $group->sub_groups)->map(function ($item) use ($result) {
-			$history = [];
-			foreach (KpiResultAchievementModel::MONTHS as $month => $column) {
-				if ($month > $result->month) break;
-				$value = $item->achievement?->{$column};
-				if ($value === null) continue;
-				$history[] = [
-					"periode" => sprintf('%04d-%02d', $result->year, $month),
-					"achievement" => round($value, 1),
-				];
-			}
-
-			return [
-				"nama_kpi" => $item->nama_kpi,
-				"uom" => $item->uom,
-				"weight" => round($item->weight, 1),
-				"point" => round($item->point, 1),
-				"total_achievement" => round($item->total_achievement, 1),
-				"total_target" => $this->formatKpiValue($item->total_target, $item->uom),
-				"total_actual" => $this->formatKpiValue($item->total_actual, $item->uom),
-				"history" => $history,
-			];
-		})->values();
-
-		$res['message'] = __('domain.ok_565339');
-		$res["data"] = [
-			"nik" => $result->nik,
-			"periode" => sprintf('%04d-%02d', $result->year, $result->month),
-			"achievement" => round($result->achievement, 1),
-			"previous_achievement" => $previous ? round($previous->achievement, 1) : null,
-			"final_result" => $result->final_result,
-			"ranking" => $ranking,
-			"ranking_of" => $peers->count(),
-			"point" => round($result->point, 1),
-			"max_point" => round($result->weight * KpiResultModel::MAX_RATING, 1),
-			"detail" => $detail,
-		];
-		$this->jsonTrue($res);
+		// full-api: KPI results lived in the old "bsc" database, which the new HRIS does not have (no KPI data in HRIS or
+		// in the _api databases). The mobile app no longer calls this endpoint; it answers like an employee without results.
+		$res["message"] = __('domain.kpi_result_not_found_e7ef8a');
+		$this->jsonFalse($res, 404);
 	}
 
 	/** 103.1 -> "103,1%" for % indicators, "3.463,6" for the rest (uom is sent separately). */

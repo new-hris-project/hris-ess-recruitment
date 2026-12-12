@@ -16,7 +16,6 @@ use App\Http\Requests\SyncTransactionRequest;
 use App\Http\Resources\EmployeeResource;
 use App\Http\Resources\KnowledgeDetailResource;
 use App\Models\BiodataModel;
-use App\Models\PaPointModel;
 use App\Models\TrnEducationModel;
 use App\Models\TrnIDPModel;
 use App\Models\TrnJobExperienceModel;
@@ -81,45 +80,17 @@ class SyncController extends BaseController
 		return mb_strlen(json_encode($data, JSON_NUMERIC_CHECK), $this->base->encoding);
 	}
 
+	/** PA points of the employees in $nik from HRIS (API v1 employees/appraisals), without the ids the app already has. */
 	private function getPaPointData($nik, array $ids)
 	{
-		$user_nik = $this->getNik(request()->bearerToken());
-
-		$roles = app(\App\Services\ViewAllRoles::class)->employees((string) $user_nik);
-
-		if ($roles) {
-			$data = PaPointModel::get()->map(function ($item) {
-				return [
-					"id" => (string)$item->id,
-					"nik" => (string)$item->nik,
-					"year" => (string)$item->year,
-					"performance" => (string)$item->performance,
-				];
-			})->sortBy([
-				["nik", "asc"],
-				["year", "desc"]
-			])->values();
-		} else {
-
-			$nik_all = [];
-			foreach ($nik as $n) {
-				$nik_all[] = $n->resource->nik;
-			}
-
-			$data = PaPointModel::whereIn('nik', $nik_all)->whereNotIn('id', $ids)->get()->map(function ($item) {
-				return [
-					"id" => (string)$item->id,
-					"nik" => (string)$item->nik,
-					"year" => (string)$item->year,
-					"performance" => (string)$item->performance,
-				];
-			})->sortBy([
-				["nik", "asc"],
-				["year", "desc"]
-			])->values();
+		$niks = [];
+		foreach ($nik as $n) {
+			$niks[] = (string) $n->resource->nik;
 		}
+		$ids = array_map('strval', $ids);
 
-		return $data;
+		return collect((new \App\Services\FaceCardService((string) $this->getNik(request()->bearerToken())))->pa_points($niks))
+			->reject(fn ($row) => in_array($row['id'], $ids, true))->values();
 	}
 
 	private function get_niks_from_idp($nik): array
@@ -1155,12 +1126,8 @@ class SyncController extends BaseController
 	{
 		if (!$this->can_see_employee((string)$this->getNik($request->bearerToken()), (string)$nik)) return $this->jsonFalse(__('domain.employee_is_not_your_team_member_0c61c9'), 403);
 
-		$data = PaPointModel::where('nik', $nik)->get()->map(fn($item) => [
-			"id" => (string)$item->id,
-			"nik" => (string)$item->nik,
-			"year" => (string)$item->year,
-			"performance" => (string)$item->performance,
-		])->sortByDesc('year')->values();
+		// full-api: PA from HRIS (API v1), no longer the old "bsc" database
+		$data = collect((new \App\Services\FaceCardService((string) $this->getNik(request()->bearerToken())))->pa_points([(string) $nik]))->values();
 
 		return $this->jsonTrue(["data" => $data, "total_data" => count($data), "message" => __('domain.get_pa_point_success_9c2333')]);
 	}

@@ -46,11 +46,12 @@ class AppServiceProvider extends ServiceProvider
         app()->instance('default_password', env('DEFAULT_USER_PASS', 'FR123456'));
         app()->instance('company_group', getenv('COMPANY_GROUP'));
         app()->instance('db_prefix', getenv('DB_PREFIX'));
-        app()->instance('db_default', getenv('DB_DATABASE'));
+        // full-api: the database is DB_CONNECTION (psikotes_api); DB_DATABASE is only the connection's name (old "psikotes" database)
+        app()->instance('db_default', getenv('DB_CONNECTION'));
         // full-api: login accounts and tokens live in the access database (ACCESS_DB_DATABASE, hr_access_api), owned by api-users-new
         app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access') . '.');
         app()->instance('db_connection', getenv('DB_CONNECTION'));
-        app()->instance('db_talent_acquisition', getenv('DB_DATABASE').'.');
+        app()->instance('db_talent_acquisition', getenv('DB_CONNECTION').'.');
         app()->instance('PUSH_APP_ID', getenv('PUSH_APP_ID'));
         app()->instance('PUSH_TOKEN', getenv('PUSH_TOKEN'));
         app()->instance('PUSH_URL', getenv('PUSH_URL'));

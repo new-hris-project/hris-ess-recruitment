@@ -225,6 +225,21 @@ class FaceCardService
 		return $out;
 	}
 
+	/**
+	 * Every PA (rating) of these employees from HRIS, newest year first per employee: id, nik, year, performance. Used by the
+	 * old PA point endpoints (sync/pa_point, pa_point_by_nik), which read the old "bsc" database until 12-12-2026.
+	 */
+	public function pa_points(array $niks): array
+	{
+		$out = [];
+		foreach ($this->batch('employees/appraisals', array_values(array_unique(array_map('strval', $niks)))) as $r) {
+			$out[] = ['id' => (string) $r['id'], 'nik' => (string) $r['employee_no'], 'year' => (string) ($r['year'] ?? ''), 'performance' => (string) ($r['rating'] ?? '')];
+		}
+		usort($out, fn ($a, $b) => [$a['nik'], (int) $b['year']] <=> [$b['nik'], (int) $a['year']]);
+
+		return $out;
+	}
+
 	/** PA (rating) of the last years */
 	private function appraisal(array $niks): array
 	{

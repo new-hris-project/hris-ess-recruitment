@@ -10,12 +10,10 @@ class ParentModel extends Model
 	protected $prefix;
 	protected $hr_access;
 	protected $talent_acquisition;
-	protected $informance;
 	protected $psikotes;
 	protected $ess_mst;
 	protected $ess_trn;
 	protected $talent_development;
-	protected $bsc;
 	protected $talent_recruitment;
 
 	public function __construct(array $attributes = [])
@@ -26,11 +24,9 @@ class ParentModel extends Model
 		$this->talent_acquisition = $prefix . resolve('db_talent_acquisition');
 		$this->hr_access = $prefix . resolve('db_access');
 		$this->psikotes = $prefix . resolve('db_psikotes');
-		$this->informance = $prefix . resolve('db_informance');
 		$this->ess_mst = $prefix . resolve('db_ess_mst');
 		$this->ess_trn = $prefix . resolve('db_ess_trn');
 		$this->talent_development = $prefix . resolve('db_talent_development');
-		$this->bsc = $prefix . resolve('db_bsc');
 		$this->talent_recruitment = $prefix . resolve('db_talent_recruitment');
 	}
 

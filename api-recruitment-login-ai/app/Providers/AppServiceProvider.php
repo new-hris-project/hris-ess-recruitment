@@ -49,11 +49,9 @@ class AppServiceProvider extends ServiceProvider
 		app()->instance('db_access', (getenv('ACCESS_DB_DATABASE') ?: 'hr_access') . '.');
 		app()->instance('db_talent_acquisition', getenv('DB_DATABASE') . '.');
 		app()->instance('db_psikotes', getenv('DB_PSIKOTES_DATABASE') . '.');
-		app()->instance('db_informance', getenv('DB_INFORMANCE_DATABASE') . '.');
 		app()->instance('db_ess_mst', getenv('DB_ESS_MASTER_DATABASE') . '.');
 		app()->instance('db_ess_trn', getenv('DB_ESS_TRANSACTION_DATABASE') . '.');
 		app()->instance('db_talent_development', getenv('DB_TALENT_DEVELOPMENT_DATABASE') . '.');
-		app()->instance('db_bsc', getenv('DB_BSC_DATABASE') . '.');
 		app()->instance('db_talent_recruitment', getenv('DB_TALENT_RECRUITMENT_DATABASE') . '.');
 		app()->instance('VALIDATE_TOKEN_URL', getenv('VALIDATE_TOKEN_URL'));
 		app()->instance('APP_URL', getenv('APP_URL'));

@@ -69,7 +69,6 @@ class AppServiceProvider extends ServiceProvider
         app()->instance('db_ess_trn', getenv('DB_ESS_TRANSACTION_DATABASE').'.');
         // Tanpa nilai di .env nama DB kosong ("u1043214_.trn_talent_request"), jadi pakai nama standar
         app()->instance('db_talent_development', (getenv('DB_TALENT_DEVELOPMENT_DATABASE') ?: 'talent_development').'.');
-        app()->instance('db_bsc', getenv('DB_BSC_DATABASE').'.');
         app()->instance('db_payroll', \App\Hris\HrisLive::DB . '.');
         app()->instance('db_talent_recruitment', (getenv('DB_TALENT_RECRUITMENT_DATABASE') ?: 'talent_recruitment').'.');
         app()->instance('VALIDATE_TOKEN_URL', getenv('VALIDATE_TOKEN_URL'));

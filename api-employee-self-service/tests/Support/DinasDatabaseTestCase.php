@@ -35,7 +35,7 @@ abstract class DinasDatabaseTestCase extends TestCase
         }
         // full-api option 2: HRIS tables (mst_biodata, ...) are read through "hrisv1"; in a test they are the fixtures above
         app()->instance(\App\Hris\HrisLive::class, new TestHrisLive($pdo));
-        foreach (['db_prefix', 'db_hr_transaksi', 'db_hr_master', 'db_ess_mst', 'db_ess_trn', 'db_talent_acquisition', 'db_psikotes', 'db_bsc', 'db_talent_development', 'db_talent_recruitment'] as $binding) {
+        foreach (['db_prefix', 'db_hr_transaksi', 'db_hr_master', 'db_ess_mst', 'db_ess_trn', 'db_talent_acquisition', 'db_psikotes', 'db_talent_development', 'db_talent_recruitment'] as $binding) {
             app()->instance($binding, '');
         }
         $this->table('trn_dinas_new', ['nik', 'created_by', 'updated_by', 'approver_nik', 'approved_by', 'approved_final_by', 'kode_candidate', 'employee_travels', 'start_date', 'end_date', 'approved_at', 'approved_final_at', 'canceled_at', 'rejected_at', 'rejected_reason', 'finished_at', 'revision', 'status', 'claimed_by', 'claimed_at'], true);

@@ -10,8 +10,6 @@ class TrnDetailPerusahaanModel extends ParentModel
 	// full-api, option 2: read from the HRIS API v1 at the time of the request (app/Hris/HrisLive)
 	use \App\Hris\ReadsHrisLive;
 
-	protected $connection = "hr_transaksi_2026";
-
 	public function __construct()
 	{
 		parent::__construct();

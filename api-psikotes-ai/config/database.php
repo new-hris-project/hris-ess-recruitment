@@ -36,7 +36,9 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_PREFIX', '') . env('DB_DATABASE', 'corpu'),
+            // full-api: DB_DATABASE here is the connection's NAME ("psikotes"); the database itself is DB_CONNECTION (psikotes_api).
+            // Until 12-12-2026 this pointed at a database named after DB_DATABASE, i.e. the old "psikotes" database.
+            'database' => env('DB_PREFIX', '') . env('DB_CONNECTION', 'psikotes_api'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
@@ -58,7 +60,7 @@ return [
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_PREFIX', '') . env('DB_CONNECTION', 'psikotes'),
+            'database' => env('DB_PREFIX', '') . env('DB_CONNECTION', 'psikotes_api'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
@@ -74,7 +76,14 @@ return [
                     PDO::ATTR_PERSISTENT => true
                 ])
                 : [],
-        ]
+        ],
+        // Laravel's own mysql/mariadb connections (unused here) would otherwise read DB_DATABASE, the old "psikotes" database
+        'mysql' => ['driver' => 'mysql', 'host' => env('DB_HOST', '127.0.0.1'), 'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_PREFIX', '') . env('DB_CONNECTION', 'psikotes_api'), 'username' => env('DB_USERNAME', 'root'),
+            'password' => env('DB_PASSWORD', ''), 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_general_ci', 'prefix' => ''],
+        'mariadb' => ['driver' => 'mariadb', 'host' => env('DB_HOST', '127.0.0.1'), 'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_PREFIX', '') . env('DB_CONNECTION', 'psikotes_api'), 'username' => env('DB_USERNAME', 'root'),
+            'password' => env('DB_PASSWORD', ''), 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_general_ci', 'prefix' => ''],
     ],
     /*
     |--------------------------------------------------------------------------
