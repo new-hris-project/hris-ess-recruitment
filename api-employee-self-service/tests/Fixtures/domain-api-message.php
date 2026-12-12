@@ -31,7 +31,7 @@ $result = $app->make(App\Support\ApiLocale::class)->run($request, function () us
                 $trip->setRelation($relation, null);
             }
 
-            return ['message' => (new App\Services\DinasRuleService())->check($trip)];
+            return ['message' => (new App\Services\DinasRuleService())->check($trip)?->getMessage()];
         case 'rule_leg':
             $trip = new App\Models\TrnDinasNewModel();
             $trip->start_date = '2026-11-03';
@@ -40,7 +40,7 @@ $result = $app->make(App\Support\ApiLocale::class)->run($request, function () us
             $trip->setRelation('route_type', (object) ['min_legs' => 1]);
             $trip->setRelation('destinations', collect([(object) ['seq' => 1, 'origin_city' => 'JKT', 'destination_city' => '', 'departure_date' => '2026-11-03', 'canceled_at' => null]]));
 
-            return ['message' => (new ReflectionMethod(App\Services\DinasRuleService::class, 'check_legs'))->invoke(new App\Services\DinasRuleService(), $trip, true)];
+            return ['message' => (new ReflectionMethod(App\Services\DinasRuleService::class, 'check_legs'))->invoke(new App\Services\DinasRuleService(), $trip, true)?->getMessage()];
         case 'notification_targets': return (new App\Services\NotificationService(new App\Services\PushNotificationService()))->target_errors(['invalid']);
         case 'informance': return (new App\Http\Controllers\InformanceUploadController())->idp_actual($request);
         case 'request_messages':

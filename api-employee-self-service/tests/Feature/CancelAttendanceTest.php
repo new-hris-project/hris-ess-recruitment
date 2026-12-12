@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AttendanceController;
 use App\Models\TrnAttendanceModel;
-use App\Models\TrnGajiFinalModel;
 use App\Services\TransactionNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +18,8 @@ use Tests\Support\DinasDatabaseTestCase;
  */
 class CancelAttendanceTest extends DinasDatabaseTestCase
 {
+    private array $posted_periods = [];
+
     private const APPROVED = '2026-11-02 10:00:00';
 
     protected function setUp(): void
@@ -27,12 +28,10 @@ class CancelAttendanceTest extends DinasDatabaseTestCase
         $this->table((new TrnAttendanceModel())->getTable(), ['nik', 'date', 'time_in', 'time_out', 'approved_superior_at', 'rejected_superior_at', 'rejected_hrd_at',
             'canceled_at', 'canceled_by', 'canceled_reason', 'cancel_requested_at', 'cancel_requested_by', 'cancel_request_reason', 'cancel_approved_at',
             'cancel_rejected_at', 'cancel_rejected_by', 'cancel_rejected_reason', 'updated_by']);
-        // The payroll table lives in another database ("payroll_2026"."trn_gaji_final"): SQLite needs one attached under that name.
-        $gaji = (new TrnGajiFinalModel())->getTable();
-        if (str_contains($gaji, '.')) {
-            DB::connection('ess_transaction')->statement("ATTACH DATABASE ':memory:' AS ".explode('.', $gaji)[0]);
-        }
-        $this->table($gaji, ['nik', 'tanggal_periode', 'tanggal_posting']);
+        // full-api: posted payroll periods come from HRIS (GET /hris-api/v1/payroll/periods), not from trn_gaji_final.
+        // None is posted unless a test fills $this->posted_periods.
+        config(['services.hris_api_v1.url' => 'http://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['hris.test/hris-api/v1/payroll/periods*' => fn () => \Illuminate\Support\Facades\Http::response(['data' => $this->posted_periods])]);
     }
 
     public function test_another_employee_cannot_cancel_the_attendance(): void
@@ -87,9 +86,8 @@ class CancelAttendanceTest extends DinasDatabaseTestCase
     {
         $id = $this->attendance('EMP', ['approved_superior_at' => self::APPROVED]);
         // full-api: HRIS answers which payroll periods of EMP are posted (GET /hris-api/v1/payroll/periods)
-        config(['services.hris_api_v1.url' => 'http://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'test-key']);
-        \Illuminate\Support\Facades\Http::fake(['hris.test/hris-api/v1/payroll/periods*' => \Illuminate\Support\Facades\Http::response(['data' => [
-            ['code' => 'S-2026-11', 'type' => 'Salary', 'period' => '2026-11', 'status' => 'Posted']]])]);
+        $this->posted_periods = [
+            ['code' => 'S-2026-11', 'type' => 'Salary', 'period' => '2026-11', 'status' => 'Posted']];
         $this->nobody_is_told();
 
         $sent = $this->cancel($id, 'EMP');

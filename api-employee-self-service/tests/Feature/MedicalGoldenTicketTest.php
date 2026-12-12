@@ -25,18 +25,26 @@ class MedicalGoldenTicketTest extends TestCase
 
     private const EXPENSE = 'EXP001';
 
+    private bool $own_default = true;
+
     protected function setUp(): void
     {
         parent::setUp();
         DB::connection('ess_transaction')->beginTransaction();
-        DB::beginTransaction();
+        // full-api: the default connection may open the same ESS database (persistent PDO = the same handle); one transaction then
+        $this->own_default = config('database.connections.'.config('database.default').'.database') !== config('database.connections.ess_transaction.database');
+        if ($this->own_default) {
+            DB::beginTransaction();
+        }
         Mail::fake();
         app()->instance(PushNotificationService::class, \Mockery::mock(PushNotificationService::class)->shouldReceive('sendToNiks')->andReturn([])->getMock());
     }
 
     protected function tearDown(): void
     {
-        DB::rollBack();
+        if ($this->own_default) {
+            DB::rollBack();
+        }
         DB::connection('ess_transaction')->rollBack();
         parent::tearDown();
     }

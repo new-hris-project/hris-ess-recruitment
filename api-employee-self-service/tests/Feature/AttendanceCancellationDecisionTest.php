@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\ActivityModel;
 use App\Models\TrnActivityModel;
 use App\Models\TrnAttendanceModel;
-use App\Models\TrnGajiFinalModel;
 use App\Services\ApprovalRefusal;
 use App\Services\AttendanceCancellationService;
 use App\Services\TransactionNotificationService;
@@ -20,6 +19,8 @@ use Tests\Support\DinasDatabaseTestCase;
  */
 class AttendanceCancellationDecisionTest extends DinasDatabaseTestCase
 {
+    private array $posted_periods = [];
+
     private int $attendance_id;
 
     protected function setUp(): void
@@ -30,12 +31,10 @@ class AttendanceCancellationDecisionTest extends DinasDatabaseTestCase
             'cancel_rejected_reason', 'updated_by']);
         $this->table((new ActivityModel())->getTable(), ['kode', 'kategori', 'is_present', 'is_late']);
         $this->table((new TrnActivityModel())->getTable(), ['nik', 'date', 'kode_activity', 'time_in', 'time_out']);
-        // The payroll table lives in another database ("payroll_2026"."trn_gaji_final"): SQLite needs one attached under that name.
-        $gaji = (new TrnGajiFinalModel())->getTable();
-        if (str_contains($gaji, '.')) {
-            DB::connection('ess_transaction')->statement("ATTACH DATABASE ':memory:' AS ".explode('.', $gaji)[0]);
-        }
-        $this->table($gaji, ['nik', 'tanggal_periode', 'tanggal_posting']);
+        // full-api: posted payroll periods come from HRIS (GET /hris-api/v1/payroll/periods), not from trn_gaji_final.
+        // None is posted unless a test fills $this->posted_periods.
+        config(['services.hris_api_v1.url' => 'http://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake(['hris.test/hris-api/v1/payroll/periods*' => fn () => \Illuminate\Support\Facades\Http::response(['data' => $this->posted_periods])]);
 
         DB::table((new ActivityModel())->getTable())->insert([
             ['kode' => 'HADIR', 'kategori' => 'kehadiran', 'is_present' => 1, 'is_late' => 0],
@@ -84,9 +83,8 @@ class AttendanceCancellationDecisionTest extends DinasDatabaseTestCase
     {
         $this->presence('EMP', 'HADIR', '08:00:00', '17:00:00');
         // full-api: HRIS answers which payroll periods of EMP are posted (GET /hris-api/v1/payroll/periods)
-        config(['services.hris_api_v1.url' => 'http://hris.test/hris-api/v1', 'services.hris_api_v1.key' => 'test-key']);
-        \Illuminate\Support\Facades\Http::fake(['hris.test/hris-api/v1/payroll/periods*' => \Illuminate\Support\Facades\Http::response(['data' => [
-            ['code' => 'S-2026-11', 'type' => 'Salary', 'period' => '2026-11', 'status' => 'Posted']]])]);
+        $this->posted_periods = [
+            ['code' => 'S-2026-11', 'type' => 'Salary', 'period' => '2026-11', 'status' => 'Posted']];
         $this->nobody_is_told();
 
         try {

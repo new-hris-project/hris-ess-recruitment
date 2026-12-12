@@ -16,6 +16,8 @@ class DinasDestinationAdjustmentTest extends DinasDatabaseTestCase
     {
         [$row] = $this->bookedTransport();
         $this->table('mst_kota', ['kode', 'nama']);
+        // the booked-route check reads the hotels of each leg too; this trip has none
+        $this->table('trn_dinas_hotel', ['id_destination', 'id_current_booking_round', 'booking_at', 'canceled_at']);
         DB::table('mst_kota')->insert([['kode' => 'A'], ['kode' => 'B'], ['kode' => 'C']]);
         $trip = $row->leg->dinas;
         $trip->origin_city = 'A';

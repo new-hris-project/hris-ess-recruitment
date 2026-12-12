@@ -25,8 +25,8 @@ class PayrollPostedLockTest extends TestCase
         }]);
         $this->assertFalse(TrnGajiFinalModel::sudahDipostingBulanIni('9900000001', '2026-11-20'));
         $posted = true;
-        // cached: still open
-        $this->assertFalse(TrnGajiFinalModel::sudahDipostingBulanIni('9900000001', '2026-11-20'));
+        // full-api option 2 (12-12-2026): nothing cached, HRIS is asked every time, so it locks at once
+        $this->assertTrue(TrnGajiFinalModel::sudahDipostingBulanIni('9900000001', '2026-11-20'));
 
         $body = json_encode(['id' => 'd-1', 'event' => 'payslip.published', 'data' => ['period' => '2026-11', 'type' => 'Regular', 'code' => 'P1']]);
         $this->call('POST', '/api/hris/webhook', [], [], [], ['CONTENT_TYPE' => 'application/json',

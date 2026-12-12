@@ -13,6 +13,8 @@ class DinasFileAvailabilityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // files live under FILE_STORAGE_PATH (App\Support\FileStorage); here: the storage folder of the app
+        config(['file_storage.root' => storage_path(), 'file_storage.other_root' => '']);
         $this->dir = storage_path('framework/testing/dinas_file_availability_'.uniqid());
         mkdir($this->dir, 0777, true);
         file_put_contents($this->dir.'/ticket.pdf', '%PDF-1.4');

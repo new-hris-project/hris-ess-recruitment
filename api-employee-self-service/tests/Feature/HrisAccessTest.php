@@ -18,12 +18,13 @@ class HrisAccessTest extends TestCase
         Cache::flush();
     }
 
-    public function test_an_active_employee_is_asked_once_a_minute(): void
+    // full-api option 2 (12-12-2026): nothing kept, HRIS is asked on every request (a termination counts at once)
+    public function test_an_active_employee_is_asked_on_every_request(): void
     {
         Http::fake(['hris.test/*' => Http::response(['success' => true, 'data' => ['active' => true]])]);
         $this->assertSame(HrisAccess::ACTIVE, HrisAccess::check('7|tok', '7'));
         $this->assertSame(HrisAccess::ACTIVE, HrisAccess::check('7|tok', '7'));
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         Http::assertSent(fn ($r) => $r->url() === 'http://hris.test/hris-ess/access' && $r->hasHeader('Authorization', 'Bearer 7|tok'));
     }
 
@@ -35,12 +36,13 @@ class HrisAccessTest extends TestCase
         $this->assertSame(HrisAccess::LEFT, HrisAccess::check('7|tok', '7'));
     }
 
-    public function test_hris_down_counts_a_yes_of_the_last_hour_only(): void
+    // full-api option 2: HRIS not reachable refuses, also right after a yes (no stale answer)
+    public function test_hris_down_is_never_a_yes(): void
     {
         Http::fake(['hris.test/*' => fn () => throw new ConnectionException('down')]);
         $this->assertSame(HrisAccess::UNAVAILABLE, HrisAccess::check('8|tok', '8'));
         Cache::put('hris_access:8:last', time(), 3600);
-        $this->assertSame(HrisAccess::ACTIVE, HrisAccess::check('8|tok', '8'));
+        $this->assertSame(HrisAccess::UNAVAILABLE, HrisAccess::check('8|tok', '8'));
     }
 
     public function test_an_error_of_hris_is_not_a_yes(): void

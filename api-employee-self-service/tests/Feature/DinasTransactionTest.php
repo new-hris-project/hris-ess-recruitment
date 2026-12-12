@@ -20,7 +20,8 @@ class DinasTransactionTest extends TestCase
             public function jsonFalse($param = false, $code = false) { throw new \RuntimeException(is_array($param) ? $param['message'] : (string) $param); }
         };
         app()->setLocale('en');
-        $this->expectExceptionMessage('not allowed');
+        // the mobile app only requests for the employee themself or for guests (domain.dinas_request_for_employee_not_allowed)
+        $this->expectExceptionMessage('only be requested for yourself or for guests');
         $controller->create(new \Illuminate\Http\Request(['nik' => 'OTHER']));
     }
 

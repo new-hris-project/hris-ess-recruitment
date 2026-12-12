@@ -25,12 +25,18 @@ class ApprovalEmailTest extends TestCase
 
     private string $other;
 
+    private bool $own_default = true;
+
     protected function setUp(): void
     {
         parent::setUp();
         app()->setLocale('en');
         DB::connection('ess_transaction')->beginTransaction();
-        DB::beginTransaction();
+        // full-api: the default connection may open the same ESS database (persistent PDO = the same handle); one transaction then
+        $this->own_default = config('database.connections.'.config('database.default').'.database') !== config('database.connections.ess_transaction.database');
+        if ($this->own_default) {
+            DB::beginTransaction();
+        }
 
         // An approver who already has an email address (editing mst_biodata here would wait on the trip's foreign-key lock).
         $this->approver = (string) BiodataModel::where('email_kantor', 'like', '%@%')->value('nik');
@@ -38,7 +44,11 @@ class ApprovalEmailTest extends TestCase
         $this->save_language('en');
         $this->trip = TrnDinasNewModel::firstOrFail()->replicate();
         $this->trip->id = 'ATEST'.bin2hex(random_bytes(6));
-        [$this->requester, $this->other] = BiodataModel::where('nik', '!=', $this->approver)->limit(2)->pluck('nik')->all();
+        // the requester needs a superior of their own: a re-approval goes to the requester's superior (reset_for_reapproval)
+        $this->requester = (string) BiodataModel::where('nik', '!=', $this->approver)->whereNotNull('nik_superior_01')->where('nik_superior_01', '!=', '')
+            ->whereColumn('nik_superior_01', '!=', 'nik')->value('nik');
+        $this->assertNotSame('', $this->requester, 'the dev database needs an employee with a superior');
+        $this->other = (string) BiodataModel::whereNotIn('nik', [$this->approver, $this->requester])->value('nik');
         $this->trip->nik = $this->requester;
         $this->trip->created_by = $this->requester;
         $this->trip->approver_nik = $this->approver;
@@ -54,7 +64,9 @@ class ApprovalEmailTest extends TestCase
 
     protected function tearDown(): void
     {
-        DB::rollBack();
+        if ($this->own_default) {
+            DB::rollBack();
+        }
         DB::connection('ess_transaction')->rollBack();
         parent::tearDown();
     }
@@ -169,6 +181,8 @@ class ApprovalEmailTest extends TestCase
     public function test_token_of_another_approver_cannot_decide(): void
     {
         $approve = $this->token('approve', ['approver_nik' => $this->other]);
+        // the page speaks the language of the token's approver: this other approver reads English too
+        (new TrnUserLanguageModel())->newQuery()->updateOrInsert(['nik' => $this->other], ['locale' => 'en', 'updated_at' => now()]);
 
         $this->get("http://localhost/approval/$approve")->assertOk()->assertSee('Not done');
 
