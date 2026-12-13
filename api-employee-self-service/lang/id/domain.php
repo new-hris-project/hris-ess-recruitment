@@ -217,6 +217,7 @@ return [
     'saving_leave_failed_71f2da' => 'Gagal menyimpan cuti',
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Jumlah hari yang diizinkan adalah :arg1. Silakan kurangi jumlah tanggal yang dimasukkan',
     'leave_time_range_invalid' => 'Jam selesai harus setelah jam mulai',
+    'leave_backdate_limit' => 'Cuti hanya dapat diajukan hingga :arg1 hari kerja ke belakang (:arg2 sudah berlalu :arg3 hari kerja)',
     'leave_not_for_your_religion' => ':arg1 tidak tersedia untuk agama Anda',
     'leave_only_for_married_individual_311b7e' => 'Cuti hanya untuk karyawan yang sudah menikah',
     'leave_only_permitted_for_gender_value_766503' => 'Cuti hanya diizinkan untuk jenis kelamin :arg1',

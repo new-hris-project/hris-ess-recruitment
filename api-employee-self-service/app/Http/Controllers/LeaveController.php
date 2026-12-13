@@ -62,6 +62,23 @@ class LeaveController extends BaseController
             $this->jsonFalse($res);
         }
 
+        // Backdate: a day in the past is allowed up to the same number of working days back as the attendance correction
+        // setting (user 13-12-2026); a golden ticket skips it
+        if (!$ticket && is_array($input["date"] ?? null)) {
+            $correction = new \App\Services\AttendanceCorrectionService();
+            $max_back = $correction->setting((string)$nik)['max_days_back'];
+            foreach ($input["date"] as $d) {
+                $day = Carbon::parse($d)->startOfDay();
+                if ($day->lt(Carbon::today())) {
+                    $back = $correction->workingDaysAfter((string)$nik, $day, Carbon::today());
+                    if ($back > $max_back) {
+                        $res["message"] = __('domain.leave_backdate_limit', ['arg1' => $max_back, 'arg2' => $day->format('D j M Y'), 'arg3' => $back]);
+                        $this->jsonFalse($res);
+                    }
+                }
+            }
+        }
+
         // Untuk cek dualitas data di trn activity (Ini untuk report)
         $trn_activity_check = TrnActivityModel::with('activity')->whereIn('date', $input["date"])->whereHas('activity', function ($query) {
             $query->where('kategori', 'cuti')->orWhere('kategori', '=', 'izin');
