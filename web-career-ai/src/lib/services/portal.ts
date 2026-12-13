@@ -113,7 +113,7 @@ export const getProfile = cache(() => read<PortalProfile>("/portal"));
 /** Tahap, langkah, dan form kandidat: satu-satunya sumber posisi kandidat dalam proses rekrutmen. */
 export const getProcess = cache(() => read<PortalProcess>("/portal/process"));
 /** Nama hubungan kontak darurat yang diterima HRIS; cadangan bila API belum mengirim `hubungan_darurat`. */
-const EMERGENCY_RELATIONS = ["ayah", "ibu", "istri", "anak"];
+const EMERGENCY_RELATIONS = ["ayah", "ibu", "suami", "istri", "anak"];
 export const getMasters = cache(async () => {
   const m = await read<PortalMasters>("/portal/masters");
   // provinsi: API lama belum mengirimnya

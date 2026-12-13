@@ -235,7 +235,7 @@ export type PortalMasters = {
   /** Provinsi Indonesia, untuk alamat (kota/kabupaten-nya: GET /portal/masters/kota?provinsi=). */
   provinsi: Ref[];
   hubungan: Ref[];
-  /** Hubungan kontak darurat yang diterima HRIS (Ayah, Ibu, Istri, Anak). */
+  /** Hubungan kontak darurat yang diterima HRIS (Ayah, Ibu, Suami, Istri, Anak). */
   hubungan_darurat: Ref[];
   jurusan: Ref[];
   tipe_ptkp: Ref[];

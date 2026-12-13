@@ -130,6 +130,7 @@ class PendingApprovalService
 	 */
 	private function dinas_requests(): array
 	{
+		(new DinasApproverRefreshService())->sync();
 		$requests = [];
 
 		foreach (TrnDinasNewModel::whereStatus(TrnDinasNewModel::STATUS_PENDING_SUPERIOR)->with('pending_cancellation')->get(['id', 'approver_nik']) as $trip) {

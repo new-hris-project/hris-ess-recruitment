@@ -189,7 +189,7 @@ export const DETAIL_SECTIONS: DetailSection[] = [
     key: "emergency",
     fields: [
       { key: "darurat_nama", type: "text", max: 100, required: true },
-      // HRIS hanya menerima Ayah / Ibu / Istri / Anak untuk kontak darurat (API menolak hubungan lain)
+      // HRIS menerima Ayah / Ibu / Suami / Istri / Anak untuk kontak darurat (API menolak hubungan lain)
       { key: "darurat_kode_hubungan", type: "select", master: "hubungan_darurat", required: true },
       { key: "darurat_no_hp", type: "text", max: 20, required: true, format: "phone" },
       { key: "darurat_alamat", type: "textarea", max: 255, wide: true },

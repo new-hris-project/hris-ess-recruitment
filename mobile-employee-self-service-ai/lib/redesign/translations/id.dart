@@ -852,6 +852,7 @@ const Map<String, String> id = {
   'Couldn\'t load your medical balance': 'Saldo medis Anda tidak dapat dimuat',
   'No medical balance yet': 'Belum ada saldo medis',
   'Your medical balance appears here once HR issues it.': 'Saldo medis Anda tampil di sini setelah diterbitkan HR.',
+  'Pending includes @value borrowed from next year, so it is more than the pending days in the periods below.': 'Pending sudah termasuk @value yang dipinjam dari tahun depan, jadi lebih besar dari hari pending di tiap periode di bawah.',
   'Pending claims already use the balance. A cancelled or rejected claim gives it back.': 'Klaim yang masih menunggu sudah memakai saldo. Klaim yang dibatalkan atau ditolak mengembalikannya.',
   'No limit issued yet': 'Belum ada limit yang diterbitkan',
   'Used @value': 'Terpakai @value',

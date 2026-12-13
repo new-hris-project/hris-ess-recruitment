@@ -50,6 +50,12 @@ class ScreenLeaveDashboard extends StatelessWidget {
                 "@value borrowed from next year's leave. You can borrow @value2 more.".trWith({'value': _days(leave.borrowed), 'value2': _days(leave.borrowLeft)}),
                 icon: Icons.event_repeat_outlined,
               ),
+            if (leave.pending > active.fold<int>(0, (a, p) => a + p.pending))
+              EssInfoNote(
+                'Pending includes @value borrowed from next year, so it is more than the pending days in the periods below.'
+                    .trWith({'value': _days(leave.pending - active.fold<int>(0, (a, p) => a + p.pending))}),
+                icon: Icons.hourglass_empty_rounded,
+              ),
             if (active.isEmpty && expired.isEmpty)
               EmptyView(title: 'No leave balance yet'.tr, message: 'Your leave balance appears here once HR issues it.'.tr, icon: Icons.event_available_outlined),
             if (active.isNotEmpty) ...[

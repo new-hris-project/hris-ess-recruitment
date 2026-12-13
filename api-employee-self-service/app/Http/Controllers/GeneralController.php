@@ -320,6 +320,7 @@ class GeneralController extends BaseController
 
 	public function get_trn_approval(Request $request)
 	{
+		(new \App\Services\DinasApproverRefreshService())->sync();
 		$nik = array_column($this->get_approval_bawahan($request), 'nik');
 		$my_nik = (string)$this->getNik($request->bearerToken());
 

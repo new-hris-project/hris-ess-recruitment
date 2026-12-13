@@ -22,7 +22,7 @@ class HrisTransfer
 	];
 
 	/** The emergency contact relations api-hris accepts (it takes no others), by the name in mst_hubungan. */
-	public const RELATIONS = ['ayah', 'ibu', 'istri', 'anak'];
+	public const RELATIONS = ['ayah', 'ibu', 'suami', 'istri', 'anak'];
 
 	/** The mst_hubungan codes whose name is one of RELATIONS: the only ones the candidate may pick for the emergency contact. */
 	public static function emergencyRelationCodes(): array
