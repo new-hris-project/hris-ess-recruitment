@@ -324,6 +324,34 @@ class LeaveSaldoService
 		return $moved;
 	}
 
+	/**
+	 * Kebalikan rebalance: jatah berkurang (Unpost Adjust Leave Entitlement) sehingga sisa plafon minus. Hari plafon yang
+	 * tidak lagi tertutup, dari tanggal paling akhir, dikembalikan menjadi hari pinjam (id_plafon kosong) supaya generate
+	 * plafon tahun berikutnya memotongnya lagi (keputusan pengguna 13-12-2026). Batas pinjam perusahaan tidak dicek:
+	 * hari itu sudah pernah diambil. Mengunci plafon karyawan. Hasil: jumlah hari yang dipindah.
+	 */
+	public function unbalance(string $nik): int
+	{
+		$moved = 0;
+		$details = $this->details($nik);
+		foreach ($this->periods($nik, true) as $p) {
+			$over = -(int)$p["remainder"];
+			if ($over <= 0) {
+				continue;
+			}
+			$days = $details->where('tipe', 'plafon')->where('id_plafon', (int)$p["id"])
+				->sortByDesc(fn($d) => [Carbon::parse($d->date)->format('Y-m-d'), (int)$d->id])->values();
+			foreach ($days->take($over) as $day) {
+				$day->tipe = 'pinjam';
+				$day->id_plafon = null;
+				$day->save();
+				$moved++;
+			}
+		}
+
+		return $moved;
+	}
+
 	public function potongGajiActivity(): ?ActivityModel
 	{
 		return ActivityModel::where('is_cuti_tidak_dibayar', 1)->where(fn($q) => $q->where('is_plafon_cuti', 0)->orWhereNull('is_plafon_cuti'))->first();

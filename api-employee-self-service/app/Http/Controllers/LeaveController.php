@@ -664,6 +664,10 @@ class LeaveController extends BaseController
             if ((int)$v['days'] > 0) {
                 app(LeaveSaldoService::class)->rebalance($v['nik']);
             }
+            // days taken back (Unpost): plafon days no longer covered become borrowed days again
+            if ((int)$v['days'] < 0) {
+                app(LeaveSaldoService::class)->unbalance($v['nik']);
+            }
             return true;
         });
         if (!$done) {
