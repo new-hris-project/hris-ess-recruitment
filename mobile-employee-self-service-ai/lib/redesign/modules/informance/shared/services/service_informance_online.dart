@@ -44,7 +44,14 @@ class InformanceOnlineApi {
         if (asString(p['nik_staff']) case final s? when s.isNotEmpty && s != nik) s,
     };
     final theirs = await Future.wait([for (final s in staff) getList('/talent_development_target_by_nik', {'nik': s})]);
-    return mapper.onlineTalent(targets: [...mine, for (final t in theirs) ...t], programs: led, actuals: actuals);
+    // Server sudah menyertakan target mentee untuk leader, jadi panggilan per mentee bisa mengulang baris yang sama:
+    // satu target hanya sekali (per id), kalau tidak kartu mentee menghitung target dobel.
+    final seen = <String>{};
+    final targets = [
+      for (final t in [...mine, for (final t in theirs) ...t])
+        if (t is! Map || asString(t['id']) == null || seen.add(asString(t['id'])!)) t,
+    ];
+    return mapper.onlineTalent(targets: targets, programs: led, actuals: actuals);
   }
 
   // ---- Face Card: Facecard HRIS lewat api-ess `GET face_card` (bukan database informance; pengguna 10-12-2026) ----

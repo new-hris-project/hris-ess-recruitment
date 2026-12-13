@@ -156,8 +156,8 @@ class ControllerLeaveForm extends GetxController {
   Future<void> addImage(ImageSource source) async {
     final picker = ImagePicker();
     final files = source == ImageSource.camera
-        ? [if (await picker.pickImage(source: source, imageQuality: 75) case final f?) f]
-        : await picker.pickMultiImage(imageQuality: 75);
+        ? [if (await picker.pickImage(source: source, imageQuality: 75, maxWidth: 1600) case final f?) f]
+        : await picker.pickMultiImage(imageQuality: 75, maxWidth: 1600);
     for (final f in files) {
       images.add(base64Encode(await f.readAsBytes()));
     }

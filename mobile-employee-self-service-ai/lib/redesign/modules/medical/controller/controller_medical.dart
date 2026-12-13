@@ -304,7 +304,7 @@ class ControllerMedicalForm extends GetxController {
   void removeExpense(int i) => expenses.removeAt(i);
 
   Future<void> addImage(ImageSource source) async {
-    final f = await ImagePicker().pickImage(source: source, imageQuality: 80);
+    final f = await ImagePicker().pickImage(source: source, imageQuality: 75, maxWidth: 1600);
     if (f == null) return;
     images.add(base64Encode(await f.readAsBytes()));
     errors.remove('documents');
