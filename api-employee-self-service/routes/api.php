@@ -46,6 +46,8 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::get('/time_masters', [\App\Http\Controllers\Hris\HrisTimeController::class, 'masters']);
 		Route::post('/time_rows', [\App\Http\Controllers\Hris\HrisTimeController::class, 'rows']);
 		Route::post('/shift_change', [\App\Http\Controllers\Hris\HrisTimeController::class, 'shiftChange']);
+		// full-api (13-12-2026): the business trips of employees after a date (HRIS Termination check)
+		Route::post('/trip_rows', [\App\Http\Controllers\Hris\HrisTripController::class, 'rows']);
 		// full-api (12-12-2026): the cut-off pull of HRIS (hris:ess-pull) reads the final leave, permits, attendance corrections and medical claims here
 		Route::post('/pull_final', [\App\Http\Controllers\Hris\HrisPullController::class, 'final']);
 		Route::post('/pull_gone', [\App\Http\Controllers\Hris\HrisPullController::class, 'gone']);
