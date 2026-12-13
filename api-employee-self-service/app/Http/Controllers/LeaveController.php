@@ -627,6 +627,8 @@ class LeaveController extends BaseController
             $this->jsonTrue($res);
         }
         $saldo = app(LeaveSaldoService::class);
+        // one read of HRIS for all of them, not one per employee (192 employees: 7.5 s before)
+        app(\App\Services\CutiPlafonService::class)->preload($have);
 
         $res["data"] = collect($have)->flatMap(fn ($nik) => $saldo->yearRows((string)$nik, (int)$v['year'])->map(fn ($p) => ["nik" => (string)$nik] + $p))->values()->all();
         $this->jsonTrue($res);

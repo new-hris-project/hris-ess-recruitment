@@ -17,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // full-api, option 2 (the user, 12-12-2026): HRIS data of one request only (app/Hris/HrisLive), never kept
         $this->app->scoped(\App\Hris\HrisLive::class);
+        // the biodata CutiPlafonService read ahead (preload) lives for one request or job only
+        $this->app->scoped(\App\Services\CutiPlafonService::class);
     }
 
     /**

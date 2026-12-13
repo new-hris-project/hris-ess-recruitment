@@ -14,6 +14,28 @@ use Illuminate\Support\Collection;
  */
 class CutiPlafonService
 {
+	/** biodata read ahead for many NIKs, keyed by NIK (preload) */
+	private array $biodata = [];
+
+	/**
+	 * Reads the biodata (job level history, company history) of many employees in one go. Without it amounts() asks HRIS for each
+	 * employee alone: 192 employees took 7.5 seconds, nearly all of it waiting for the HRIS API (13-12-2026).
+	 */
+	public function preload(array $niks): void
+	{
+		$niks = array_values(array_diff(array_unique(array_map('strval', $niks)), array_keys($this->biodata)));
+		if (!$niks) {
+			return;
+		}
+		$found = BiodataModel::with([
+			'riwayat_tingkat_jabatan.tingkat_jabatan',
+			'riwayat_detail_perusahaan.detail_perusahaan',
+		])->whereIn('nik', $niks)->get()->keyBy(fn($b) => (string)$b->nik);
+		foreach ($niks as $nik) {
+			$this->biodata[$nik] = $found->get($nik);
+		}
+	}
+
 	/**
 	 * Jatah cuti tiap periode di [plafon_cuti] (Collection PlafonCutiModel milik [nik]), keyed by id plafon: hasil regulasi
 	 * ditambah kolom penyesuaian (Adjust Leave Entitlement HRIS).
@@ -24,10 +46,10 @@ class CutiPlafonService
 			return collect();
 		}
 
-		$biodata = BiodataModel::with([
-			'riwayat_tingkat_jabatan.tingkat_jabatan',
-			'riwayat_detail_perusahaan.detail_perusahaan',
-		])->where('nik', $nik)->first();
+		if (!array_key_exists($nik, $this->biodata)) {
+			$this->preload([$nik]);
+		}
+		$biodata = $this->biodata[$nik];
 
 		$grup = $biodata?->riwayat_tingkat_jabatan?->tingkat_jabatan?->kode_grup_tingkat_jabatan;
 		$kode_perusahaan = $biodata?->riwayat_detail_perusahaan?->detail_perusahaan?->kode_perusahaan;
