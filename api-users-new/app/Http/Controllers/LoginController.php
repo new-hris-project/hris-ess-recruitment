@@ -6,6 +6,7 @@ use App\Support\Access;
 use App\Support\HrisApi;
 use App\Support\LoginProfile;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Models\PersonalAccessTokenModel;
 use App\Models\User;
 use Carbon\Carbon;
@@ -39,6 +40,16 @@ class LoginController extends BaseController
 
         $input = $request->all();
 
+        // brute force (pentest 13-12-2026): 5 tries per NIK and address, 30 per address, each in 5 minutes; a good login clears its NIK counter.
+        // The answer is the same for a known and an unknown NIK, so it does not tell which NIKs exist.
+        $byNik = 'login:'.sha1((string) $input['nik']).'|'.$request->ip();
+        $byIp = 'login-ip:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($byNik, 5) || RateLimiter::tooManyAttempts($byIp, 30)) {
+            return $this->jsonFalse(['message' => 'Too many login attempts, please try again in a few minutes'], 429);
+        }
+        RateLimiter::hit($byNik, 300);
+        RateLimiter::hit($byIp, 300);
+
         $user = User::where('nik', $input["nik"])->first();
 
         if (!isset($user)) {
@@ -68,6 +79,7 @@ class LoginController extends BaseController
         $password = Crypt::decryptString($user->password);
 
         if ($password == $input["password"]) {
+            RateLimiter::clear($byNik);
 
             if ($input["app_name"] == "ess_mobile") {
                 if ($user->is_ess_mobile == 0) {
