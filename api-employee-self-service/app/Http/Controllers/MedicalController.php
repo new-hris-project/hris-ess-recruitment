@@ -499,6 +499,12 @@ class MedicalController extends BaseController
             $this->jsonFalse($res);
         }
 
+        ## Alasan pembatalan wajib (keputusan pengguna 13-12-2026)
+        if (trim((string)($input["reason"] ?? '')) === '') {
+            $res["message"] = __('domain.dinas_reason_required');
+            $this->jsonFalse($res);
+        }
+
         ## Sudah di-approve atasan (juga setelah HR): jadi permintaan pembatalan, atasan yang memutuskan. Klaim tetap berlaku dan
         ## saldo belum kembali sampai atasan menyetujui.
         if (isset($trn_medical->approved_superior_at)) {
