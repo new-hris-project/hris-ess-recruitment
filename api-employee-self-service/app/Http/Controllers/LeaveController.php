@@ -385,6 +385,12 @@ class LeaveController extends BaseController
                 $this->jsonFalse($res);
             }
 
+            // a permit by the hour: the end must be after the start (13-12-2026 final test: 11:00-09:00 was saved)
+            if (!empty($input["start_time"]) && !empty($input["end_time"]) && strtotime((string)$input["end_time"]) <= strtotime((string)$input["start_time"])) {
+                $res["message"] = __('domain.leave_time_range_invalid');
+                $this->jsonFalse($res);
+            }
+
             try {
                 DB::beginTransaction();
                 $trn_izin = new TrnIzinModel();

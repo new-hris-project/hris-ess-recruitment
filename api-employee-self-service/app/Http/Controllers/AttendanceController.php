@@ -38,6 +38,8 @@ class AttendanceController extends BaseController
             "date" => "required",
             "time_in" => "required",
             "time_out" => "required",
+            // the description may be empty but must be sent (without it the save died with a 500: "Undefined array key")
+            "deskripsi" => "present",
         ], [
             "date" => __('request_messages.date_required_5bf0b3'),
             "time_in" => __('request_messages.time_in_date_required_082247'),

@@ -37,7 +37,7 @@ class DomainApiMessagesTest extends TestCase
                 $this->assertSame(['success' => false, 'path' => '', 'message' => $message], $body);
             }
             if ($scenario === 'attendance') {
-                $this->assertSame(['date', 'time_in', 'time_out'], array_keys($body['errors']));
+                $this->assertSame(['date', 'time_in', 'time_out', 'deskripsi'], array_keys($body['errors']));
             }
             if ($scenario === 'medical') {
                 $this->assertArrayHasKey('kode_medical_type', $body['errors']);
