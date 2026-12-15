@@ -1773,7 +1773,6 @@ class ScreenTripDinasDetail extends StatelessWidget {
   /// Kartu satu hotel. Bagian buka-tutup: kamar, tamu, agen, booking, harga.
   Widget _hotelCard(ControllerTripDinasDetail c, DinasDetail t, DinasLeg leg, DinasHotelRow h) {
     final closed = t.appStatus == AppStatus.canceled || t.appStatus == AppStatus.rejected;
-    final pending = h.status == 'Pending';
     final r = h.reschedule;
     final people = h.passengers.where((p) => !p.removed).toList();
     final checkIn = DateTime.tryParse(h.checkIn), checkOut = DateTime.tryParse(h.checkOut);
@@ -1815,8 +1814,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if ((h.travelAgent ?? '').isNotEmpty) TripKv(label: 'Travel agent'.tr, value: h.travelAgent!),
       ..._fileRows(c, fileLabel, [for (final f in DinasFile.latest(h.bookingFiles)) f.path], (i) => '$fileLabel ${i + 1}'),
       if (numbers.isNotEmpty) TripKv(label: 'Booking no.'.tr, value: numbers.join(', ')),
+      // Hanya trip lama: sejak 15-12-2026 voucher diunggah sekali saat Book.
       ..._fileRows(c, 'Issued booking'.tr, [for (final f in files) f.path], (i) => '${'Issued booking'.tr} ${i + 1}'),
-      if (files.isEmpty && !pending && !h.partner) TripKv(label: 'Issued booking'.tr, value: 'Not issued yet'.tr, muted: true),
       if (prices.isNotEmpty) TripKv(label: 'Amount'.tr, value: Format.rupiah(prices.fold<num>(0, (a, b) => a + b))),
       if (fees.isNotEmpty) TripKv(label: 'Reschedule fee'.tr, value: Format.rupiah(fees.fold<num>(0, (a, b) => a + b))),
     ];
