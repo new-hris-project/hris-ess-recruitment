@@ -41,6 +41,13 @@ class TrnCandidateFamilyModel extends ParentModel
 		return isset(self::STATUS_OF_RELATION[$this->kode_hubungan]) ? (self::marriedCode() ?? $this->kode_status_pernikahan) : $this->kode_status_pernikahan;
 	}
 
+	/** Whether the marital status means never married (its name in the HRIS master: Belum Nikah). Duda and Janda are not. */
+	public static function isUnmarried(?string $code): bool
+	{
+		return filled($code) && in_array(strtolower(trim((string) \App\Support\HrisMasters::value('mst_status_pernikahan', $code))),
+			['belum nikah', 'belum menikah', 'belum kawin'], true);
+	}
+
 	/** mst_hubungan code -> HRIS's family relation (api-hris takes only these five, each with a marital status). */
 	public const HRIS_RELATION = ['HB01' => 'ayah', 'HB02' => 'ibu', 'HB03' => 'suami', 'HB04' => 'istri', 'HB05' => 'anak'];
 

@@ -331,6 +331,8 @@ export const portalEn = {
     submit: "Send form",
     submitConfirm: "Send now? You won't be able to change the form afterwards.",
     missingDetail: "Save your personal details first.",
+    unmarriedWithSpouse:
+      "Your marital status is Belum Nikah (not married), but your family data has a husband or wife. Correct the marital status, or delete the husband or wife, then send the form.",
     missingRequired: (fields: string) => `Fill in and save the required fields first: ${fields}.`,
     requiredBeforeSave: (fields: string) => `Fill in the required fields before saving: ${fields}.`,
     requiredField: "This field is required.",

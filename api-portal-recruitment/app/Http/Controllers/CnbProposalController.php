@@ -273,6 +273,7 @@ class CnbProposalController extends BaseController
 			'penempatan_terkunci' => self::placementLock($candidate),
 			'bpjs_tk_mapping' => $header['kode_bpjs_tk'] ? ['kode' => $header['kode_bpjs_tk'], 'nama' => $name('mst_bpjs_tk', $header['kode_bpjs_tk'], 'formula')] : null,
 			'bpjs_kes_mapping' => $header['kode_bpjs_kes'] ? ['kode' => $header['kode_bpjs_kes'], 'nama' => $name('mst_bpjs_kes', $header['kode_bpjs_kes'])] : null,
+			'bpjs_kes_tidak_terdaftar' => (bool) ($header['bpjs_kes_tidak_terdaftar'] ?? false),
 			// the header of the C&B Calculation Overview (name, position, job level, tax status, ...)
 			'overview' => CnbProposalSheet::overview($candidate),
 			// "Detail membership" (UAT 2026-12-02): BPJS TK / Kes templates and NPPs and the PPh template, from the payroll mappings

@@ -700,6 +700,18 @@ class TrnCandidateModel extends ParentModel
 		return $missing;
 	}
 
+	/**
+	 * The husband / wife row of a candidate whose marital status is Belum Nikah, null when the two agree (the user, 15-12-2026): HRIS
+	 * refuses such a New Employee, so the form cannot be sent and payroll is told in the Confirmation Data. $status: the status that
+	 * goes to HRIS (the approved KTP document may have its own), else the profile's.
+	 */
+	public function unmarriedWithSpouse(?string $status = null): ?TrnCandidateFamilyModel
+	{
+		if (!TrnCandidateFamilyModel::isUnmarried($status ?? $this->detail?->kode_status_pernikahan)) return null;
+
+		return $this->families()->whereIn('kode_hubungan', array_keys(TrnCandidateFamilyModel::STATUS_OF_RELATION))->orderBy('id')->first();
+	}
+
 	public function references(): HasMany
 	{
 		return $this->hasMany(TrnCandidateReferenceModel::class, 'kode_candidate', 'kode');

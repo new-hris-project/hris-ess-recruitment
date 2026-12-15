@@ -296,20 +296,24 @@ class PayrollRates
 	 * template HRIS gives an employee of this job, by the same rules as New Employee and PCN (KPP Master / BU BPJS TK / BU BPJS
 	 * Kesehatan › Members by company, work location, payroll location and job level; PPh 21 Template › Members by company), through
 	 * API v1 POST payroll/memberships. Each {kode, nama} or null when HRIS has no matching setting (the reason is logged by HRIS).
-	 * @return array{kpp: ?array, npp_tk: ?array, npp_kes: ?array, pph: ?array}
+	 * The rules may also name employee types (15-12-2026): $type is the type the candidate is hired as. kes_tidak_terdaftar = HRIS
+	 * does not register this employee with BPJS Kesehatan (a "Not registered" combination, e.g. every Magang); npp_kes is null then.
+	 * @return array{kpp: ?array, npp_tk: ?array, npp_kes: ?array, pph: ?array, kes_tidak_terdaftar: bool}
 	 */
-	public static function memberships(?string $company, ?string $location, ?string $payrollLocation, ?string $jobLevel): array
+	public static function memberships(?string $company, ?string $location, ?string $payrollLocation, ?string $jobLevel, ?string $type = null): array
 	{
-		$none = ['kpp' => null, 'npp_tk' => null, 'npp_kes' => null, 'pph' => null];
+		$none = ['kpp' => null, 'npp_tk' => null, 'npp_kes' => null, 'pph' => null, 'kes_tidak_terdaftar' => false];
 		if (!$company) return $none;
-		$body = ['company_code' => $company, 'location_code' => (string) $location, 'payroll_location_code' => (string) $payrollLocation, 'job_level_code' => (string) $jobLevel];
+		$body = ['company_code' => $company, 'location_code' => (string) $location, 'payroll_location_code' => (string) $payrollLocation, 'job_level_code' => (string) $jobLevel,
+			'employee_type_code' => (string) $type];
 		$key = 'hris-api:memberships:' . md5(json_encode($body));
 		if (isset(self::$memberships[$key])) return self::$memberships[$key];
 		$d = HrisApi::post('payroll/memberships', $body)['data'] ?? [];
 		$pair = fn($x) => is_array($x) && filled($x['code'] ?? null) ? ['kode' => (string) $x['code'], 'nama' => filled($x['name'] ?? null) ? (string) $x['name'] : null] : null;
 
 		return self::$memberships[$key] = ['kpp' => $pair($d['tax_office'] ?? null), 'npp_tk' => $pair($d['bpjs_employment'] ?? null),
-			'npp_kes' => $pair($d['bpjs_health'] ?? null), 'pph' => $pair($d['tax_template'] ?? null)];
+			'npp_kes' => $pair($d['bpjs_health'] ?? null), 'pph' => $pair($d['tax_template'] ?? null),
+			'kes_tidak_terdaftar' => ($d['errors']['bpjs_health'] ?? null) === 'not_registered'];
 	}
 
 	/** @var array<string, array> within one request */
@@ -329,21 +333,27 @@ class PayrollRates
 	}
 
 	/** The candidate's BPJS Ketenagakerjaan NPP (HRIS BU BPJS TK › Members), as {kode, nama}, or null. */
-	public static function nppTk(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null): ?array
+	public static function nppTk(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null, ?string $type = null): ?array
 	{
-		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['npp_tk'];
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel, $type)['npp_tk'];
 	}
 
 	/** The candidate's KPP (HRIS KPP Master › Members), as {kode, nama}, or null. */
-	public static function kpp(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null): ?array
+	public static function kpp(?string $company, ?string $payrollLocation, ?string $jobLevel, ?string $workLocation = null, ?string $type = null): ?array
 	{
-		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['kpp'];
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel, $type)['kpp'];
 	}
 
 	/** The candidate's BPJS Kesehatan NPP (HRIS BU BPJS Kesehatan › Members), as {kode, nama}, or null. */
-	public static function nppKes(?string $company, ?string $jobLevel, ?string $workLocation = null, ?string $payrollLocation = null): ?array
+	public static function nppKes(?string $company, ?string $jobLevel, ?string $workLocation = null, ?string $payrollLocation = null, ?string $type = null): ?array
 	{
-		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel)['npp_kes'];
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel, $type)['npp_kes'];
+	}
+
+	/** Whether HRIS leaves this employee out of BPJS Kesehatan (memberships(): "Not registered"). */
+	public static function kesTidakTerdaftar(?string $company, ?string $jobLevel, ?string $workLocation, ?string $payrollLocation, ?string $type): bool
+	{
+		return self::memberships($company, $workLocation, $payrollLocation, $jobLevel, $type)['kes_tidak_terdaftar'];
 	}
 
 	/**
@@ -562,8 +572,10 @@ class PayrollRates
 	 * Everything CnbProposalCalculator needs for the choices made, valid on $date (the join date).
 	 *
 	 * @return array{rates: ?array, info: array, missing: array}  missing lists what stopped it (rates null then)
+	 *
+	 * $kodeBpjsKes null = the employee is not registered with BPJS Kesehatan (kesTidakTerdaftar): its share and premium are 0.
 	 */
-	public static function forCalc(string $kodeTemplate, string $kodeBpjsTk, string $kodeBpjsKes, string $kodePtkp, string $date, array $kriteria = []): array
+	public static function forCalc(string $kodeTemplate, string $kodeBpjsTk, ?string $kodeBpjsKes, string $kodePtkp, string $date, array $kriteria = []): array
 	{
 		$missing = [];
 
@@ -586,10 +598,14 @@ class PayrollRates
 		elseif (($tk['formula'] ?? null) !== 'Salary Template') $missing[] = 'unsupported_bpjs_formula'; // Job Level / Highest UMP: a later spec
 		if (!$tkRate) $missing[] = 'bpjs_tk_rate';
 
-		$kes = HrisPayroll::find('bpjs-health', $kodeBpjsKes);
-		$kesFormula = self::bpjsFormula($kodeTemplate, 'BPJS Kesehatan', $kodeBpjsKes);
-		$kesRate = $kes ? self::bpjsKesRates($kes, $date) : null;
-		$kesCodes = self::codes($kesFormula);
+		if ($kodeBpjsKes === null) {
+			[$kesRate, $kesCodes] = [['karyawan' => 0, 'perusahaan' => 0, 'premi_maks' => 0, 'min_gaji' => 0, 'tanggal_efektif' => null], []];
+		} else {
+			$kes = HrisPayroll::find('bpjs-health', $kodeBpjsKes);
+			$kesFormula = self::bpjsFormula($kodeTemplate, 'BPJS Kesehatan', $kodeBpjsKes);
+			$kesRate = $kes ? self::bpjsKesRates($kes, $date) : null;
+			$kesCodes = self::codes($kesFormula);
+		}
 		if ($kesCodes === null) $missing[] = 'bpjs_kes_formula';
 		if (!$kesRate) $missing[] = 'bpjs_kes_rate';
 
@@ -611,6 +627,7 @@ class PayrollRates
 			'kode_template_gaji' => $kodeTemplate,
 			'kode_bpjs_tk' => $kodeBpjsTk,
 			'kode_bpjs_kes' => $kodeBpjsKes,
+			'bpjs_kes_tidak_terdaftar' => $kodeBpjsKes === null,
 			'rumus_bpjs_tk' => implode('+', $tkCodes),
 			'rumus_bpjs_kes' => implode('+', $kesCodes),
 			'kode_potongan' => $kodePotongan,

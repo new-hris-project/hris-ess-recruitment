@@ -192,7 +192,8 @@ export async function submitFormAction(): Promise<ActionState> {
   const res = await portalCall("/portal/submit", { method: "POST" });
   // 422: data diri belum ada, atau (data.missing) isian yang dibutuhkan HRIS masih kosong
   if (res.status === 422) {
-    const body = res.body as { data?: { missing?: unknown } } | null;
+    const body = res.body as { data?: { missing?: unknown; reason?: unknown } } | null;
+    if (body?.data?.reason === "unmarried_with_spouse") return { error: fm.unmarriedWithSpouse };
     const missing = Array.isArray(body?.data?.missing) ? (body.data.missing as string[]) : [];
     if (!missing.length) return { error: fm.missingDetail };
     const labels = [...new Set(missing.map((k) => missingFieldLabel(fm, k)))];

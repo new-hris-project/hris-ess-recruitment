@@ -58,6 +58,10 @@ class PortalController extends BaseController
 		if ($missing = $candidate->hrisProfileMissing()) {
 			return $this->jsonFalse(['message' => $this->forActor('Please complete your details before submitting.'), 'data' => ['missing' => $missing]], 422);
 		}
+		if ($candidate->unmarriedWithSpouse()) {
+			return $this->jsonFalse(['message' => $this->forActor('Your marital status is Belum Nikah but your family data has a husband or wife. Correct one of them before submitting.'),
+				'data' => ['reason' => 'unmarried_with_spouse', 'missing' => []]], 422);
+		}
 
 		DB::transaction(function () use ($candidate, $step) {
 			$candidate->update(['portal_submitted_at' => now(resolve('app_timezone'))]);

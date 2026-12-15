@@ -73,6 +73,25 @@ class CnbProposalSheetTest extends TestCase
 		$this->assertSame(['tanggal_berlaku', 'kode_bpjs_tk'], CnbProposalSheet::missingChoices($this->input(['tanggal_berlaku' => null, 'kode_bpjs_tk' => ''])));
 	}
 
+	/** An employee type HRIS does not register with BPJS Kesehatan (e.g. Magang): no type to pick, the share is 0 and the sheet says so. */
+	public function test_not_registered_with_bpjs_kesehatan_is_calculated_without_it(): void
+	{
+		$input = $this->input(['kode_bpjs_kes' => null, 'bpjs_kes_tidak_terdaftar' => true]);
+		$this->assertSame([], CnbProposalSheet::missingChoices($input));
+		$this->assertSame(['kode_bpjs_kes'], CnbProposalSheet::missingChoices($this->input(['kode_bpjs_kes' => null])));
+
+		$payroll = $this->payroll();
+		$payroll['rates']['kes'] = ['karyawan' => 0, 'perusahaan' => 0, 'premi_maks' => 0, 'min_gaji' => 0];
+		$payroll['rates']['kes_komponen'] = [];
+		$payroll['info'] = [...$payroll['info'], 'kode_bpjs_kes' => null, 'rumus_bpjs_kes' => '', 'bpjs_kes_tidak_terdaftar' => true];
+		$result = CnbProposalSheet::assemble($input, $payroll, []);
+		$this->assertSame([], $result['missing']);
+		$this->assertEquals(0, $result['hasil']['proposal']['bpjs']['kes']['jumlah']);
+		$this->assertEquals(0, $result['hasil']['proposal']['bpjs']['perusahaan']['kes']['jumlah']);
+		$this->assertEquals(-240000, $result['hasil']['proposal']['bpjs']['jht']['jumlah']);
+		$this->assertContains('bpjs_kes_tidak_terdaftar', array_column($result['hasil']['sheet']['info']['warnings'], 'jenis'));
+	}
+
 	public function test_with_something_missing_only_the_typed_lines_and_benefits_are_kept(): void
 	{
 		$result = CnbProposalSheet::assemble($this->input(['kode_template_gaji' => null]), null, ['I01' => 'Basic Salary']);

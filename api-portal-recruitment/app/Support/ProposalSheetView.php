@@ -67,6 +67,7 @@ class ProposalSheetView
 				'kode_template_gaji' => $sumber['kode_template_gaji'] ?? null,
 				'kode_bpjs_tk' => $sumber['kode_bpjs_tk'] ?? null,
 				'kode_bpjs_kes' => $sumber['kode_bpjs_kes'] ?? null,
+				'bpjs_kes_tidak_terdaftar' => (bool) ($sumber['bpjs_kes_tidak_terdaftar'] ?? false),
 				'rumus_bpjs_tk' => $sumber['rumus_bpjs_tk'] ?? null,
 				'rumus_bpjs_kes' => $sumber['rumus_bpjs_kes'] ?? null,
 				'kode_tipe_ptkp' => $sumber['kode_tipe_ptkp'] ?? null,
@@ -88,7 +89,7 @@ class ProposalSheetView
 		$sheet['deductions_monthly'] = [
 			'bpjs_jht' => self::bpjs('jht', 'JHT', 'JHT = jht_tk % x the BPJS TK base. Base = the monthly lines named in the BPJS TK formula (' . ($sumber['rumus_bpjs_tk'] ?? '?') . ', template ' . ($sumber['kode_template_gaji'] ?? '?') . ', type ' . ($sumber['kode_bpjs_tk'] ?? '?') . '), raised to min_gaji when lower. Rounded to whole Rupiah.', $c, $p, $codes['jht'] ?? null, $sumber['rumus_bpjs_tk'] ?? null),
 			'bpjs_jp' => self::bpjs('jp', 'JP', 'JP = jp_tk % x the same base, held at maks_gaji_jp when that is above 0. Rounded to whole Rupiah.', $c, $p, $codes['jp'] ?? null, $sumber['rumus_bpjs_tk'] ?? null),
-			'bpjs_kes' => self::bpjs('kes', 'Kes', 'BPJS Kesehatan = karyawan % x the Kes base. Base = the monthly lines named in the BPJS Kes formula (' . ($sumber['rumus_bpjs_kes'] ?? '?') . ', type ' . ($sumber['kode_bpjs_kes'] ?? '?') . '), raised to min_gaji, then held at premi_maks. Rounded to whole Rupiah.', $c, $p, $codes['kes'] ?? null, $sumber['rumus_bpjs_kes'] ?? null),
+			'bpjs_kes' => self::bpjs('kes', 'Kes', !empty($sumber['bpjs_kes_tidak_terdaftar']) ? 'Not registered with BPJS Kesehatan (BU BPJS Kesehatan › Members): 0.' : 'BPJS Kesehatan = karyawan % x the Kes base. Base = the monthly lines named in the BPJS Kes formula (' . ($sumber['rumus_bpjs_kes'] ?? '?') . ', type ' . ($sumber['kode_bpjs_kes'] ?? '?') . '), raised to min_gaji, then held at premi_maks. Rounded to whole Rupiah.', $c, $p, $codes['kes'] ?? null, $sumber['rumus_bpjs_kes'] ?? null),
 			// the deductions payroll typed, added up (each line is in deductions_typed); taken off the nett income
 			'potongan_lain' => self::derived($c['potongan'] ?? 0, $p['potongan'] ?? 0, 'Deductions payroll typed (loans, Editable and the like): taken off the nett income per month, no tax effect', 'Sum of the typed deductions', 'Sum of the typed deductions'),
 			'tax' => self::tax('bulanan', 'Tax per month = the yearly tax (Pasal 17) / 12. Yearly gross = the gross monthly lines the PPh template ' . (($sumber['pph_template']['nama'] ?? null) ?: '') . ' taxes x 12 + the company JKK, JKM and BPJS Kes premiums x 12; taxable = that gross - PTKP (' . ($sumber['kode_tipe_ptkp'] ?? '?') . ') - biaya jabatan (5%, at most 6,000,000 a year) - JHT and JP per year; the tax is taken per layer of the Pasal 17 rates. Nett allowances stay out. Rounded to whole Rupiah.', $c, $p, $codes['tax'] ?? null, $monthlyCodes),

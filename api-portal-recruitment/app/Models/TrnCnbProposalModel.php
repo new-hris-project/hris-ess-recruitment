@@ -115,6 +115,8 @@ class TrnCnbProposalModel extends ParentModel
 	{
 		$missing = [];
 		foreach (['tanggal_berlaku', ...self::CHOICES] as $field) {
+			// calculated for an employee HRIS does not register with BPJS Kesehatan: no type
+			if ($field === 'kode_bpjs_kes' && !empty($this->hasil['sumber']['bpjs_kes_tidak_terdaftar'])) continue;
 			if (!$this->$field) $missing[] = $field;
 		}
 		if (!$this->dihitung_at) $missing[] = 'dihitung_at';

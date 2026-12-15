@@ -53,6 +53,9 @@ class CnbProposalSheet
 		'pph_template' => 'No PPh template in payroll for the candidate\'s company, location and employee type (mst_template_pph_detail_kriteria); the company is picked on the C&B proposal, the location and employee type come from the PTK.',
 	];
 
+	/** Shown when HRIS leaves the employee type of the PTK out of BPJS Kesehatan (the user, 15-12-2026). */
+	public const KES_TIDAK_TERDAFTAR = 'Tipe karyawan PTK ini tidak didaftarkan BPJS Kesehatan (BU BPJS Kesehatan Master › Members), jadi iuran BPJS Kesehatan dihitung Rp 0.';
+
 	/**
 	 * The readable text of each code, keyed by the code (an unknown code gets the code itself).
 	 *
@@ -72,6 +75,8 @@ class CnbProposalSheet
 	{
 		$missing = [];
 		foreach (['tanggal_berlaku', ...TrnCnbProposalModel::CHOICES] as $field) {
+			// not registered with BPJS Kesehatan (header()): there is no type to pick
+			if ($field === 'kode_bpjs_kes' && !empty($input['bpjs_kes_tidak_terdaftar'])) continue;
 			if (empty($input[$field])) $missing[] = $field;
 		}
 
@@ -141,6 +146,9 @@ class CnbProposalSheet
 		$warnings = $result && empty($result['sumber']['pph_template'])
 			? [['jenis' => 'lokasi_payroll_kosong', 'pesan' => 'Payroll location not picked yet: every component is taxed until it is (the PPh template decides what is taxed).']]
 			: [];
+		if (!empty($result['sumber']['bpjs_kes_tidak_terdaftar'])) {
+			$warnings[] = ['jenis' => 'bpjs_kes_tidak_terdaftar', 'pesan' => self::KES_TIDAK_TERDAFTAR];
+		}
 		$sheet = ProposalSheetView::build($current, $proposed, $result, $names, ['benefits' => $benefits, 'warnings' => $warnings]);
 
 		// the inputs it was calculated with: a later change on the offering page makes the version out of date
@@ -161,7 +169,7 @@ class CnbProposalSheet
 		$payroll = null;
 		if (!self::missingChoices($input)) {
 			$payroll = PayrollRates::forCalc(
-				$input['kode_template_gaji'], $input['kode_bpjs_tk'], $input['kode_bpjs_kes'], $input['kode_tipe_ptkp'],
+				$input['kode_template_gaji'], $input['kode_bpjs_tk'], !empty($input['bpjs_kes_tidak_terdaftar']) ? null : $input['kode_bpjs_kes'], $input['kode_tipe_ptkp'],
 				Carbon::parse($input['tanggal_berlaku'])->format('Y-m-d'), $kodeCandidate ? self::taxCriteria($kodeCandidate, $input) : [],
 			);
 		}
@@ -222,7 +230,8 @@ class CnbProposalSheet
 	 * The header of the candidate's C&B proposal, all picked on the offering page and kept on the candidate (the sheet has no choices):
 	 * join date (the effective date), salary template, PTKP (else the C&B form's), job level, company and payroll location; BPJS TK and
 	 * Kes from the payroll mappings (PayrollRates::bpjsTkFor / bpjsKesFor). A value not found is null (the calculation says what is
-	 * missing).
+	 * missing). bpjs_kes_tidak_terdaftar: HRIS does not register this employee type with BPJS Kesehatan (kode_bpjs_kes is null then, and
+	 * that is not a gap).
 	 */
 	public static function header(string $kodeCandidate): array
 	{
@@ -232,6 +241,8 @@ class CnbProposalSheet
 		$tipe = self::taxCriteria($kodeCandidate)['kode_tipe_karyawan'];
 		$template = $candidate->kode_template_gaji;
 		$on = $date ?? now(resolve('app_timezone'))->format('Y-m-d');
+		$tanpaKes = filled($candidate->kode_perusahaan) && PayrollRates::kesTidakTerdaftar($candidate->kode_perusahaan, $candidate->kode_tingkat_jabatan,
+			self::ptkInfo($candidate)['lokasi_fisik']['kode'] ?? null, $candidate->kode_lokasi_payroll, $tipe);
 
 		return [
 			// the date the rates are read on: the join date once the candidate agreed (Setuju), else today (UAT 2026-12-02: the join
@@ -243,7 +254,8 @@ class CnbProposalSheet
 			'kode_perusahaan' => $candidate->kode_perusahaan,
 			'kode_lokasi_payroll' => $candidate->kode_lokasi_payroll,
 			'kode_bpjs_tk' => PayrollRates::bpjsTkFor($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $tipe, $template, $on),
-			'kode_bpjs_kes' => PayrollRates::bpjsKesFor($candidate->kode_tingkat_jabatan, $template, $on),
+			'kode_bpjs_kes' => $tanpaKes ? null : PayrollRates::bpjsKesFor($candidate->kode_tingkat_jabatan, $template, $on),
+			'bpjs_kes_tidak_terdaftar' => $tanpaKes,
 		];
 	}
 
@@ -547,14 +559,17 @@ class CnbProposalSheet
 		$pph = PayrollRates::pphTemplate($criteria['kode_perusahaan'], $criteria['kode_lokasi'], $criteria['kode_tipe_karyawan'], $date);
 		// full-api: KPP and NPP by the HRIS member rules, which also look at the work location (the PTK slot's location)
 		$work = self::ptkInfo($candidate)['lokasi_fisik']['kode'] ?? null;
+		$type = $criteria['kode_tipe_karyawan'];
+		// "Not registered" in HRIS for this employee type: said as such, not as a missing mapping
+		$out = empty($header['bpjs_kes_tidak_terdaftar']) ? [] : ['tidak_terdaftar' => true];
 
 		return [
 			'jamsostek_template' => $payroll('mst_bpjs_tk', $header['kode_bpjs_tk'] ?? null, 'formula'),
-			'jamsostek_npp' => PayrollRates::nppTk($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work),
-			'bpjs_template' => $payroll('mst_bpjs_kes', $header['kode_bpjs_kes'] ?? null),
-			'bpjs_npp' => PayrollRates::nppKes($candidate->kode_perusahaan, $candidate->kode_tingkat_jabatan, $work, $candidate->kode_lokasi_payroll),
+			'jamsostek_npp' => PayrollRates::nppTk($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work, $type),
+			'bpjs_template' => $out ?: $payroll('mst_bpjs_kes', $header['kode_bpjs_kes'] ?? null),
+			'bpjs_npp' => $out ?: PayrollRates::nppKes($candidate->kode_perusahaan, $candidate->kode_tingkat_jabatan, $work, $candidate->kode_lokasi_payroll, $type),
 			'pph_template' => $pph ? ['kode' => (string) $pph->id, 'nama' => $pph->nama] : null,
-			'kpp' => PayrollRates::kpp($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work),
+			'kpp' => PayrollRates::kpp($candidate->kode_perusahaan, $candidate->kode_lokasi_payroll, $candidate->kode_tingkat_jabatan, $work, $type),
 		];
 	}
 

@@ -114,7 +114,7 @@ export function ProfileForm({
       {lists.map((l) => (
         <ListSection key={l} list={l} rows={profile[PROFILE_LISTS[l].key] as unknown as Row[]} masters={masters} locked={locked} />
       ))}
-      {!locked && withSubmit && <SubmitPanel hasDetail={!!profile.detail} missing={missingRequired(profile, sections, lists)} />}
+      {!locked && withSubmit && <SubmitPanel hasDetail={!!profile.detail} missing={missingRequired(profile, sections, lists)} unmarriedWithSpouse={unmarriedWithSpouse(profile, masters)} />}
     </div>
   );
 }
@@ -143,6 +143,19 @@ function missingRequired(profile: PortalProfile, sections: DetailSection["key"][
     }
   }
   return out;
+}
+
+/** Hubungan suami / istri (mst_hubungan). */
+const SPOUSE = ["HB03", "HB04"];
+
+/**
+ * Status pernikahan "Belum Nikah" tetapi di keluarga ada suami / istri (data tersimpan): HRIS menolaknya, jadi form belum bisa
+ * dikirim (API: unmarriedWithSpouse). Duda dan Janda tidak termasuk.
+ */
+function unmarriedWithSpouse(profile: PortalProfile, masters: PortalMasters): boolean {
+  const status = masters.status_pernikahan.find((s) => s.kode === profile.detail?.kode_status_pernikahan);
+  if (!status || !["belum nikah", "belum menikah", "belum kawin"].includes(status.nama.trim().toLowerCase())) return false;
+  return (profile.families ?? []).some((f) => SPOUSE.includes(f.kode_hubungan ?? ""));
 }
 
 /** Nama, email & nomor HP dari lamaran (akun kandidat): hanya dibaca, diubah lewat HR. */
@@ -767,11 +780,11 @@ function RowEditor({
 
 // ---------------------------------------------------------------------------------------------------------------
 
-function SubmitPanel({ hasDetail, missing }: { hasDetail: boolean; missing: string[] }) {
+function SubmitPanel({ hasDetail, missing, unmarriedWithSpouse }: { hasDetail: boolean; missing: string[]; unmarriedWithSpouse: boolean }) {
   const { t } = useI18n();
   const fm = t.portal.form;
   const label = useMissingLabel();
-  const blocked = !hasDetail ? fm.missingDetail : missing.length ? fm.missingRequired(missing.map(label).join(", ")) : undefined;
+  const blocked = !hasDetail ? fm.missingDetail : missing.length ? fm.missingRequired(missing.map(label).join(", ")) : unmarriedWithSpouse ? fm.unmarriedWithSpouse : undefined;
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string>();

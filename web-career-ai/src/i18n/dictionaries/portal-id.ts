@@ -325,6 +325,8 @@ export const portalId: PortalDict = {
     submit: "Kirim form",
     submitConfirm: "Kirim sekarang? Setelah dikirim, form tidak bisa diubah lagi.",
     missingDetail: "Simpan data diri terlebih dahulu.",
+    unmarriedWithSpouse:
+      "Status pernikahan Anda Belum Nikah, tetapi di Keluarga ada suami atau istri. Perbaiki status pernikahannya, atau hapus data suami/istri, lalu kirim form.",
     missingRequired: (fields: string) => `Lengkapi dan simpan dulu isian wajib: ${fields}.`,
     requiredBeforeSave: (fields: string) => `Isi dulu isian wajib sebelum menyimpan: ${fields}.`,
     requiredField: "Isian ini wajib diisi.",

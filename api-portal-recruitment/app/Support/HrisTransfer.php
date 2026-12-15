@@ -291,16 +291,23 @@ class HrisTransfer
 
 		// BPJS: the member number from the card; the NPP and the program come from HRIS's mappings
 		// the BPJS templates the C&B proposal was calculated with; the NPP as payroll mapped it (HRIS maps them itself when missing)
-		$nppTk = PayrollRates::nppTk($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $values['kode_tingkat_jabatan'], $values['kode_lokasi']);
+		$nppTk = PayrollRates::nppTk($values['kode_perusahaan'], $values['kode_lokasi_payroll'], $values['kode_tingkat_jabatan'], $values['kode_lokasi'], $hrisType);
 		$payload['bpjs_tk'] = [array_filter([
 			'kode_npp' => $nppTk['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_tk) ? $cnbProposal->kode_bpjs_tk : null,
 			'nomor_member' => $doc['BPJS_TK']['nomor_kpj'] ?? null, 'tanggal_membership' => $effective,
 		], fn($value) => $value !== null)];
-		$nppKes = PayrollRates::nppKes($values['kode_perusahaan'], $values['kode_tingkat_jabatan'], $values['kode_lokasi'], $values['kode_lokasi_payroll']);
-		$payload['bpjs_kes'] = [array_filter([
-			'kode_npp' => $nppKes['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_kes) ? $cnbProposal->kode_bpjs_kes : null,
-			'nomor_member' => $doc['BPJS_KES']['nomor_kartu'] ?? null, 'tanggal_membership' => $effective,
-		], fn($value) => $value !== null) + ['additional_employee' => $tambahan ? 'yes' : 'no', 'additional_family' => $tambahan]];
+		if (PayrollRates::kesTidakTerdaftar($values['kode_perusahaan'], $values['kode_tingkat_jabatan'], $values['kode_lokasi'], $values['kode_lokasi_payroll'], $hrisType)) {
+			// HRIS saves this employee type as not a member (BU BPJS Kesehatan › Members "Not registered"): nothing of BPJS Kesehatan is sent
+			$dilewati[] = ['bagian' => 'bpjs_kes', 'alasan' => 'Tipe karyawan ini tidak didaftarkan BPJS Kesehatan di HRIS (BU BPJS Kesehatan Master › Members).' .
+				($tambahan ? ' Anggota tambahan BPJS Kesehatan juga tidak dikirim.' : '')];
+			$tambahan = [];
+		} else {
+			$nppKes = PayrollRates::nppKes($values['kode_perusahaan'], $values['kode_tingkat_jabatan'], $values['kode_lokasi'], $values['kode_lokasi_payroll'], $hrisType);
+			$payload['bpjs_kes'] = [array_filter([
+				'kode_npp' => $nppKes['kode'] ?? null, 'kode_bpjs' => filled($cnbProposal?->kode_bpjs_kes) ? $cnbProposal->kode_bpjs_kes : null,
+				'nomor_member' => $doc['BPJS_KES']['nomor_kartu'] ?? null, 'tanggal_membership' => $effective,
+			], fn($value) => $value !== null) + ['additional_employee' => $tambahan ? 'yes' : 'no', 'additional_family' => $tambahan]];
+		}
 		if (count($tambahan) > self::MAX_BPJS_KES_TAMBAHAN) $missing[] = 'additional BPJS Kesehatan: at most ' . self::MAX_BPJS_KES_TAMBAHAN . ' members';
 
 		// salary: the monthly gross lines of the C&B proposal the offer was submitted with (what each line may be is in salaryLines)
@@ -315,7 +322,12 @@ class HrisTransfer
 			]];
 		}
 
-		return ['payload' => $payload, 'missing' => $missing, 'dilewati' => $dilewati];
+		// Belum Nikah with a husband or wife: HRIS refuses it; `sumber` = where the status comes from, so payroll corrects the right one
+		$pasangan = $candidate->unmarriedWithSpouse($values['kode_status_pernikahan']);
+		$konflik = $pasangan ? ['nama' => $pasangan->nama, 'relasi' => TrnCandidateFamilyModel::HRIS_RELATION[$pasangan->kode_hubungan] ?? null,
+			'sumber' => filled($ktp['kode_status_pernikahan'] ?? null) ? 'ktp' : 'profil'] : null;
+
+		return ['payload' => $payload, 'missing' => $missing, 'dilewati' => $dilewati, 'pasangan_belum_nikah' => $konflik];
 	}
 
 	/** Why HRIS would not take this family row (null = it does): HRIS's stage 1 needs the relation, gender, status and birth date. */

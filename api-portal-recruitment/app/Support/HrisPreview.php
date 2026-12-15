@@ -44,11 +44,11 @@ class HrisPreview
 	];
 
 	/**
-	 * @return array{sections: array, names: array, typed: array, missing: string[], dilewati: array, hris_check: array}
+	 * @return array{sections: array, names: array, typed: array, missing: string[], dilewati: array, pasangan_belum_nikah: ?array, hris_check: array}
 	 */
 	public static function build(TrnOnboardingModel $onboarding, string $token): array
 	{
-		['payload' => $payload, 'missing' => $missing, 'dilewati' => $dilewati] = HrisTransfer::build($onboarding);
+		['payload' => $payload, 'missing' => $missing, 'dilewati' => $dilewati, 'pasangan_belum_nikah' => $konflik] = HrisTransfer::build($onboarding);
 		$check = self::check($payload, $token);
 
 		$sections = [];
@@ -71,7 +71,7 @@ class HrisPreview
 			if (blank($detail?->{$column}) && filled($text)) $typed[$field] = $text;
 		}
 
-		return ['sections' => $sections, 'names' => self::names($payload), 'typed' => $typed, 'missing' => $missing, 'dilewati' => $dilewati, 'hris_check' => $check];
+		return ['sections' => $sections, 'names' => self::names($payload), 'typed' => $typed, 'missing' => $missing, 'dilewati' => $dilewati, 'pasangan_belum_nikah' => $konflik, 'hris_check' => $check];
 	}
 
 	/**
