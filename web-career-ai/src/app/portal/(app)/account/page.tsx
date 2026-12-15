@@ -16,14 +16,14 @@ export default async function AccountPage() {
   const ac = t.portal.account;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={ac.title} description={ac.subtitle} />
       <Panel>
         <dl className="grid gap-px bg-line-soft text-sm sm:grid-cols-3">
           {[
             [ac.name, [me.nama_depan, me.nama_belakang].filter(Boolean).join(" ")],
             [ac.email, me.email],
-            [ac.until, me.account_expired_at ? f.dateTime(wib(me.account_expired_at)) : "—"],
+            [ac.until, me.account_expired_at ? f.dateTime(wib(me.account_expired_at)) : "-"],
           ].map(([k, v]) => (
             <div key={k} className="bg-white px-5 py-4">
               <dt className="text-subtle">{k}</dt>

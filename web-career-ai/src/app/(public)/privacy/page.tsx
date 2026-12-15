@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HistoryBackLink } from "@/components/history-back-link";
 import { PageHeader } from "@/components/ui";
 import { getI18n } from "@/i18n/server";
 
@@ -11,8 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacyPage() {
   const { t } = await getI18n();
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:py-16">
-      <PageHeader size="lg" eyebrow={t.privacy.eyebrow} title={t.privacy.title} />
+    <div className="container-page py-10 lg:py-14">
+      <HistoryBackLink fallback="/">{t.privacy.back}</HistoryBackLink>
+      <PageHeader className="mt-6" size="lg" eyebrow={t.privacy.eyebrow} title={t.privacy.title} />
       <ol className="mt-10 space-y-8">
         {t.privacy.sections.map(([title, body], i) => (
           <li key={title} className="grid gap-2 border-t border-line pt-6 sm:grid-cols-[60px_1fr]">

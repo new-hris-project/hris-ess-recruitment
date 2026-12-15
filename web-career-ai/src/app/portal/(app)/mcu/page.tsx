@@ -19,7 +19,7 @@ export default async function McuPage() {
   const m = t.portal.mcu;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={m.title} description={m.intro} />
       {mcus.length === 0 ? (

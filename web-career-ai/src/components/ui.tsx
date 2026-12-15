@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/format";
+import { control } from "./control";
 import { FieldError } from "./field-error";
 
 /*
@@ -51,9 +52,7 @@ export function LinkButton({
 
 export { Field } from "./field";
 export { FieldError } from "./field-error";
-
-const control =
-  "w-full rounded-md border border-line-strong bg-white px-3 text-[14px] text-ink placeholder:text-subtle transition-colors hover:border-subtle focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-100 aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger-soft disabled:bg-surface-muted";
+export { Select } from "./select";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(control, !/(^|\s)h-/.test(className ?? "") && "h-10", className)} {...props} />;
@@ -105,10 +104,6 @@ export function MoneyInput({
   );
 }
 
-export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(control, !/(^|\s)h-/.test(className ?? "") && "h-10", "pr-8", className)} {...props} />;
-}
-
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(control, "min-h-24 py-2.5 leading-relaxed", className)} {...props} />;
 }
@@ -142,15 +137,47 @@ export function Panel({ className, ...props }: ComponentProps<"section">) {
   return <section className={cn("rounded-lg border border-line bg-white", className)} {...props} />;
 }
 
-export function PanelHeader({ title, action, eyebrow }: { title: string; action?: ReactNode; eyebrow?: string }) {
+/** `hint`: kalimat penjelas di bawah judul; `eyebrow`: penanda singkat di atas judul. */
+export function PanelHeader({ title, action, eyebrow, hint }: { title: string; action?: ReactNode; eyebrow?: string; hint?: string }) {
   return (
-    <header className="flex items-end justify-between gap-4 border-b border-line-soft px-5 py-4">
+    <header className={cn("flex justify-between gap-4 border-b border-line-soft px-5 py-4", hint ? "items-center" : "items-end")}>
       <div>
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
         <h2 className="text-[15px] font-semibold">{title}</h2>
+        {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
       </div>
       {action}
     </header>
+  );
+}
+
+/** `head`: kepala satu entri daftar (mis. nama anggota keluarga): satu baris penuh dengan latar tipis. */
+export type DataItem = { key: string; label: string; value: ReactNode; wide?: boolean; head?: boolean };
+
+/** Dua kolom: data yang sendirian di barisnya memakai baris penuh, supaya tidak ada kotak kosong di sebelahnya. */
+function fillRows(items: DataItem[]): DataItem[] {
+  const out: DataItem[] = [];
+  let left = true;
+  for (const [i, item] of items.entries()) {
+    const wide: boolean = item.wide || (left && (i === items.length - 1 || !!items[i + 1].wide));
+    out.push({ ...item, wide });
+    left = wide || !left;
+  }
+  return out;
+}
+
+/** Data yang hanya dibaca: tiap data punya kotaknya sendiri (label di atas, isi di bawah) dengan garis pembatas. */
+export function DataList({ items, columns = 2 }: { items: DataItem[]; columns?: 2 | 3 }) {
+  const cells = columns === 2 ? fillRows(items) : items;
+  return (
+    <dl className={cn("grid overflow-hidden rounded-md border border-line bg-white text-sm", columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+      {cells.map(({ key, label, value, wide, head }) => (
+        <div key={key} className={cn("-mt-px -ml-px border-t border-l border-line px-4 py-3", wide && "sm:col-span-full", head && "bg-surface")}>
+          <dt className="text-[12.5px] text-muted">{label}</dt>
+          <dd className="mt-1 font-semibold break-words whitespace-pre-line text-heading">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -191,9 +218,9 @@ export function PageHeader({
 }
 
 /** Link "kembali" dengan ikon panah di atas halaman. */
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+export function BackLink({ href, onClick, children }: { href: string; onClick?: ComponentProps<typeof Link>["onClick"]; children: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-teal-900">
+    <Link href={href} onClick={onClick} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-teal-900">
       <ArrowLeft aria-hidden className="size-4" /> {children}
     </Link>
   );

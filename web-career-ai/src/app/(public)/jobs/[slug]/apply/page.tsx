@@ -20,7 +20,7 @@ export default async function ApplyPage({ params }: PageProps<"/jobs/[slug]/appl
   const a = t.apply;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:py-14">
+    <div className="container-page py-10 lg:py-14">
       <SourceTracker />
       <BackLink href={`/jobs/${slug}`}>{a.back}</BackLink>
       <PageHeader className="mt-8" eyebrow={a.applyingFor} title={job.title} description={`${job.department} · ${job.location}`} />

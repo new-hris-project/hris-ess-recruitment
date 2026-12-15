@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/jobs/[slug]">): P
   const job = await getJobBySlug((await params).slug);
   if (!job) return {};
   return {
-    title: `${job.title} — ${job.location}`,
+    title: `${job.title}, ${job.location}`,
     description: job.summary || undefined,
     alternates: { canonical: `/jobs/${job.slug}` },
     robots: job.status === "CLOSED" ? { index: false, follow: true } : undefined,

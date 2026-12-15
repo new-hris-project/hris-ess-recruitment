@@ -71,7 +71,7 @@ export function ShareJob({ title, path }: { title: string; path: string }) {
           className="font-semibold text-teal-900 hover:underline"
           target="_blank"
           rel="noopener noreferrer"
-          href={`https://wa.me/?text=${encodeURIComponent(`${title} — ${url("whatsapp")}`)}`}
+          href={`https://wa.me/?text=${encodeURIComponent(`${title}: ${url("whatsapp")}`)}`}
         >
           WhatsApp
         </a>

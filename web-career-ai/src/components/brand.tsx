@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/client";
 export function Logo({ href = "/", tone = "dark", label }: { href?: string; tone?: "dark" | "light"; label?: string }) {
   const { t } = useI18n();
   return (
-    <Link href={href} className="group flex items-center gap-3" aria-label={label ? `First Resources — ${label}` : t.brand.homeAria}>
+    <Link href={href} className="group flex items-center gap-3" aria-label={label ? `First Resources, ${label}` : t.brand.homeAria}>
       <Image src="/fr-logo.png" alt="" width={22} height={39} priority className="h-[39px] w-auto rounded-[2px]" />
       <span className="flex flex-col leading-none whitespace-nowrap">
         <span

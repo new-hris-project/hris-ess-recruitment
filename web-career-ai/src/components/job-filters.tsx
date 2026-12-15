@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { Search, X } from "lucide-react";
+import { Select } from "@/components/ui";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/format";
 
@@ -51,36 +52,36 @@ export function JobFilters({ departments, regions }: { departments: Facet; regio
       </label>
       <label>
         <span className="sr-only">{tf.department}</span>
-        <select name="department" defaultValue={params.get("department") ?? ""} className={cn(select, "w-full")}>
+        <Select name="department" defaultValue={params.get("department") ?? ""}>
           <option value="">{tf.allDepartments}</option>
           {departments.map(([d, n]) => (
             <option key={d} value={d}>
               {d} ({n})
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         <span className="sr-only">{tf.location}</span>
-        <select name="location" defaultValue={params.get("location") ?? ""} className={cn(select, "w-full")}>
+        <Select name="location" defaultValue={params.get("location") ?? ""}>
           <option value="">{tf.allLocations}</option>
           {regions.map(([r, n]) => (
             <option key={r} value={r}>
               {r} ({n})
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         <span className="sr-only">{tf.type}</span>
-        <select name="type" defaultValue={params.get("type") ?? ""} className={cn(select, "w-full")}>
+        <Select name="type" defaultValue={params.get("type") ?? ""}>
           <option value="">{tf.allTypes}</option>
           {Object.entries(t.employment).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <div className="flex gap-2">
         <button className="h-10 flex-1 rounded-md bg-teal-900 px-4 text-sm font-semibold text-white hover:bg-teal-800 lg:flex-none">
@@ -89,7 +90,11 @@ export function JobFilters({ departments, regions }: { departments: Facet; regio
         {active && (
           <button
             type="button"
-            onClick={() => start(() => router.replace("/jobs", { scroll: false }))}
+            onClick={(e) => {
+              // isian tidak dikontrol React: kosongkan juga, supaya tidak menampilkan filter yang sudah dihapus
+              for (const el of e.currentTarget.form?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? []) el.value = "";
+              start(() => router.replace("/jobs", { scroll: false }));
+            }}
             className="inline-flex h-10 items-center gap-1 rounded-md px-3 text-sm font-medium text-secondary hover:bg-surface-muted"
           >
             <X aria-hidden className="size-4" /> {tf.reset}

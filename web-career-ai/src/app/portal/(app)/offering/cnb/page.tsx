@@ -24,7 +24,7 @@ export default async function CnbPage() {
 
   if (!cnb) {
     return (
-      <div className="max-w-4xl space-y-6">
+      <div className="space-y-6">
         <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
         <PageHeader title={o.cnbTitle} />
         <Panel>
@@ -48,7 +48,7 @@ export default async function CnbPage() {
           : null;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={o.cnbTitle} />
       <Panel>

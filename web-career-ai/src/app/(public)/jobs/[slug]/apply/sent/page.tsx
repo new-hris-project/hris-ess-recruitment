@@ -17,7 +17,7 @@ export default async function ApplicationSentPage({ params }: PageProps<"/jobs/[
   const s = t.apply.sent;
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 lg:py-16">
+    <div className="container-page py-10 lg:py-14">
       <CheckCircle2 aria-hidden className="size-10 text-palm-600" />
       <p className="eyebrow mt-6 text-palm-700">{s.eyebrow}</p>
       <h1 className="mt-2 font-serif text-3xl leading-tight font-semibold">{s.title}</h1>

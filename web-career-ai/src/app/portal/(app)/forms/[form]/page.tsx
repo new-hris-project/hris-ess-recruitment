@@ -38,7 +38,7 @@ export default async function ResubmitPage({ params }: PageProps<"/portal/forms/
 
   if (!form) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         {header}
         <Panel>
           <EmptyState title={r.notInProcess} body={t.portal.overview.nothingToDo} />
@@ -49,7 +49,7 @@ export default async function ResubmitPage({ params }: PageProps<"/portal/forms/
 
   if (!canResubmit) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         {header}
         <Panel>
           <PanelHeader title={title} action={<Badge tone={form.status === "confirmed" ? "ok" : "info"}>{pf.status[form.status]}</Badge>} />
@@ -64,7 +64,7 @@ export default async function ResubmitPage({ params }: PageProps<"/portal/forms/
 
   const [profile, provinces] = await Promise.all([getProfile(), listProvinces()]);
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       {header}
       {form.catatan && (
         <div role="status" className="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-dark">

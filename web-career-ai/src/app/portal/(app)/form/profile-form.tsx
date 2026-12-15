@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { deleteListRowAction, dependentMasterAction, saveDetailAction, saveListRowAction, submitFormAction, type ActionState } from "@/lib/actions/portal";
 import { PROFILE_LISTS, type PortalMasters, type PortalProfile, type ProfileList, type Ref } from "@/lib/portal-types";
-import { Button, Field, Input, MoneyInput, Panel, PanelHeader, Select, Textarea } from "@/components/ui";
+import { Button, DataList, type DataItem, Field, Input, MoneyInput, Panel, PanelHeader, Select, Textarea } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SearchSelect } from "@/components/search-select";
 import { ComboSelect, isLong } from "@/components/combo-select";
@@ -158,14 +158,7 @@ function AccountPanel({ profile }: { profile: PortalProfile }) {
     <Panel>
       <PanelHeader title={fm.account} />
       <div className="space-y-3 px-5 py-5">
-        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-subtle">{k}</dt>
-              <dd className="mt-0.5 font-medium break-words text-heading">{v || "—"}</dd>
-            </div>
-          ))}
-        </dl>
+        <DataList columns={3} items={rows.map(([k, v]) => ({ key: k, label: k, value: v || "-" }))} />
         <p className="text-[12.5px] text-muted">{fm.accountHint}</p>
       </div>
     </Panel>
@@ -251,7 +244,7 @@ function DetailSectionForm({
             <div className="grid gap-5 sm:grid-cols-2">
               {visible.map((f, i) => (
                 <Fragment key={f.key}>
-                  {f.group && f.group !== visible[i - 1]?.group && <GroupHeading className="sm:col-span-2">{fm.groups[f.group]}</GroupHeading>}
+                  {f.group && f.group !== visible[i - 1]?.group && <GroupHeading className="mt-1 border-t border-line-soft pt-6 sm:col-span-2">{fm.groups[f.group]}</GroupHeading>}
                   <FieldInput
                     idPrefix={section.key}
                     field={f}
@@ -319,7 +312,7 @@ function ReadOnly({
   const show = (field: FormField, v: string) => {
     const other = field.other ? (values[field.other] ?? "").trim() : "";
     if (!v && other) return `${other} (${fm.otherTag})`;
-    if (!v) return "—";
+    if (!v) return "-";
     if (field.type === "yesno") return v === "1" ? fm.yes : fm.no;
     if (field.type === "choice") return fm.choices[field.key]?.[v] ?? v;
     if (field.dependsOn) return searchLabels[v] ?? v;
@@ -337,12 +330,6 @@ function ReadOnly({
     if (last && last.group === field.group) last.fields.push(field);
     else runs.push({ group: field.group, fields: [field] });
   }
-  const entry = (key: string, label: string, text: string, wide?: boolean) => (
-    <div key={key} className={cn(wide && "sm:col-span-2")}>
-      <dt className="text-subtle">{label}</dt>
-      <dd className="mt-0.5 font-medium break-words whitespace-pre-line text-heading">{text}</dd>
-    </div>
-  );
   return (
     <div className="space-y-5">
       {runs.map((run) => {
@@ -350,11 +337,13 @@ function ReadOnly({
         return (
           <div key={run.fields[0].key} className="space-y-3">
             {run.group && <GroupHeading>{fm.groups[run.group]}</GroupHeading>}
-            <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-              {full
-                ? entry(run.fields[0].key, fm.fields[run.fields[0].key], full, true)
-                : run.fields.map((field) => entry(field.key, fm.fields[field.key], show(field, values[field.key] ?? ""), field.wide))}
-            </dl>
+            <DataList
+              items={
+                full
+                  ? [{ key: run.fields[0].key, label: fm.fields[run.fields[0].key], value: full, wide: true }]
+                  : run.fields.map((field) => ({ key: field.key, label: fm.fields[field.key], value: show(field, values[field.key] ?? ""), wide: field.wide }))
+              }
+            />
           </div>
         );
       })}
@@ -404,7 +393,7 @@ function FieldInput({
       control = <Textarea {...common} value={value} maxLength={field.max} placeholder={fm.placeholders[field.key]} onChange={(e) => onChange(e.target.value)} />;
       break;
     case "date":
-      control = <Input {...common} type="date" value={value} onChange={(e) => onChange(e.target.value)} />;
+      control = <Input {...common} type="date" className={cn(!value && "text-subtle")} value={value} onChange={(e) => onChange(e.target.value)} />;
       break;
     case "month":
       // browser tanpa isian bulan (mis. Safari desktop) menampilkan kotak teks: placeholder memberi contoh formatnya
@@ -438,7 +427,7 @@ function FieldInput({
               aria-checked={value === v}
               onClick={() => onChange(v)}
               className={cn(
-                "h-10 rounded-md border px-4 text-sm font-medium",
+                "h-10 min-w-20 rounded-md border px-4 text-sm font-medium",
                 value === v ? "border-teal-900 bg-teal-50 text-teal-900" : "border-line-strong bg-white text-secondary hover:border-subtle",
               )}
             >
@@ -606,11 +595,28 @@ function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows:
     return { title: label(first), meta: fields.slice(1).map(label).filter(Boolean).join(" · ") || label(second) };
   };
 
+  // form terkunci: tiap baris jadi satu kotak berlabel; isian yang kosong tidak ditampilkan
+  const details = (row: Row): DataItem[] => {
+    const values = Object.fromEntries(fields.map((f) => [f.key, toValue(row[f.key], f.type)]));
+    const text = (f: FormField) => {
+      const v = values[f.key];
+      if (!v || !isVisible(f, values)) return "";
+      if (f.type === "yesno") return v === "1" ? fm.yes : fm.no;
+      if (f.type === "month") return fmt.month(v);
+      if (f.type === "date") return fmt.date(v);
+      if (f.type === "money") return fmt.money(Number(v));
+      return f.type === "select" && f.master ? masterName(masters, f.master, v) : v;
+    };
+    return fields
+      .map((f, i) => ({ key: f.key, label: fm.fields[f.key], value: text(f), wide: i === 0 || f.wide, head: i === 0 }))
+      .filter((item) => item.value);
+  };
+
   return (
     <Panel>
       <PanelHeader
         title={fm.sections[list]}
-        eyebrow={t.portal.form.listHints[list]}
+        hint={t.portal.form.listHints[list]}
         action={
           !locked &&
           editing === null && (
@@ -622,37 +628,46 @@ function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows:
       />
       <FormError message={error} />
       {items.length === 0 && editing !== "new" && <p className="px-5 py-4 text-sm text-muted">{fm.noRows}</p>}
-      <ul className="divide-y divide-line-soft">
-        {items.map((row) =>
-          editing === row.id ? (
-            <li key={row.id} className="px-5 py-4">
-              <RowEditor list={list} row={row} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
-            </li>
-          ) : (
-            <li key={row.id} className="flex items-start gap-3 px-5 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-heading">{summary(row).title}</p>
-                <p className="text-sm break-words text-muted">{summary(row).meta}</p>
-              </div>
-              {!locked && editing === null && (
-                <div className="flex shrink-0 gap-1">
-                  <Button type="button" variant="ghost" size="sm" aria-label={fm.edit} onClick={() => setEditing(row.id)}>
-                    <Pencil aria-hidden className="size-4" />
-                  </Button>
-                  <Button type="button" variant="ghost" size="sm" aria-label={fm.delete} disabled={pending} onClick={() => setConfirmDelete(row.id)}>
-                    <Trash2 aria-hidden className="size-4" />
-                  </Button>
+      {locked && items.length > 0 && (
+        <div className="space-y-4 px-5 py-5">
+          {items.map((row) => (
+            <DataList key={row.id} items={details(row)} />
+          ))}
+        </div>
+      )}
+      {!locked && (
+        <ul className="divide-y divide-line-soft">
+          {items.map((row) =>
+            editing === row.id ? (
+              <li key={row.id} className="px-5 py-4">
+                <RowEditor list={list} row={row} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
+              </li>
+            ) : (
+              <li key={row.id} className="flex items-start gap-3 px-5 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-heading">{summary(row).title}</p>
+                  <p className="text-sm break-words text-muted">{summary(row).meta}</p>
                 </div>
-              )}
+                {editing === null && (
+                  <div className="flex shrink-0 gap-1">
+                    <Button type="button" variant="ghost" size="sm" aria-label={fm.edit} onClick={() => setEditing(row.id)}>
+                      <Pencil aria-hidden className="size-4" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={fm.delete} disabled={pending} onClick={() => setConfirmDelete(row.id)}>
+                      <Trash2 aria-hidden className="size-4" />
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ),
+          )}
+          {editing === "new" && (
+            <li className="px-5 py-4">
+              <RowEditor list={list} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
             </li>
-          ),
-        )}
-        {editing === "new" && (
-          <li className="px-5 py-4">
-            <RowEditor list={list} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
-          </li>
-        )}
-      </ul>
+          )}
+        </ul>
+      )}
       <ConfirmDialog
         open={confirmDelete !== null}
         message={fm.deleteConfirm}
@@ -764,7 +779,13 @@ function SubmitPanel({ hasDetail, missing }: { hasDetail: boolean; missing: stri
 
   return (
     <div className="space-y-3 rounded-lg border border-palm-100 bg-white p-5">
-      <FormError message={error ?? blocked} />
+      <FormError message={error} />
+      {/* belum lengkap = petunjuk, bukan kesalahan: tidak memakai warna merah */}
+      {!error && blocked && (
+        <p role="status" className="rounded-md border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn-dark">
+          {blocked}
+        </p>
+      )}
       <Button type="button" variant="accent" size="lg" disabled={pending || !!blocked} onClick={() => setConfirming(true)}>
         {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
         {fm.submit}

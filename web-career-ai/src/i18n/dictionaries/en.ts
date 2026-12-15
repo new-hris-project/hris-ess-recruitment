@@ -19,13 +19,13 @@ export const en = {
     remove: "Remove",
     typeToSearch: "Type to search…",
     noMatch: "No match",
-    moreMatches: (n: number) => `${n} more — type to narrow the list`,
+    moreMatches: (n: number) => `${n} more, type to narrow the list`,
     cancel: "Cancel",
     send: "Send",
     showPassword: "Show password",
     hidePassword: "Hide password",
   },
-  brand: { careers: "Careers", homeAria: "First Resources — careers home" },
+  brand: { careers: "Careers", homeAria: "First Resources, careers home" },
   nav: {
     jobs: "Jobs",
     login: "Log in",
@@ -34,7 +34,7 @@ export const en = {
   },
   footer: {
     scamNotice:
-      "First Resources never charges any fee during recruitment. Beware of scams using the company name — official information is only sent from company email addresses.",
+      "First Resources never charges any fee during recruitment. Beware of scams using the company name. Official information is only sent from company email addresses.",
     candidates: "Candidates",
     allJobs: "All jobs",
     info: "Information",
@@ -50,7 +50,7 @@ export const en = {
     search: "Search",
     newlyOpened: "Just opened",
     allJobs: "All jobs",
-    aboutEyebrow: "01 — About us",
+    aboutEyebrow: "01. About us",
     // Sumber: first-resources.com — Corporate Profile & Vision, Mission & Values (diparafrasekan).
     aboutTitle:
       "One of the region's leading palm oil producers, managing over 200,000 hectares of oil palm plantations in Indonesia.",
@@ -59,7 +59,7 @@ export const en = {
       { k: "Operations", v: "Oil palm plantations across Riau, East Kalimantan and West Kalimantan" },
       {
         k: "Business",
-        v: "From growing oil palms and milling CPO and palm kernel to refining, fractionation, biodiesel and kernel crushing — sold to local and international markets",
+        v: "From growing oil palms and milling CPO and palm kernel to refining, fractionation, biodiesel and kernel crushing, sold to local and international markets",
       },
     ],
     sustainability:
@@ -75,7 +75,7 @@ export const en = {
     ],
     valuesLabel: "Our values",
     values: ["Loyalty", "Integrity", "Diligence", "Persistence", "Care"],
-    jobsEyebrow: "02 — Jobs",
+    jobsEyebrow: "02. Jobs",
     openNow: "Open now",
     noOpenJobs: "No vacancies are open right now. Please check back later.",
     seeAll: (n: number) => `See all (${n})`,
@@ -85,7 +85,7 @@ export const en = {
 
   jobs: {
     metaTitle: "Jobs",
-    metaDescription: "Open jobs at First Resources — estates, mills and offices.",
+    metaDescription: "Open jobs at First Resources: estates, mills and offices.",
     eyebrow: "Jobs",
     countMatching: (n: number) => plural(n, "matching job", "matching jobs"),
     countOpen: (n: number) => plural(n, "open position", "open positions"),
@@ -128,7 +128,7 @@ export const en = {
     },
     duration: (months: number) => plural(months, "month", "months"),
     applyCta: "Apply for this role",
-    applyHint: "No account needed — fill in a short profile and upload your CV. If you move forward, we email you a login to the candidate portal.",
+    applyHint: "No account needed. Fill in a short profile and upload your CV. If you move forward, we email you a login to the candidate portal.",
     closedApply: "Applications for this role are closed.",
     share: "Share",
     linkCopied: "Link copied",
@@ -149,7 +149,7 @@ export const en = {
     back: "Back to job",
     applyingFor: "Application for",
     closed: "This job is closed.",
-    intro: "No account needed. Fill in the details below — they go straight to our recruitment team.",
+    intro: "No account needed. Fill in the details below. They go straight to our recruitment team.",
     sections: { contact: "Contact details", background: "Background", cv: "CV" },
     fields: {
       email: "Email",
@@ -169,13 +169,12 @@ export const en = {
       lastCompanyHint: "The company of the position above, e.g. PT. Sawit Makmur.",
       cv: "Curriculum vitae",
     },
-    emailHint: "We use this email for every update — and for your portal login if you move forward.",
+    emailHint: "We use this email for every update and for your portal login if you move forward.",
     consentPre: "I agree that First Resources may process my personal data for recruitment purposes in accordance with the",
     consentLink: "Privacy Policy",
     consentPost: "and Law No. 27/2022 on Personal Data Protection. I can request deletion of my data at any time.",
     submit: "Submit application",
     submitting: "Submitting…",
-    footnote: "Applying for several roles is fine — submit one application per role.",
     sent: {
       metaTitle: "Application sent",
       eyebrow: "Application sent",
@@ -241,7 +240,8 @@ export const en = {
   privacy: {
     metaTitle: "Privacy policy",
     eyebrow: "Information",
-    title: "Career site privacy policy",
+    title: "First Resources Candidate Privacy Policy",
+    back: "Back",
     sections: [
       ["Data we collect", "When you apply: contact details, date of birth, education, experience and CV. In the candidate portal: the full application and compensation form and, later in the process, employment documents such as ID card, tax number and bank details."],
       ["Purpose", "Data is used only for First Resources' recruitment and, if you are hired, for employment administration in the HRIS."],

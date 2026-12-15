@@ -18,13 +18,13 @@ export const id: Dict = {
     remove: "Hapus",
     typeToSearch: "Ketik untuk mencari…",
     noMatch: "Tidak ditemukan",
-    moreMatches: (n) => `${n} lainnya — ketik untuk mempersempit`,
+    moreMatches: (n) => `${n} lainnya, ketik untuk mempersempit`,
     cancel: "Batal",
     send: "Kirim",
     showPassword: "Tampilkan password",
     hidePassword: "Sembunyikan password",
   },
-  brand: { careers: "Karier", homeAria: "First Resources — beranda karier" },
+  brand: { careers: "Karier", homeAria: "First Resources, beranda karier" },
   nav: {
     jobs: "Lowongan",
     login: "Masuk",
@@ -33,7 +33,7 @@ export const id: Dict = {
   },
   footer: {
     scamNotice:
-      "First Resources tidak memungut biaya apa pun selama proses rekrutmen. Waspadai penipuan yang mengatasnamakan perusahaan — informasi resmi hanya dikirim dari email perusahaan.",
+      "First Resources tidak memungut biaya apa pun selama proses rekrutmen. Waspadai penipuan yang mengatasnamakan perusahaan. Informasi resmi hanya dikirim dari email perusahaan.",
     candidates: "Kandidat",
     allJobs: "Semua lowongan",
     info: "Informasi",
@@ -49,7 +49,7 @@ export const id: Dict = {
     search: "Cari",
     newlyOpened: "Baru dibuka",
     allJobs: "Semua lowongan",
-    aboutEyebrow: "01 — Tentang kami",
+    aboutEyebrow: "01. Tentang kami",
     aboutTitle:
       "Salah satu produsen minyak sawit terkemuka di kawasan ini, mengelola lebih dari 200.000 hektare kebun kelapa sawit di Indonesia.",
     facts: [
@@ -57,7 +57,7 @@ export const id: Dict = {
       { k: "Wilayah operasi", v: "Perkebunan kelapa sawit di Riau, Kalimantan Timur, dan Kalimantan Barat" },
       {
         k: "Bidang usaha",
-        v: "Dari menanam sawit dan mengolah CPO serta inti sawit hingga refinery, fraksinasi, biodiesel, dan kernel crushing — dipasarkan di dalam dan luar negeri",
+        v: "Dari menanam sawit dan mengolah CPO serta inti sawit hingga refinery, fraksinasi, biodiesel, dan kernel crushing, dipasarkan di dalam dan luar negeri",
       },
     ],
     sustainability:
@@ -73,7 +73,7 @@ export const id: Dict = {
     ],
     valuesLabel: "Nilai kami",
     values: ["Loyalitas", "Integritas", "Ketekunan", "Kegigihan", "Kepedulian"],
-    jobsEyebrow: "02 — Lowongan",
+    jobsEyebrow: "02. Lowongan",
     openNow: "Sedang dibuka",
     noOpenJobs: "Belum ada lowongan yang dibuka saat ini. Silakan cek kembali nanti.",
     seeAll: (n) => `Lihat semua (${n})`,
@@ -83,7 +83,7 @@ export const id: Dict = {
 
   jobs: {
     metaTitle: "Lowongan kerja",
-    metaDescription: "Daftar lowongan kerja terbuka di First Resources — perkebunan, pabrik, dan kantor.",
+    metaDescription: "Daftar lowongan kerja terbuka di First Resources: perkebunan, pabrik, dan kantor.",
     eyebrow: "Lowongan",
     countMatching: (n) => `${n} lowongan cocok`,
     countOpen: (n) => `${n} posisi sedang dibuka`,
@@ -124,7 +124,7 @@ export const id: Dict = {
     },
     duration: (months) => `${months} bulan`,
     applyCta: "Lamar posisi ini",
-    applyHint: "Tidak perlu akun — cukup isi profil singkat dan unggah CV. Jika lanjut ke tahap berikutnya, kami kirim akun portal kandidat lewat email.",
+    applyHint: "Tidak perlu akun. Cukup isi profil singkat dan unggah CV. Jika lanjut ke tahap berikutnya, kami kirim akun portal kandidat lewat email.",
     closedApply: "Pendaftaran untuk posisi ini sudah ditutup.",
     share: "Bagikan",
     linkCopied: "Link disalin",
@@ -145,7 +145,7 @@ export const id: Dict = {
     back: "Kembali ke lowongan",
     applyingFor: "Lamaran untuk",
     closed: "Lowongan ini sudah ditutup.",
-    intro: "Tidak perlu membuat akun. Isi data berikut — langsung diterima tim rekrutmen kami.",
+    intro: "Tidak perlu membuat akun. Isi data berikut, langsung diterima tim rekrutmen kami.",
     sections: { contact: "Data kontak", background: "Latar belakang", cv: "CV" },
     fields: {
       email: "Email",
@@ -165,13 +165,12 @@ export const id: Dict = {
       lastCompanyHint: "Perusahaan tempat posisi di atas, mis. PT. Sawit Makmur.",
       cv: "Curriculum vitae",
     },
-    emailHint: "Email ini dipakai untuk setiap kabar — dan untuk akun portal jika kamu lanjut ke tahap berikutnya.",
+    emailHint: "Email ini dipakai untuk setiap kabar dan untuk akun portal jika kamu lanjut ke tahap berikutnya.",
     consentPre: "Saya menyetujui First Resources memproses data pribadi saya untuk keperluan rekrutmen sesuai",
     consentLink: "Kebijakan Privasi",
     consentPost: "dan UU No. 27/2022 tentang Pelindungan Data Pribadi. Saya dapat meminta penghapusan data kapan saja.",
     submit: "Kirim lamaran",
     submitting: "Mengirim lamaran…",
-    footnote: "Boleh melamar beberapa posisi — kirim satu lamaran untuk setiap posisi.",
     sent: {
       metaTitle: "Lamaran terkirim",
       eyebrow: "Lamaran terkirim",
@@ -237,9 +236,10 @@ export const id: Dict = {
   privacy: {
     metaTitle: "Kebijakan privasi",
     eyebrow: "Informasi",
-    title: "Kebijakan privasi Web Career",
+    title: "Kebijakan Privasi Kandidat First Resources",
+    back: "Kembali",
     sections: [
-      ["Data yang kami kumpulkan", "Saat melamar: kontak, tanggal lahir, pendidikan, pengalaman, dan CV. Di portal kandidat: form lamaran dan kompensasi lengkap, serta — di tahap berikutnya — dokumen kepegawaian seperti KTP, NPWP, dan rekening."],
+      ["Data yang kami kumpulkan", "Saat melamar: kontak, tanggal lahir, pendidikan, pengalaman, dan CV. Di portal kandidat: form lamaran dan kompensasi lengkap, serta di tahap berikutnya dokumen kepegawaian seperti KTP, NPWP, dan rekening."],
       ["Tujuan pemrosesan", "Data digunakan hanya untuk proses rekrutmen First Resources dan, bila kamu diterima, administrasi kepegawaian di sistem HRIS."],
       ["Penyimpanan & keamanan", "Data disimpan di server perusahaan dengan akses terbatas pada tim rekrutmen dan HR. Dokumen identitas disimpan di penyimpanan privat dan hanya dapat dibuka oleh petugas yang berwenang."],
       ["Masa simpan", "Data kandidat yang tidak diterima disimpan maksimal 2 tahun untuk peluang lowongan lain, kecuali kamu meminta penghapusan lebih awal."],

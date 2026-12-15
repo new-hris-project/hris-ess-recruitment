@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { deletePayslipAction, saveCnbAction, submitCnbAction } from "@/lib/actions/portal";
 import type { CnbComponentDef, CnbItem, PortalCnb, Ref } from "@/lib/portal-types";
-import { Button, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui";
+import { Button, DataList, Field, Input, MoneyInput, Select, Textarea } from "@/components/ui";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FormError } from "@/components/submit-button";
 import { useI18n } from "@/i18n/client";
@@ -248,69 +248,65 @@ export function CnbForm({
   const uploaded = new Set<number | null>(cnb.payslips.map((p) => p.urutan));
   const shownMissing = missing.filter((k) => !(k === "payslip_1" && uploaded.has(1)) && !(k === "payslip_2" && uploaded.has(2)) && !(k === "payslip" && uploaded.has(1) && uploaded.has(2)));
 
-  const money = (v: string) => (v ? f.money(Number(v)) : "—");
+  const money = (v: string) => (v ? f.money(Number(v)) : "-");
 
   // nama dan tanggal lahir: dari data lamaran, tidak bisa diubah di sini
   const fromProfile = (k: "nama" | "tanggal_lahir", value: string) => (
-    <Field label={o.fields[k]} htmlFor={`cnb-${k}`} hint={editable ? o.fromProfile : undefined}>
-      {editable ? <Input id={`cnb-${k}`} value={value} readOnly disabled /> : <p className="font-medium text-heading">{value || "—"}</p>}
+    <Field label={o.fields[k]} htmlFor={`cnb-${k}`} hint={o.fromProfile}>
+      <Input id={`cnb-${k}`} value={value} readOnly disabled />
     </Field>
   );
 
   const textField = (k: "posisi_saat_ini" | "perusahaan_saat_ini" | "thp_saat_ini" | "thp_diharapkan") => (
     <Field label={o.fields[k]} htmlFor={`cnb-${k}`}>
-      {editable ? (
-        k.startsWith("thp") ? (
-          <MoneyInput
-            id={`cnb-${k}`}
-            placeholder="0"
-            value={header[k]}
-            onValueChange={(v) => (setSaved(false), setHeader((h) => ({ ...h, [k]: v })))}
-          />
-        ) : (
-          <Input
-            id={`cnb-${k}`}
-            maxLength={150}
-            value={header[k]}
-            onChange={(e) => (setSaved(false), setHeader((h) => ({ ...h, [k]: e.target.value })))}
-          />
-        )
+      {k.startsWith("thp") ? (
+        <MoneyInput id={`cnb-${k}`} placeholder="0" value={header[k]} onValueChange={(v) => (setSaved(false), setHeader((h) => ({ ...h, [k]: v })))} />
       ) : (
-        <p className="font-medium text-heading">{k.startsWith("thp") ? money(header[k]) : header[k] || "—"}</p>
+        <Input id={`cnb-${k}`} maxLength={150} value={header[k]} onChange={(e) => (setSaved(false), setHeader((h) => ({ ...h, [k]: e.target.value })))} />
       )}
     </Field>
   );
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-5 sm:grid-cols-2">
-        {fromProfile("nama", candidate.nama)}
-        {textField("posisi_saat_ini")}
-        {textField("perusahaan_saat_ini")}
-        {fromProfile("tanggal_lahir", candidate.tanggal_lahir ? f.date(candidate.tanggal_lahir) : "")}
-        <Field label={o.fields.kode_tipe_ptkp} htmlFor="cnb-ptkp">
-          {editable ? (
-            <Select id="cnb-ptkp" value={header.kode_tipe_ptkp} onChange={(e) => (setSaved(false), setHeader((h) => ({ ...h, kode_tipe_ptkp: e.target.value })))}>
-              <option value="">{t.portal.form.choose}</option>
-              {ptkp.map((r) => (
-                <option key={r.kode} value={r.kode}>
-                  {r.nama}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <p className="font-medium text-heading">{ptkp.find((r) => r.kode === header.kode_tipe_ptkp)?.nama ?? "—"}</p>
-          )}
-        </Field>
-        {textField("thp_saat_ini")}
-        {textField("thp_diharapkan")}
-      </div>
+      {editable ? (
+        <div className="grid gap-5 sm:grid-cols-2">
+          {fromProfile("nama", candidate.nama)}
+          {textField("posisi_saat_ini")}
+          {textField("perusahaan_saat_ini")}
+          {fromProfile("tanggal_lahir", candidate.tanggal_lahir ? f.date(candidate.tanggal_lahir) : "")}
+          <Field label={o.fields.kode_tipe_ptkp} htmlFor="cnb-ptkp">
+              <Select id="cnb-ptkp" value={header.kode_tipe_ptkp} onChange={(e) => (setSaved(false), setHeader((h) => ({ ...h, kode_tipe_ptkp: e.target.value })))}>
+                <option value="">{t.portal.form.choose}</option>
+                {ptkp.map((r) => (
+                  <option key={r.kode} value={r.kode}>
+                    {r.nama}
+                  </option>
+                ))}
+              </Select>
+          </Field>
+          {textField("thp_saat_ini")}
+          {textField("thp_diharapkan")}
+        </div>
+      ) : (
+        <DataList
+          items={[
+            { key: "nama", label: o.fields.nama, value: candidate.nama || "-" },
+            { key: "posisi", label: o.fields.posisi_saat_ini, value: header.posisi_saat_ini || "-" },
+            { key: "perusahaan", label: o.fields.perusahaan_saat_ini, value: header.perusahaan_saat_ini || "-" },
+            { key: "lahir", label: o.fields.tanggal_lahir, value: candidate.tanggal_lahir ? f.date(candidate.tanggal_lahir) : "-" },
+            { key: "ptkp", label: o.fields.kode_tipe_ptkp, value: ptkp.find((r) => r.kode === header.kode_tipe_ptkp)?.nama ?? "-" },
+            { key: "thp", label: o.fields.thp_saat_ini, value: money(header.thp_saat_ini) },
+            { key: "harap", label: o.fields.thp_diharapkan, value: money(header.thp_diharapkan) },
+          ]}
+        />
+      )}
 
       {sections.map(({ seksi, rows, title, hint }) => (
         <section key={seksi}>
           <h3 className="text-[13px] font-semibold tracking-[0.12em] text-heading uppercase">{title}</h3>
           {editable && hint && <p className="mt-1 mb-2.5 text-[13px] text-muted">{hint}</p>}
-          <div className="overflow-x-auto rounded-md border border-line">
+          <div className={cn("overflow-x-auto rounded-md border border-line", !editable && "mt-2.5")}>
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-surface text-left text-[12.5px] text-muted">
                 <tr>
@@ -334,7 +330,7 @@ export function CnbForm({
                           {named && editable ? (
                             <div className="flex items-center gap-1.5">
                               <Input
-                                aria-label={`${label} ${n} — ${isBenefit ? o.benefitName : o.allowanceName}`}
+                                aria-label={`${label} ${n}: ${isBenefit ? o.benefitName : o.allowanceName}`}
                                 placeholder={isBenefit ? o.benefitNamePlaceholder : o.allowanceNamePlaceholder}
                                 maxLength={isBenefit ? 150 : 1000}
                                 value={lineName(c, n)}
@@ -447,24 +443,24 @@ function CellInput({ def, name, value, onChange, editable, id, hideText, basisIn
       value.tenor_tahun && `${value.tenor_tahun} ${o.years}`,
       !hideText && value.keterangan,
     ].filter(Boolean);
-    return <span className="whitespace-pre-line text-secondary">{parts.join(" · ") || "—"}</span>;
+    return <span className="whitespace-pre-line text-secondary">{parts.join(" · ") || "-"}</span>;
   }
 
   if (def.tipe === "ya_tidak") {
     return (
       <div className="space-y-1.5">
         <Select id={id} aria-label={name} value={value.ya_tidak} onChange={(e) => onChange({ ya_tidak: e.target.value })} className="h-9">
-          <option value="">—</option>
+          <option value="">-</option>
           <option value="1">{t.portal.form.yes}</option>
           <option value="0">{t.portal.form.no}</option>
         </Select>
         {/* Kendaraan Operasional: jenis kendaraan / plafon */}
-        {hasText && <Input aria-label={`${name} — ${o.vehicleType}`} placeholder={o.vehicleType} maxLength={1000} value={value.keterangan} onChange={(e) => onChange({ keterangan: e.target.value })} className="h-9" />}
+        {hasText && <Input aria-label={`${name}: ${o.vehicleType}`} placeholder={o.vehicleType} maxLength={1000} value={value.keterangan} onChange={(e) => onChange({ keterangan: e.target.value })} className="h-9" />}
         {/* Car Ownership Program: plafon dan tenor */}
-        {def.kolom.includes("jumlah") && <MoneyInput aria-label={`${name} — ${o.plafon}`} placeholder={o.plafon} value={value.jumlah} onValueChange={(v) => onChange({ jumlah: v })} compact className="w-full" />}
+        {def.kolom.includes("jumlah") && <MoneyInput aria-label={`${name}: ${o.plafon}`} placeholder={o.plafon} value={value.jumlah} onValueChange={(v) => onChange({ jumlah: v })} compact className="w-full" />}
         {def.kolom.includes("tenor_tahun") && (
           <div className="flex items-center gap-2">
-            <Input aria-label={`${name} — ${o.tenor}`} placeholder={o.tenor} inputMode="numeric" maxLength={2} value={value.tenor_tahun} onChange={(e) => onChange({ tenor_tahun: e.target.value.replace(/\D/g, "") })} className="h-9 w-20" />
+            <Input aria-label={`${name}: ${o.tenor}`} placeholder={o.tenor} inputMode="numeric" maxLength={2} value={value.tenor_tahun} onChange={(e) => onChange({ tenor_tahun: e.target.value.replace(/\D/g, "") })} className="h-9 w-20" />
             <span className="text-muted">{o.years}</span>
           </div>
         )}
@@ -487,15 +483,15 @@ function CellInput({ def, name, value, onChange, editable, id, hideText, basisIn
       <div className="flex gap-1.5">
         {/* lebar dikunci di wrapper: `control` bawaan Select sudah w-full dan cn() tidak menyelesaikan bentrokan class */}
         <div className="w-[116px] shrink-0">
-          <Select aria-label={`${name} — nett/gross`} value={value.basis} onChange={(e) => onChange({ basis: e.target.value })} aria-invalid={basisInvalid || undefined} className={cn("h-9", !value.basis && value.jumlah && "border-danger")}>
-            <option value="">—</option>
+          <Select aria-label={`${name}: nett/gross`} value={value.basis} onChange={(e) => onChange({ basis: e.target.value })} aria-invalid={basisInvalid || undefined} className={cn("h-9", !value.basis && value.jumlah && "border-danger")}>
+            <option value="">-</option>
             <option value="nett">{o.basis.nett}</option>
             <option value="gross">{o.basis.gross}</option>
           </Select>
         </div>
         <MoneyInput id={id} aria-label={name} placeholder="0" value={value.jumlah} onValueChange={(v) => onChange({ jumlah: v })} compact className="min-w-0 flex-1" />
       </div>
-      {hasText && <Input aria-label={`${name} — ${o.otherDescription}`} placeholder={o.otherDescription} maxLength={1000} value={value.keterangan} onChange={(e) => onChange({ keterangan: e.target.value })} className="h-9" />}
+      {hasText && <Input aria-label={`${name}: ${o.otherDescription}`} placeholder={o.otherDescription} maxLength={1000} value={value.keterangan} onChange={(e) => onChange({ keterangan: e.target.value })} className="h-9" />}
     </div>
   );
 }

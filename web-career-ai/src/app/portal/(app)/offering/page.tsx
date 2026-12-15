@@ -23,7 +23,7 @@ export default async function OfferingPage() {
 
   if (!offering || !letter?.letter_uploaded_at) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
         <PageHeader title={o.title} />
         <Panel>
@@ -37,7 +37,7 @@ export default async function OfferingPage() {
   const canSign = open && letter.signed_status !== "approved";
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={o.title} description={offering.status !== "open" ? o.statusClosed : undefined} />
 

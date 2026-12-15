@@ -16,7 +16,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const online = interview.mode === "online";
   const ics = buildIcs({
     uid: `interview-${interview.id}`,
-    title: `${t.portal.overview.interview} — ${job} · First Resources`,
+    title: `${t.portal.overview.interview}: ${job} · First Resources`,
     description: [job, me.lowongan?.lokasi?.nama].filter(Boolean).join(" · "),
     schedule: { start, end, mode: online ? "ONLINE" : "ONSITE", location: (online ? interview.link : interview.lokasi) ?? "" },
   });

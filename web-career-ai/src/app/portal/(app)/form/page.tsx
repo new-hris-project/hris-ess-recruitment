@@ -22,7 +22,7 @@ export default async function ApplicationFormPage() {
 
   if (!form) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
         <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
         <PageHeader eyebrow={fm.eyebrow} title={fm.title} />
         <Panel>
@@ -49,7 +49,8 @@ export default async function ApplicationFormPage() {
   const description = sentAt ? (form.status === "confirmed" ? fm.confirmedIntro(sentAt) : fm.submittedIntro(sentAt)) : over ? fm.processOver : fm.intro;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
+      <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader eyebrow={fm.eyebrow} title={fm.title} description={description} />
       {form.status === "rejected" && !over && (
         <div role="status" className="rounded-md border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger-dark">

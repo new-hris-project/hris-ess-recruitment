@@ -38,7 +38,7 @@ export default async function NotificationsPage() {
   const unread = items.filter((n) => n.at > seenAt).length;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={nt.title} description={nt.subtitle} />
       <Panel>
         <PanelHeader

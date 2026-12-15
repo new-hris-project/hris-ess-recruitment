@@ -192,11 +192,15 @@ export function DocumentUpload({
     editable &&
     !pending &&
     read.state !== "reading" &&
-    (file
-      ? missing.length === 0
-      : fields.length > 0 && doc.has_file && dirty && missing.length === 0);
+    // isian wajib yang kosong tidak mematikan tombol: saat diklik, isian itu ditandai (sebelumnya tombol abu-abu tanpa penjelasan)
+    (file ? true : fields.length > 0 && doc.has_file && dirty);
 
-  const submit = () =>
+  const submit = () => {
+    if (missing.length) {
+      setErrors(Object.fromEntries(missing.map((k) => [k, t.portal.form.requiredField])));
+      setError(t.portal.form.requiredBeforeSave(missing.map((k) => d.fields[k] ?? k).join(", ")));
+      return;
+    }
     start(async () => {
       const data = Object.fromEntries(
         fields.map((f) => [f.key, values[f.key] ?? ""]),
@@ -223,6 +227,7 @@ export function DocumentUpload({
         setError(res?.error);
       }
     });
+  };
 
   const control = (f: DocField) => {
     const id = `doc-${doc.id}-${f.key}`;

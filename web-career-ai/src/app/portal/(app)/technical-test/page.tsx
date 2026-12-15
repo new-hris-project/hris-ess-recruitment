@@ -21,7 +21,7 @@ export default async function TechnicalTestPage() {
   const inProcess = me.status_rekrutmen === "in_process";
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={tt.title} description={tt.intro} />
       {tests.length === 0 ? (

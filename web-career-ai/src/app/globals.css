@@ -90,6 +90,11 @@
     outline: 2px solid var(--color-teal-700);
     outline-offset: 2px;
   }
+  /* ikon kalender bawaan browser: disamakan dengan warna ikon isian lain */
+  input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.55;
+  }
 }
 
 @layer components {

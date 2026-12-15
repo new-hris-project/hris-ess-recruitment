@@ -93,7 +93,7 @@ export default async function DocumentsPage() {
   const inProcess = me.status_rekrutmen === "in_process";
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={d.title} description={d.intro} />
       {requests.length === 0 ? (

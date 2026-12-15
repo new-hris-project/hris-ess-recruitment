@@ -94,7 +94,7 @@ export function ApplyForm({ jobId, provinces, sources }: { jobId: string; provin
           <Field label={fl.lastName} htmlFor="lastName" optional error={errors.lastName?.message}>
             <Input id="lastName" autoComplete="family-name" {...register("lastName")} />
           </Field>
-          <Field label={fl.email} htmlFor="email" error={errors.email?.message} hint={a.emailHint} className="sm:col-span-2">
+          <Field label={fl.email} htmlFor="email" error={errors.email?.message} hint={a.emailHint} className="sm:col-span-2 lg:col-span-1">
             <Input id="email" type="email" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
           </Field>
           <Field label={fl.phone} htmlFor="phone" error={errors.phone?.message}>
@@ -103,7 +103,7 @@ export function ApplyForm({ jobId, provinces, sources }: { jobId: string; provin
           <Field label={fl.birthDate} htmlFor="birthDate" error={errors.birthDate?.message}>
             <Input id="birthDate" type="date" autoComplete="bday" aria-invalid={!!errors.birthDate} {...register("birthDate")} />
           </Field>
-          <Field label={fl.domicile} htmlFor="domicile" error={errors.domicile?.message} className="sm:col-span-2">
+          <Field label={fl.domicile} htmlFor="domicile" error={errors.domicile?.message} className="sm:col-span-2 lg:col-span-1">
             <ComboSelect
               id="domicile"
               options={provinces}
@@ -163,7 +163,7 @@ export function ApplyForm({ jobId, provinces, sources }: { jobId: string; provin
             optional={fresh}
             error={errors.positionExperience?.message}
             hint={fl.positionHint}
-            className="sm:col-span-2"
+            className="sm:col-span-2 lg:col-span-1"
           >
             {/* kode dari GET /posisi; tidak ada di daftar → "Pakai “…”" menyimpan teks yang diketik (posisi_pengalaman) */}
             <SearchSelect
@@ -186,7 +186,7 @@ export function ApplyForm({ jobId, provinces, sources }: { jobId: string; provin
             optional={fresh}
             error={errors.lastCompany?.message}
             hint={fl.lastCompanyHint}
-            className="sm:col-span-2"
+            className="sm:col-span-2 lg:col-span-1"
           >
             <Input id="lastCompany" aria-invalid={!!errors.lastCompany} {...register("lastCompany")} />
           </Field>
@@ -218,13 +218,10 @@ export function ApplyForm({ jobId, provinces, sources }: { jobId: string; provin
       </CheckboxCard>
 
       <FormError message={serverError} />
-      <div className="space-y-3">
-        <Button type="submit" variant="accent" size="lg" className="w-full" disabled={pending}>
-          {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {pending ? a.submitting : a.submit}
-        </Button>
-        <p className="text-center text-[12.5px] text-muted">{a.footnote}</p>
-      </div>
+      <Button type="submit" variant="accent" size="lg" className="w-full lg:w-auto lg:min-w-72" disabled={pending}>
+        {pending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+        {pending ? a.submitting : a.submit}
+      </Button>
     </form>
   );
 }
