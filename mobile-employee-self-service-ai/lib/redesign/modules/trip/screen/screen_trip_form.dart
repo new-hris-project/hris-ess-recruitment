@@ -1551,9 +1551,9 @@ class ScreenTripDinasDetail extends StatelessWidget {
     await c.run(() => c.api.updatePassenger({'id': p.id, 'passport_number': result.$1, 'passport_expiry': result.$2}));
   }
 
-  Future<void> _reschedule(ControllerTripDinasDetail c, {required bool hotel, required int id, required int? idRound, DateTime? first, DateTime? second, TimeOfDay? time, bool hasReturn = false, String? Function(DateTime at)? clash, DateTime? firstDay, DateTime? lastDay}) async {
+  Future<void> _reschedule(ControllerTripDinasDetail c, {required bool hotel, bool rental = false, required int id, required int? idRound, DateTime? first, DateTime? second, TimeOfDay? time, bool hasReturn = false, String? Function(DateTime at)? clash, DateTime? firstDay, DateTime? lastDay}) async {
     if (idRound == null) return;
-    final r = await EssBottomSheet.show<TripReschedule>(title: 'Reschedule', showClose: false, scrollable: true, child: TripRescheduleForm(hotel: hotel, hasReturn: hasReturn, first: first, second: second, time: time, clash: clash, firstDay: firstDay, lastDay: lastDay));
+    final r = await EssBottomSheet.show<TripReschedule>(title: 'Reschedule', showClose: false, scrollable: true, child: TripRescheduleForm(hotel: hotel, rental: rental, hasReturn: hasReturn, first: first, second: second, time: time, clash: clash, firstDay: firstDay, lastDay: lastDay));
     if (r == null) return;
     final day = DateFormat('yyyy-MM-dd');
     String at(DateTime d, TimeOfDay t) => '${day.format(d)} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
@@ -1563,10 +1563,10 @@ class ScreenTripDinasDetail extends StatelessWidget {
       'reason': r.reason,
       if (hotel) ...{'check_in': day.format(r.first), 'check_out': day.format(r.second!)} else ...{
         'departure_at': at(r.first, r.time!),
-        if (r.second != null) 'return_at': at(r.second!, r.time!),
+        if (r.second != null) 'return_at': at(r.second!, r.secondTime ?? r.time!),
       },
     };
-    await c.run(() => c.api.requestReschedule(hotel: hotel, body: body), failure: 'Failed to request the reschedule'.tr, success: (hotel ? 'Reschedule requested. Your booking stays valid for now.' : 'Reschedule requested. Your ticket stays valid for now.').tr);
+    await c.run(() => c.api.requestReschedule(hotel: hotel, body: body), failure: 'Failed to request the reschedule'.tr, success: (hotel ? 'Reschedule requested. Your booking stays valid for now.' : rental ? 'Reschedule requested. Your rental car stays valid for now.' : 'Reschedule requested. Your ticket stays valid for now.').tr);
   }
 
   /// Tombol di bawah satu transport / hotel (canvas TripTabItinerary).
@@ -1587,7 +1587,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
   }
 
   /// Catatan di bawah satu transport / hotel: siapa yang memegang langkah berikutnya.
-  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason, String? rescheduleUnavailableReason}) {
+  /// [rental]: sewa mobil tidak melalui booking dan persetujuan penawaran; OM langsung issue (UAT OM, 2026-12-15).
+  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, bool rental = false, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason, String? rescheduleUnavailableReason}) {
     final booked = isBookedRow(status);
     // Jawaban atas penawaran OM menggantikan baris "Booked." (canvas TripCaseItemMore). Selama perubahan menunggu, tidak relevan.
     final answer = changePending ? null : bookingConfirmationLabel(status, confirmation);
@@ -1595,15 +1596,17 @@ class ScreenTripDinasDetail extends StatelessWidget {
     TripNote wait(String text) => (text: text, wait: true);
     return [
       if (status == 'Pending' && !changePending)
-        info(_waitingLeader(t) ? 'Requested. Waiting for @value to approve.'.trWith({'value': t.approverName ?? 'your leader'.tr}) : 'Waiting for OM to book.'.tr),
+        info(_waitingLeader(t) ? 'Requested. Waiting for @value to approve.'.trWith({'value': t.approverName ?? 'your leader'.tr}) : (rental ? 'Waiting for Office Management to issue the rental car.' : 'Waiting for OM to book.').tr),
       if (changePending) wait('Your change is waiting for approval.'.tr),
       if (answer != null)
         info(confirmation == 'confirmed' && !changePending && reschedule == null ? (hotel ? 'Accepted. Waiting for Office Management to confirm the hotel.'.tr : 'Accepted. Waiting for Office Management to issue the ticket.'.tr) : (answer.endsWith('.') ? answer : '$answer.'))
+      else if (booked && rental)
+        info('Waiting for Office Management to issue the rental car.'.tr)
       else if (booked)
         info(hotel ? 'Booked. Office Management has booked the hotel.'.tr : 'Booked. Office Management has booked the ticket.'.tr),
       // Penawaran baru sesudah ditolak / booking ulang: alasan OM (event offer / rebooked di riwayat booking).
       if (booked && !changePending && !needsNewOffer(status, confirmation) && (offerReason ?? '').isNotEmpty) info('New offer from Office Management. Reason: @reason'.trWith({'reason': offerReason!})),
-      if (reschedule != null) wait('@label Your booking or ticket stays valid until then.'.trWith({'label': reschedule.label})),
+      if (reschedule != null) wait('@label Your booking or ticket stays valid until then.'.trWith({'label': rental && reschedule.status == 'issuing' ? 'Office Management is issuing the rental car for the new schedule.'.tr : reschedule.label})),
       // Reschedule item ini ditolak atasan: catatan di kartu itu sendiri, bukan hanya badge trip.
       if (reschedule == null && rescheduleRejected)
         info(_withReason((hotel ? 'Reschedule rejected by your leader. This booking stays valid and cannot be rescheduled again.' : 'Reschedule rejected by your leader. This ticket stays valid and cannot be rescheduled again.').tr, rescheduleRejectedReason)),
@@ -1700,7 +1703,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
             onRefund: () => c.requestRefund(hotel: false, id: x.id, idRound: x.idRound, name: name, issued: isIssuedStatus(x.status)),
             onReschedule: () {
               final back = DateTime.tryParse(x.returnAt ?? '');
-              _reschedule(c, hotel: false, id: x.id, idRound: x.idRound, first: depart, second: back, time: depart == null ? null : TimeOfDay.fromDateTime(depart), hasReturn: back != null, clash: x.isExtra ? null : (at) => t.ticketClash(leg.seq, at, x.passengerIds, exceptRow: x.id), firstDay: DateTime.tryParse(leg.departureDate), lastDay: t.windowEnd(leg));
+              _reschedule(c, hotel: false, rental: rental, id: x.id, idRound: x.idRound, first: depart, second: back, time: depart == null ? null : TimeOfDay.fromDateTime(depart), hasReturn: back != null, clash: x.isExtra ? null : (at) => t.ticketClash(leg.seq, at, x.passengerIds, exceptRow: x.id), firstDay: DateTime.tryParse(leg.departureDate), lastDay: t.windowEnd(leg));
             },
           );
     // Penumpang: nama, nomor tiket, file tiket, harga. Agen dan file booking sekali untuk semua.
@@ -1711,9 +1714,10 @@ class ScreenTripDinasDetail extends StatelessWidget {
     List<Widget> person(DinasRowPassenger p) => [
           TripKv(label: 'Passenger'.tr, value: p.name),
           if (people.length == 1) ...shared,
-          if ((p.number ?? '').isNotEmpty) TripKv(label: 'Ticket no.'.tr, value: p.number!),
-          ..._fileRows(c, 'Issued Ticket'.tr, [for (final f in p.ticketFiles) f.path], (i) => '${'Issued Ticket'.tr} ${i + 1}'),
-          if (p.ticketFiles.isEmpty && !pending) TripKv(label: 'Issued Ticket'.tr, value: 'Not issued yet'.tr, muted: true),
+          if ((p.number ?? '').isNotEmpty) TripKv(label: (rental ? 'Rental no.' : 'Ticket no.').tr, value: p.number!),
+          ..._fileRows(c, (rental ? 'Rental file' : 'Issued Ticket').tr, [for (final f in p.ticketFiles) f.path], (i) => '${(rental ? 'Rental file' : 'Issued Ticket').tr} ${i + 1}'),
+          // Sewa mobil boleh terbit tanpa file.
+          if (p.ticketFiles.isEmpty && !pending && !rental) TripKv(label: 'Issued Ticket'.tr, value: 'Not issued yet'.tr, muted: true),
           if (p.price != null) TripKv(label: 'Amount'.tr, value: Format.rupiah(p.price)),
           if ((p.rescheduleFee ?? 0) > 0) TripKv(label: 'Reschedule fee'.tr, value: Format.rupiah(p.rescheduleFee)),
         ];
@@ -1761,7 +1765,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: x.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: false, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason, rescheduleUnavailableReason: x.rescheduleUnavailableReason),
+          : _itemNotes(t, hotel: false, rental: rental, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason, rescheduleUnavailableReason: x.rescheduleUnavailableReason),
       actions: actions,
     );
   }
