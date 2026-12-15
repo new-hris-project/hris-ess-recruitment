@@ -65,6 +65,7 @@ enum CandidateAction: string
 	case DocumentUploaded = 'document_uploaded';
 	case DocumentApproved = 'document_approved';
 	case DocumentRejected = 'document_rejected';
+	case DocumentDataCorrected = 'document_data_corrected'; // HR corrected the typed KTP / KK data of an approved document
 	case DocumentRequestFailed = 'document_request_failed';
 	case DocumentRequestCancelled = 'document_request_cancelled';
 

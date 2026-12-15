@@ -44,7 +44,7 @@ class HrisPreview
 	];
 
 	/**
-	 * @return array{sections: array, names: array, missing: string[], dilewati: array, hris_check: array}
+	 * @return array{sections: array, names: array, typed: array, missing: string[], dilewati: array, hris_check: array}
 	 */
 	public static function build(TrnOnboardingModel $onboarding, string $token): array
 	{
@@ -63,7 +63,15 @@ class HrisPreview
 		}
 		unset($check['errors']);
 
-		return ['sections' => $sections, 'names' => self::names($payload), 'missing' => $missing, 'dilewati' => $dilewati, 'hris_check' => $check];
+		// typed under "Others" (no master code): HRIS refuses it until HR picks the code in the candidate profile
+		$detail = $onboarding->candidate?->detail;
+		$typed = [];
+		foreach (['kode_institusi' => 'kode_institusi_pendidikan', 'kode_jurusan_pendidikan' => 'kode_jurusan_pendidikan', 'kode_kota' => 'tempat_lahir'] as $field => $column) {
+			$text = $detail?->{\App\Http\Requests\CandidateDetailRequest::OTHERS[$column]};
+			if (blank($detail?->{$column}) && filled($text)) $typed[$field] = $text;
+		}
+
+		return ['sections' => $sections, 'names' => self::names($payload), 'typed' => $typed, 'missing' => $missing, 'dilewati' => $dilewati, 'hris_check' => $check];
 	}
 
 	/**

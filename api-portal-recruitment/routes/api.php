@@ -410,6 +410,7 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 			Route::post('fail', [DocumentAdministrationController::class, 'fail']);
 			Route::post('documents/{item}/upload', [DocumentAdministrationController::class, 'upload']);
 			Route::post('documents/{item}/approve', [DocumentAdministrationController::class, 'approve']);
+			Route::put('documents/{item}/data', [DocumentAdministrationController::class, 'correctData'])->whereNumber('item');
 			Route::post('documents/{item}/reject', [DocumentAdministrationController::class, 'reject']);
 			Route::get('documents/{item}/file', [DocumentAdministrationController::class, 'file']);
 		});
@@ -457,6 +458,7 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 			Route::post('calculate', [CnbProposalController::class, 'calculate'])->middleware($key('calculate'));
 			Route::post('generate', [CnbProposalController::class, 'generate'])->middleware($key('create'));
 			Route::put('penempatan', [CnbProposalController::class, 'savePlacement'])->middleware($key('create'));
+			Route::get('cek-penempatan', [CnbProposalController::class, 'checkPlacement'])->middleware($key('create'));
 			Route::get('koreksi', [CnbProposalController::class, 'koreksi'])->middleware($key('view'));
 			Route::put('koreksi', [CnbProposalController::class, 'saveKoreksi'])->middleware($key('create'));
 			Route::delete('koreksi/{id}', [CnbProposalController::class, 'deleteKoreksi'])->whereNumber('id')->middleware($key('create'));

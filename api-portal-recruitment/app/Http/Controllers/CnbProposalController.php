@@ -20,6 +20,7 @@ use App\Models\TrnOfferingProposalModel;
 use App\Support\CandidateHistory;
 use App\Support\CnbProposalCalculator;
 use App\Support\CnbFormDefinition;
+use App\Support\CnbPlacementCheck;
 use App\Support\CnbProposalGenerator;
 use App\Support\CnbProposalSheet;
 use App\Support\OfferingLetter;
@@ -362,6 +363,32 @@ class CnbProposalController extends BaseController
 		return $this->jsonTrue(['data' => $header, 'message' => 'Saved.']);
 	}
 
+	/**
+	 * GET /cek-penempatan — the HRIS settings the saved placement still misses: {ran, message, problems: [{kode, bagian, pesan, menu}]}.
+	 * Shown as a warning on the offering page; Send to VP HR refuses the same list.
+	 */
+	public function checkPlacement(Request $request, TrnCandidateModel $candidate)
+	{
+		if (!CnbPlacementCheck::ready($candidate)) return $this->jsonTrue(['data' => ['ran' => false, 'message' => null, 'problems' => []]]);
+
+		return $this->jsonTrue(['data' => CnbPlacementCheck::run($candidate, CnbProposalSheet::header($candidate->kode)['tanggal_berlaku'] ?? null, (string) $request->bearerToken())]);
+	}
+
+	/**
+	 * 422 while the placement cannot become an HRIS New Employee (the user, 15-12-2026): after the candidate agrees the numbers are
+	 * locked, so a missing setting is fixed before VP HR sees the proposal. 502 when HRIS cannot be asked.
+	 */
+	private function placementGate(Request $request, TrnCandidateModel $candidate, TrnCnbProposalModel $proposal)
+	{
+		$check = CnbPlacementCheck::run($candidate, $proposal->tanggal_berlaku?->format('Y-m-d'), (string) $request->bearerToken());
+		if (!$check['ran']) return $this->jsonFalse('Belum bisa dikirim ke VP HR: kelengkapan setting di HRIS tidak bisa dicek. ' . $check['message'], 502);
+		if (!$check['problems']) return null;
+		$lines = array_map(fn(array $p): string => $p['pesan'] . (filled($p['menu'] ?? null) ? " Atur di {$p['menu']}." : ''), $check['problems']);
+
+		return $this->jsonFalse(['message' => 'Belum bisa dikirim ke VP HR, setting HRIS belum lengkap: ' . implode(' ', $lines),
+			'data' => ['reason' => 'penempatan_belum_lengkap', 'problems' => $check['problems']]], 422);
+	}
+
 	/** POST / — save a new version (the next number). The inputs are kept even when the calculation is incomplete (`blocked_by`). */
 	public function store(CnbProposalRequest $request, TrnCandidateModel $candidate)
 	{
@@ -406,7 +433,8 @@ class CnbProposalController extends BaseController
 
 	/**
 	 * POST /{versi}/submit {catatan?} — send the latest version to VP HR. It must be the newest version, still a draft, calculated, and
-	 * valid (made with the inputs on the offering page as they are now); no other version may be waiting. The version is then locked.
+	 * valid (made with the inputs on the offering page as they are now), and HRIS must have every setting of its placement
+	 * (placementGate); no other version may be waiting. The version is then locked.
 	 */
 	public function submit(Request $request, TrnCandidateModel $candidate, int $versi)
 	{
@@ -426,6 +454,7 @@ class CnbProposalController extends BaseController
 		if ($changed) {
 			return $this->jsonFalse(['message' => "Version $versi was calculated with other inputs (" . CnbProposalSheet::changedText($changed) . '); edit it first.', 'data' => ['isian_berubah' => $changed]], 422);
 		}
+		if ($response = $this->placementGate($request, $candidate, $proposal)) return $response;
 
 		$nik = $this->nik($request);
 		DB::transaction(function () use ($proposal, $data, $nik) {

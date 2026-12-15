@@ -142,24 +142,32 @@ class PayrollRates
 	/**
 	 * The salary template options of a company (C&B Company Templates). A company with no template listed there (payroll has
 	 * not set it up, or the candidate has no company) gets every active template, like templateOfferedTo(): nothing is listed,
-	 * so nothing is ruled out.
+	 * so nothing is ruled out. A template that belongs to another company in HRIS is never an option (the user, 15-12-2026: HRIS
+	 * New Employee refuses it, after the candidate agreed).
 	 */
 	public static function companyTemplates(?string $kodePerusahaan): array
 	{
 		$mapped = [];
 		foreach ($kodePerusahaan ? self::companyRows($kodePerusahaan) : [] as $o) {
 			$t = HrisPayroll::find('salary-templates', $o['kode_template_gaji'] ?? null);
-			if ($t) $mapped[] = ['kode' => $t['kode'], 'nama' => $t['nama'], 'is_default' => HrisPayroll::yes($o['is_default'] ?? null)];
+			if ($t && self::templateOwnedFor($t, $kodePerusahaan)) $mapped[] = ['kode' => $t['kode'], 'nama' => $t['nama'], 'is_default' => HrisPayroll::yes($o['is_default'] ?? null)];
 		}
 		if ($mapped) {
 			usort($mapped, fn($a, $b) => [$b['is_default'], (string) $a['nama']] <=> [$a['is_default'], (string) $b['nama']]);
 
 			return $mapped;
 		}
-		$all = array_map(fn(array $t) => ['kode' => $t['kode'], 'nama' => $t['nama'], 'is_default' => false], array_values(HrisPayroll::active('salary-templates')));
+		$all = array_map(fn(array $t) => ['kode' => $t['kode'], 'nama' => $t['nama'], 'is_default' => false], array_values(array_filter(HrisPayroll::active('salary-templates'),
+			fn(array $t) => self::templateOwnedFor($t, $kodePerusahaan))));
 		usort($all, fn($a, $b) => strcmp((string) $a['nama'], (string) $b['nama']));
 
 		return $all;
+	}
+
+	/** Whether HRIS lets the company use the template: it belongs to no company, or to this one (no company picked yet: any). */
+	public static function templateOwnedFor(array $template, ?string $kodePerusahaan): bool
+	{
+		return !$kodePerusahaan || in_array((string) ($template['kode_perusahaan'] ?? ''), ['', $kodePerusahaan], true);
 	}
 
 	/**

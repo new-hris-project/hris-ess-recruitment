@@ -59,6 +59,15 @@ class DocumentData
 		],
 	];
 
+	/** The documents whose typed data HR may still correct after the approval, until the candidate is sent to HRIS (the user, 15-12-2026). */
+	public const CORRECTABLE = ['KTP', 'KK'];
+
+	/** Pure: the fields whose value changed, in the order of FIELDS. */
+	public static function changed(string $kodeDokumen, ?array $before, ?array $after): array
+	{
+		return array_values(array_filter(array_keys(self::FIELDS[$kodeDokumen] ?? []), fn($key) => (string) ($before[$key] ?? '') !== (string) ($after[$key] ?? '')));
+	}
+
 	public static function has(string $kodeDokumen): bool
 	{
 		return isset(self::FIELDS[$kodeDokumen]);

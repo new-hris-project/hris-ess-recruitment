@@ -28,7 +28,7 @@ class EnsureRecruiterOwnsTest extends TestCase
 	}
 
 	/** The caller holds $keys and is the recruiter of PTK1 only. */
-	private function guard(string $uri, array $parameters, array $keys = [], array $middleware = [], array $query = []): Response
+	private function guard(string $uri, array $parameters, array $keys = [], array $middleware = [], array $query = [], string $method = 'GET'): Response
 	{
 		// the key list is cached per NIK: without this, a second call in one test would reuse the first call's keys
 		Cache::flush();
@@ -36,9 +36,9 @@ class EnsureRecruiterOwnsTest extends TestCase
 		Http::swap(new HttpFactory());
 		Http::fake(['users.test/*' => Http::response(['success' => true, 'data' => ['keys' => $keys, 'tree' => []]])]);
 
-		$request = Request::create('/' . $uri, 'GET', $query, [], [], ['HTTP_AUTHORIZATION' => 'Bearer 7|token']);
+		$request = Request::create('/' . $uri, $method, $query, [], [], ['HTTP_AUTHORIZATION' => 'Bearer 7|token']);
 		$request->attributes->set('nik', '2024090001');
-		$route = new Route('GET', $uri, fn() => 'ok');
+		$route = new Route($method, $uri, fn() => 'ok');
 		if ($middleware) $route->middleware($middleware);
 		$route->bind($request);
 		foreach ($parameters as $name => $value) $route->setParameter($name, $value);
@@ -172,5 +172,18 @@ class EnsureRecruiterOwnsTest extends TestCase
 		};
 
 		$this->assertSame(403, (new EnsureRecruiterOwns($scope))->handle($request, fn() => response('passed'))->getStatusCode());
+	}
+
+	/** 2026-12-15: an editor of the personal data corrects the typed KTP / KK data, but does not review or upload the documents. */
+	public function test_a_personal_data_editor_corrects_document_data_only(): void
+	{
+		$record = ['documentAdministration' => (new \App\Models\TrnDocumentAdministrationModel())->setRelation('candidate', $this->candidate('PTK2'))];
+		$uri = 'document-administrations/{documentAdministration}/documents/{item}/';
+		$keys = ['hris_web.recruitment.recruitment_candidate_personal_data_center.edit'];
+
+		$this->assertSame(200, $this->guard($uri . 'data', $record, $keys, [], [], 'PUT')->getStatusCode());
+		$this->assertSame(403, $this->guard($uri . 'reject', $record, $keys, [], [], 'POST')->getStatusCode());
+		$this->assertSame(403, $this->guard($uri . 'upload', $record, $keys, [], [], 'POST')->getStatusCode());
+		$this->assertSame(403, $this->guard($uri . 'data', $record, [], [], [], 'PUT')->getStatusCode());
 	}
 }

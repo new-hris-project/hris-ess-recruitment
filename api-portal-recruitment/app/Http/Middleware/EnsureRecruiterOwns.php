@@ -160,12 +160,15 @@ class EnsureRecruiterOwns
 
 	/**
 	 * The Candidate Personal Data Center (recruitment_candidate_personal_data_center.edit, 2026-11-24): its editors read any candidate
-	 * and change its profile (the candidate row, detail, families, trainings, job experiences and references), not its process.
+	 * and change its profile (the candidate row, detail, families, trainings, job experiences and references, and the typed data of an approved KTP / KK), not its process.
 	 */
 	private function editsPersonalData(Request $request, string $feature): bool
 	{
 		if ($feature !== 'recruitment_process' || !$this->scope->editsPersonalData($request)) return false;
 		if ($request->isMethod('GET')) return true;
+
+		// the typed KTP / KK data of an approved document (2026-12-15); reviewing and uploading the documents stay the recruiter's
+		if (str_ends_with($request->route()->uri(), 'document-administrations/{documentAdministration}/documents/{item}/data')) return true;
 
 		return (bool) preg_match('#candidates/\{candidate\}(/detail|/(families|trainings|job-experiences|references)(/\{id\})?)?$#', $request->route()->uri());
 	}

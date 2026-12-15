@@ -162,6 +162,52 @@ class DocumentAdministrationController extends BaseController
 		return $this->jsonTrue(['data' => $this->fresh($documentAdministration), 'message' => 'Document rejected.']);
 	}
 
+	/**
+	 * PUT /document-administrations/{id}/documents/{item}/data {data} — HR corrects the typed data of an approved KTP or KK (a wrong
+	 * digit, or data that is missing) until the candidate is sent to HRIS, also once the request has passed. The file and its status
+	 * stay. The timeline names the fields, not the values (a KTP number does not belong in a note).
+	 */
+	public function correctData(Request $request, TrnDocumentAdministrationModel $documentAdministration, int $item)
+	{
+		$candidate = $documentAdministration->candidate;
+		if (!in_array($documentAdministration->status, [DocumentAdministrationStatus::Open, DocumentAdministrationStatus::Passed], true)) {
+			return $this->jsonFalse("A document request that is {$documentAdministration->status->value} can no longer change.", 409);
+		}
+		if (!$candidate->isInProcess()) return $this->jsonFalse("The documents of a candidate who is {$candidate->status_rekrutmen->value} can no longer change.", 409);
+
+		$document = $this->item($documentAdministration, $item);
+		$code = $document->kode_dokumen;
+		if (!in_array($code, DocumentData::CORRECTABLE, true)) return $this->jsonFalse('Only the data of the KTP and the Kartu Keluarga can be corrected here.', 400);
+		if ($document->status !== DocumentStatus::Approved) return $this->jsonFalse('Only the data of an approved document is corrected here. Review the document first.', 409);
+
+		[$data, $errors] = DocumentData::validate($code, DocumentData::fromRequest($request->input('data')), $candidate);
+		if ($errors) return $this->jsonFalse(['message' => 'Please check the data of this document.', 'data' => $errors], 400);
+
+		$nik = $this->nik($request);
+		$changed = DB::transaction(function () use ($documentAdministration, $document, $candidate, $code, $data, $nik) {
+			$before = $documentAdministration->items()->lockForUpdate()->findOrFail($document->id)->data;
+			$changed = DocumentData::changed($code, $before, $data);
+			if (!$changed) return [];
+			$document->update(['data' => $data, 'updated_by' => $nik]);
+
+			// a WNI's NPWP is the NIK on the KTP: it follows the corrected NIK
+			if ($code === 'KTP' && in_array('nik', $changed, true) && filled($before['nik'] ?? null)) {
+				$npwp = $documentAdministration->items()->where('kode_dokumen', 'NPWP')->lockForUpdate()->first();
+				if ($npwp && ($npwp->data['warga_negara'] ?? 'WNI') === 'WNI' && ($npwp->data['no_npwp'] ?? null) === $before['nik']) {
+					$npwp->update(['data' => [...$npwp->data, 'no_npwp' => $data['nik']], 'updated_by' => $nik]);
+				}
+			}
+			CandidateHistory::log($candidate, CandidateAction::DocumentDataCorrected, RecruitmentStep::DocumentAdministration, [
+				'reference' => $documentAdministration->id, 'quiet' => true,
+				'note' => ($document->dokumen?->nama ?? $code) . ': ' . implode(', ', $changed),
+			]);
+
+			return $changed;
+		});
+
+		return $this->jsonTrue(['data' => $this->fresh($documentAdministration), 'message' => $changed ? 'Document data corrected.' : 'Nothing changed.']);
+	}
+
 	/** GET /document-administrations/{id}/documents/{item}/file */
 	public function file(TrnDocumentAdministrationModel $documentAdministration, int $item)
 	{
