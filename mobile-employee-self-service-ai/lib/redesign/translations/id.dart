@@ -2107,6 +2107,7 @@ const Map<String, String> id = {
   'Not included': 'Tidak termasuk',
   'Breakfast wish': 'Permintaan sarapan',
   'GL no.': 'No. GL',
+  'Guarantee Letter': 'Guarantee Letter',
   'Booked on': 'Dipesan pada',
   'Check-in': 'Check-in',
   'Check-out': 'Check-out',

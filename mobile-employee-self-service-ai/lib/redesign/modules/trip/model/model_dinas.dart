@@ -660,6 +660,7 @@ class DinasHotelRow {
     required this.status,
     required this.passengers,
     this.hotelCode,
+    this.partner = false,
     this.otherHotel,
     this.idRound,
     this.offerVersion,
@@ -692,6 +693,9 @@ class DinasHotelRow {
   final int id;
   final String name;
   final String? hotelCode;
+
+  /// `hotel_kerja_sama`: hotel dari master. OM mengirim Guarantee Letter, tanpa konfirmasi pemohon; harga menyusul dari invoice.
+  final bool partner;
   final String? otherHotel;
   final int? idRound;
   final int? offerVersion;
@@ -751,6 +755,7 @@ class DinasHotelRow {
   factory DinasHotelRow.fromJson(Map<String, dynamic> j) => DinasHotelRow(
         id: asInt(j['id']) ?? 0,
         hotelCode: asString(j['kode_hotel']),
+        partner: _flag(j['hotel_kerja_sama']),
         otherHotel: asString(j['hotel_lainnya']),
         idRound: asInt(j['id_current_booking_round']),
         offerVersion: asInt(j['offer_version']),

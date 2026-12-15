@@ -1783,6 +1783,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
     final files = [for (final p in people) ...p.ticketFiles];
     final prices = [for (final p in people) if (p.price != null) p.price!];
     final fees = [for (final p in people) if ((p.rescheduleFee ?? 0) > 0) p.rescheduleFee!];
+    // Hotel kerja sama: Guarantee Letter dari OM. Hotel lain: voucher yang diunggah OM.
+    final fileLabel = h.partner ? 'Guarantee Letter'.tr : 'Voucher'.tr;
     final actions = h.canceled || closed
         ? const <TripItemAction>[]
         : _itemActions(
@@ -1811,10 +1813,10 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if (h.rooms.isEmpty && h.smokingRequested != null) TripKv(label: 'Room wish'.tr, value: h.smokingRequested! ? 'Smoking'.tr : 'Non-smoking'.tr),
       if (people.isNotEmpty) TripKv(label: people.length == 1 ? 'Guest'.tr : 'Guests'.tr, value: people.map((p) => p.name).join(', ')),
       if ((h.travelAgent ?? '').isNotEmpty) TripKv(label: 'Travel agent'.tr, value: h.travelAgent!),
-      ..._fileRows(c, 'Booking'.tr, [for (final f in DinasFile.latest(h.bookingFiles)) f.path], (i) => 'Booking @value'.trWith({'value': '${i + 1}'})),
+      ..._fileRows(c, fileLabel, [for (final f in DinasFile.latest(h.bookingFiles)) f.path], (i) => '$fileLabel ${i + 1}'),
       if (numbers.isNotEmpty) TripKv(label: 'Booking no.'.tr, value: numbers.join(', ')),
       ..._fileRows(c, 'Issued booking'.tr, [for (final f in files) f.path], (i) => '${'Issued booking'.tr} ${i + 1}'),
-      if (files.isEmpty && !pending) TripKv(label: 'Issued booking'.tr, value: 'Not issued yet'.tr, muted: true),
+      if (files.isEmpty && !pending && !h.partner) TripKv(label: 'Issued booking'.tr, value: 'Not issued yet'.tr, muted: true),
       if (prices.isNotEmpty) TripKv(label: 'Amount'.tr, value: Format.rupiah(prices.fold<num>(0, (a, b) => a + b))),
       if (fees.isNotEmpty) TripKv(label: 'Reschedule fee'.tr, value: Format.rupiah(fees.fold<num>(0, (a, b) => a + b))),
     ];
@@ -1829,7 +1831,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
         if ((r?.checkIn ?? '').isNotEmpty) TripKv(label: 'New dates'.tr, value: '${_date(r!.checkIn)} – ${_date(r.checkOut)}'),
         if ((r?.bookingFile ?? '').isNotEmpty) _openRow(c, 'New booking'.tr, r!.bookingFile!),
         if ((r?.fee ?? 0) > 0) TripKv(label: 'Reschedule fee'.tr, value: _feeText(r!.fee!, people.length)),
-        if ((h.glNumber ?? '').isNotEmpty) TripKv(label: 'GL no.'.tr, value: h.glNumber!),
+        if (h.partner && (h.glNumber ?? '').isNotEmpty) TripKv(label: 'GL no.'.tr, value: h.glNumber!),
         if ((h.orderDate ?? '').isNotEmpty) TripKv(label: 'Booked on'.tr, value: _date(h.orderDate)),
         if (c.tab.value == 3 && (h.note ?? '').trim().isNotEmpty) TripKv(label: 'Notes'.tr, value: h.note!.trim()),
         if (h.canceled) ..._refundRows(c, h.refund, people),
