@@ -1711,14 +1711,19 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if ((x.travelAgent ?? '').isNotEmpty) TripKv(label: 'Travel agent'.tr, value: x.travelAgent!),
       ..._fileRows(c, 'Booking'.tr, [for (final f in DinasFile.latest(x.bookingFiles)) f.path], (i) => 'Booking @value'.trWith({'value': '${i + 1}'})),
     ];
+    // Sewa mobil yang sudah terbit: satu mobil untuk semua tampil sekali di kartu; mobil berbeda tampil di tiap penumpang.
+    final oneCar = DinasRentalInfo.sameFor(people);
+    List<Widget> rentalRows(DinasRowPassenger p) => [for (final (label, value) in p.rental?.rows ?? const <(String, String)>[]) TripKv(label: label.tr, value: value)];
     List<Widget> person(DinasRowPassenger p) => [
           TripKv(label: 'Passenger'.tr, value: p.name),
           if (people.length == 1) ...shared,
+          if (!oneCar) ...rentalRows(p),
           if ((p.number ?? '').isNotEmpty) TripKv(label: (rental ? 'Rental no.' : 'Ticket no.').tr, value: p.number!),
           ..._fileRows(c, (rental ? 'Rental file' : 'Issued Ticket').tr, [for (final f in p.ticketFiles) f.path], (i) => '${(rental ? 'Rental file' : 'Issued Ticket').tr} ${i + 1}'),
           // Sewa mobil boleh terbit tanpa file.
           if (p.ticketFiles.isEmpty && !pending && !rental) TripKv(label: 'Issued Ticket'.tr, value: 'Not issued yet'.tr, muted: true),
           if (p.price != null) TripKv(label: 'Amount'.tr, value: Format.rupiah(p.price)),
+          if ((p.rental?.additionalPrice ?? 0) > 0) TripKv(label: 'Additional price'.tr, value: Format.rupiah(p.rental!.additionalPrice)),
           if ((p.rescheduleFee ?? 0) > 0) TripKv(label: 'Reschedule fee'.tr, value: Format.rupiah(p.rescheduleFee)),
         ];
     final more = <Widget>[
@@ -1747,6 +1752,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
         if (rental) ...[
           TripKv(label: 'Pickup'.tr, value: '${x.from} · ${_dateTime(x.departureAt)}'),
           TripKv(label: 'Dropoff'.tr, value: (x.returnAt ?? '').isEmpty ? x.to : '${x.to} · ${_dateTime(x.returnAt)}'),
+          if (!x.canceled && oneCar) ...rentalRows(people.first),
         ] else if (!split && (x.returnAt ?? '').isNotEmpty)
           TripKv(label: 'Return'.tr, value: _dateTime(x.returnAt)),
         if (!back && (r?.departureAt ?? '').isNotEmpty) TripKv(label: rental ? 'New pickup'.tr : 'New depart'.tr, value: _dateTime(r!.departureAt)),

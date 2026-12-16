@@ -395,7 +395,10 @@ class DinasFile {
 
 /// Satu penumpang pada satu baris transport / hotel: nomor tiket / booking, harga, file.
 class DinasRowPassenger {
-  const DinasRowPassenger({required this.name, this.passengerId, this.number, this.price, this.filePath, this.ticketFiles = const [], this.issued = false, this.removed = false, this.refundFee, this.refundAmount, this.rescheduleFee});
+  const DinasRowPassenger({required this.name, this.passengerId, this.number, this.price, this.filePath, this.ticketFiles = const [], this.issued = false, this.removed = false, this.refundFee, this.refundAmount, this.rescheduleFee, this.rental});
+
+  /// Mobil dan driver dari OM saat Issue; null untuk transport lain dan sewa mobil yang belum terbit.
+  final DinasRentalInfo? rental;
 
   /// Biaya refund dari supplier dan uang yang kembali ke perusahaan (harga - biaya), diisi OM saat refund selesai.
   final num? refundFee;
@@ -428,7 +431,52 @@ class DinasRowPassenger {
         refundFee: asNum(j['biaya_refund']),
         refundAmount: asNum(j['harga_refund']),
         rescheduleFee: asNum(j['biaya_reschedule']),
+        rental: DinasRentalInfo.fromJson(j),
       );
+}
+
+/// Data sewa mobil yang diisi OM di form Issue Rental Car (`rental_*`, `harga_tambahan`; 2026-12-16).
+class DinasRentalInfo {
+  const DinasRentalInfo({this.carType, this.plate, this.driver, this.driverPhone, this.email, this.note, this.additionalPrice});
+
+  final String? carType;
+  final String? plate;
+  final String? driver;
+  final String? driverPhone;
+  final String? email;
+  final String? note;
+  final num? additionalPrice;
+
+  /// Null kalau server tidak mengirim atau OM belum mengisi apa pun.
+  static DinasRentalInfo? fromJson(Map<String, dynamic> j) {
+    String? text(String key) {
+      final value = (asString(j[key]) ?? '').trim();
+      return value.isEmpty ? null : value;
+    }
+
+    final info = DinasRentalInfo(
+      carType: text('rental_tipe_mobil'),
+      plate: text('rental_plat_nomor'),
+      driver: text('rental_nama_driver'),
+      driverPhone: text('rental_hp_driver'),
+      email: text('rental_email'),
+      note: text('rental_catatan'),
+      additionalPrice: asNum(j['harga_tambahan']),
+    );
+    return info.rows.isEmpty && info.additionalPrice == null ? null : info;
+  }
+
+  /// Semua penumpang sudah punya data mobil yang sama persis.
+  static bool sameFor(List<DinasRowPassenger> people) {
+    final cars = {for (final p in people) p.rental?.rows.join('|') ?? ''};
+    return cars.length == 1 && cars.single.isNotEmpty;
+  }
+
+  /// Label (kunci terjemahan) dan nilai yang terisi, urut seperti di form OM.
+  List<(String, String)> get rows => [
+        for (final (label, value) in [('Car type', carType), ('Car plate no.', plate), ('Driver', driver), ('Driver phone', driverPhone), ('Rental email', email), ('Rental notes', note)])
+          if (value != null) (label, value),
+      ];
 }
 
 /// `completed_booking_cancellation`: refund / pembatalan ke supplier yang sudah diselesaikan OM.
