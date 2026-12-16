@@ -50,6 +50,19 @@ class DinasPartnerHotelTest extends DinasDatabaseTestCase
         $this->assertFalse(DinasBookingService::partner_hotel($typed));
     }
 
+    public function test_the_gl_number_has_the_company_and_the_month_of_the_request(): void
+    {
+        $trip = (new \App\Models\TrnDinasNewModel())->forceFill(['kode_perusahaan' => 'J05', 'created_at' => '2026-12-31 23:30:00']);
+        Carbon::setTestNow('2027-01-02 08:00:00');
+        try {
+            $this->assertSame('22/J05-OM/XII/2026', DinasBookingService::gl_number('22', $trip));
+            $trip->created_at = '2027-04-01 00:00:00';
+            $this->assertSame('23/J05-OM/IV/2027', DinasBookingService::gl_number('23', $trip));
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_the_letter_books_and_issues_without_confirmation_or_price(): void
     {
         [$hotel, $link] = $this->hotel();
