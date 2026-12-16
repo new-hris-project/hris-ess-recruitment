@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -64,6 +65,22 @@ class HrisApi
 		}
 
 		return $res->json() ?? [];
+	}
+
+	/** POST one path and give the answer as it is, also a refusal (its reason is for the employee). @throws RuntimeException when HRIS is not reachable */
+	public static function send(string $path, array $body): Response
+	{
+		try {
+			$res = self::client()->timeout(60)->post($path, $body);
+		} catch (\Throwable $e) {
+			Log::error('HRIS API v1 unreachable: ' . $e::class);
+			throw new RuntimeException('HRIS is not reachable.');
+		}
+		if (!$res->successful()) {
+			Log::info('HRIS API v1 answered ' . $res->status() . ' for ' . strtok($path, '/?'));
+		}
+
+		return $res;
 	}
 
 	/**

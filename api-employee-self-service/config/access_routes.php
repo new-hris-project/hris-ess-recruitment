@@ -168,6 +168,9 @@ return [
     'GET team_member_attendance' => 'ess_mobile.team.team.view',
     'GET team_member_summary' => 'ess_mobile.team.team.view',
     // HRIS decides whom the employee may see (Facecard menu: everyone; otherwise the own team)
+    // the employee's own PTKP (HR decides it in HRIS)
+    'GET ptkp_change' => null,
+    'POST ptkp_change' => null,
     'GET face_card' => null,
     'GET face_card/{nik}' => null,
     'GET basic_info' => 'ess_mobile.team.team.view',

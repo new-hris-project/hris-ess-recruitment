@@ -13,6 +13,7 @@ import 'package:mobile_employee_self_service/redesign/modules/navigation/screen/
 import 'package:mobile_employee_self_service/redesign/modules/notification/controller/controller_notification.dart';
 import 'package:mobile_employee_self_service/redesign/modules/offboarding/screen/screen_offboarding.dart';
 import 'package:mobile_employee_self_service/redesign/modules/payslip/screen/screen_payslip.dart';
+import 'package:mobile_employee_self_service/redesign/modules/ptkp/screen/screen_ptkp.dart';
 import 'package:mobile_employee_self_service/redesign/modules/sop/screen/screen_sop.dart';
 import 'package:mobile_employee_self_service/redesign/modules/sop/services/service_sop.dart';
 import 'package:mobile_employee_self_service/redesign/utils/controller_utils.dart';
@@ -51,6 +52,8 @@ class _ScreenAllServicesState extends State<ScreenAllServices> {
         // _Item(Icons.directions_bus_outlined, 'Transport', appSky, appSkySoft, () => Get.toNamed(AppRoutes.transport)),
         // _Item(Icons.hotel_outlined, 'Hotel', appOrange, appOrangeSoft, () => Get.toNamed(AppRoutes.hotel)),
         _Item(Icons.medical_services_outlined, 'Medical Claim'.tr, appDanger, appDangerSoft, () => Get.toNamed(AppRoutes.medical)),
+        // perubahan PTKP: langsung ke HR (HRIS Personal Data Change), tanpa atasan
+        _Item(Icons.family_restroom_rounded, 'PTKP change'.tr, appTeal, appTealSoft, () => Get.to(() => ScreenPtkp())),
       ]),
       _Group('Employee docs'.tr, [
         _Item(Icons.receipt_long_outlined, 'Payslip'.tr, appBlue, appBlueSoft, () => Get.to(() => ScreenPayslip())),

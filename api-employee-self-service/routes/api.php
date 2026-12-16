@@ -215,6 +215,9 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 
 		#### My Team ####
 		// Face Card from HRIS, no longer the informance database (the user, 10-12-2026)
+		// PTKP change asked by the employee: to HRIS > Personal Data Change, decided by HR
+		Route::get('/ptkp_change', [\App\Http\Controllers\PtkpChangeController::class, 'index']);
+		Route::post('/ptkp_change', [\App\Http\Controllers\PtkpChangeController::class, 'store']);
 		Route::get('/face_card', [\App\Http\Controllers\FaceCardController::class, 'index']);
 		Route::get('/face_card/{nik}', [\App\Http\Controllers\FaceCardController::class, 'show'])->whereAlphaNumeric('nik');
 		Route::get('/basic_info', [SyncController::class, 'basic_info']);
