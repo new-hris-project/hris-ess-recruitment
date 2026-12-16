@@ -41,7 +41,10 @@ export default async function McuPage() {
               )}
               {(mcu.alamat || mcu.lab?.alamat) && (
                 <p className="flex items-start gap-2">
-                  <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" /> {mcu.alamat || mcu.lab?.alamat}
+                  <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>
+                    {mcu.lab?.alamat || mcu.alamat}
+                    {mcu.lab?.alamat && mcu.alamat && <span className="block">{mcu.alamat}</span>}
+                  </span>
                 </p>
               )}
               {mcu.lab?.telp && (

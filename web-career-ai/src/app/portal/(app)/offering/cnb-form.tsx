@@ -306,16 +306,16 @@ export function CnbForm({
         <section key={seksi}>
           <h3 className="text-[13px] font-semibold tracking-[0.12em] text-heading uppercase">{title}</h3>
           {editable && hint && <p className="mt-1 mb-2.5 text-[13px] text-muted">{hint}</p>}
-          <div className={cn("overflow-x-auto rounded-md border border-line", !editable && "mt-2.5")}>
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-surface text-left text-[12.5px] text-muted">
+          <div className={cn("overflow-x-auto rounded-md border border-line bg-white", !editable && "mt-2.5")}>
+            <table className={cn("w-full table-fixed text-sm", editable ? "min-w-[860px]" : "min-w-[560px]")}>
+              <thead className="border-b border-line bg-surface text-left text-[13px] text-heading">
                 <tr>
-                  <th className="px-3 py-2 font-semibold">&nbsp;</th>
-                  <th className="px-3 py-2 font-semibold">{o.current}</th>
-                  <th className="px-3 py-2 font-semibold">{o.expected}</th>
+                  <th scope="col" className="w-[34%] px-4 py-3 font-bold">{o.componentHead}</th>
+                  <th scope="col" className="border-l border-line px-4 py-3 font-bold">{o.current}</th>
+                  <th scope="col" className="border-l border-line px-4 py-3 font-bold">{o.expected}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line-soft">
+              <tbody className="divide-y divide-line">
                 {rows.flatMap((c) => {
                   const field = nameField(c);
                   const named = field !== null;
@@ -326,7 +326,7 @@ export function CnbForm({
                     const name = named ? lineName(c, n) || `${label} ${n}` : multi ? `${label} ${n}` : label;
                     return (
                       <tr key={`${c.kode}-${n}`} className="align-top">
-                        <th scope="row" className="w-[34%] px-3 py-2.5 text-left font-medium text-heading">
+                        <th scope="row" className={cn("px-4 text-left font-medium text-heading", !editable ? "py-2.5" : named ? "py-2" : "py-4")}>
                           {named && editable ? (
                             <div className="flex items-center gap-1.5">
                               <Input
@@ -355,7 +355,7 @@ export function CnbForm({
                           )}
                         </th>
                         {SIDES.map((side) => (
-                          <td key={side} className="px-3 py-2">
+                          <td key={side} className={cn("border-l border-line px-4", editable ? "py-2" : "py-2.5")}>
                             <CellInput def={c} name={name} value={cell(c.kode, side, n)} onChange={(p) => setCell(c.kode, side, n, p)} editable={editable} id={`${c.kode}-${n}-${side}`} hideText={field === "keterangan"} basisInvalid={checked && lineProblems(c, n).basis.includes(side)} />
                           </td>
                         ))}
@@ -365,7 +365,7 @@ export function CnbForm({
                   if (editable && named && linesOf(c) < (c.maks_baris ?? 1)) {
                     lines.push(
                       <tr key={`${c.kode}-add`}>
-                        <td colSpan={3} className="px-3 py-2">
+                        <td colSpan={3} className="px-4 py-2">
                           <button type="button" onClick={() => addLine(c)} className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] font-medium text-teal-900 hover:underline">
                             <Plus aria-hidden className="size-4" /> {isBenefit ? o.addBenefit : o.addAllowance}
                           </button>
@@ -443,7 +443,7 @@ function CellInput({ def, name, value, onChange, editable, id, hideText, basisIn
       value.tenor_tahun && `${value.tenor_tahun} ${o.years}`,
       !hideText && value.keterangan,
     ].filter(Boolean);
-    return <span className="whitespace-pre-line text-secondary">{parts.join(" · ") || "-"}</span>;
+    return <span className={cn("whitespace-pre-line", parts.length > 0 ? "text-heading" : "text-subtle")}>{parts.join(" · ") || "-"}</span>;
   }
 
   if (def.tipe === "ya_tidak") {

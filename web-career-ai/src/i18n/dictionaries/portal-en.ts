@@ -458,6 +458,7 @@ export const portalEn = {
     },
     fromProfile: "Filled in from your application data.",
     sections: { A: "Monthly salary & allowances", C: "Yearly allowances", D: "Benefits" } as Record<string, string>,
+    componentHead: "Component",
     current: "Current",
     expected: "Expected",
     basis: { nett: "Nett", gross: "Gross" } as Record<string, string>,

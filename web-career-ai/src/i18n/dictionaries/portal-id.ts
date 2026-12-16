@@ -452,6 +452,7 @@ export const portalId: PortalDict = {
     },
     fromProfile: "Terisi otomatis dari data lamaranmu.",
     sections: { A: "Gaji & tunjangan bulanan", C: "Tunjangan tahunan", D: "Benefit" },
+    componentHead: "Komponen",
     current: "Saat ini",
     expected: "Diharapkan",
     basis: { nett: "Nett", gross: "Gross" },

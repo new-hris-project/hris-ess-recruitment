@@ -20,7 +20,7 @@ import {
   NO_OCR,
   type DocField,
 } from "@/lib/document-fields";
-import { Button, Field, Input, Select } from "@/components/ui";
+import { Button, DataList, Field, Input, Select } from "@/components/ui";
 import { FilePicker } from "@/components/file-picker";
 import { FormError } from "@/components/submit-button";
 import { SearchSelect } from "@/components/search-select";
@@ -77,7 +77,7 @@ export function DocumentUpload({
   /** info dokumen (nama, status, keterangan, file tersimpan) di kolom kiri */
   children: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, f: fmt } = useI18n();
   const d = t.portal.documents;
   const router = useRouter();
   const fields = fileOnly ? [] : (DOC_FIELDS[doc.kode_dokumen] ?? []);
@@ -359,6 +359,42 @@ export function DocumentUpload({
     </Button>
   );
 
+  // hanya dibaca (sudah disetujui / ditutup): data sebagai kotak bergaris, bukan isian yang dimatikan
+  if (!editable) {
+    const shown = (f: DocField) => {
+      const v = values[f.key]?.trim();
+      if (!v) return "-";
+      const name = (list: { kode: string; nama: string }[]) => list.find((r) => r.kode === v)?.nama ?? v;
+      switch (f.type) {
+        case "date":
+          return fmt.date(v);
+        case "gender":
+          return name(masters.jenis_kelamin);
+        case "agama":
+        case "status_pernikahan":
+        case "negara":
+        case "bank":
+          return name(masters[f.type]);
+        case "citizenship":
+          return d.citizenshipOption[v] ?? v;
+        case "kota":
+          return kotaLabel ?? v;
+        default:
+          return v;
+      }
+    };
+    return (
+      <div className="space-y-4">
+        <div className="text-sm">{children}</div>
+        {showForm && (
+          <DataList
+            items={fields.map((f) => ({ key: f.key, label: d.fields[f.key] ?? f.key, value: shown(f), wide: f.wide }))}
+          />
+        )}
+      </div>
+    );
+  }
+
   // info dokumen | pilih file berdampingan; form data selebar baris di bawahnya
   return (
     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_280px]">
@@ -439,7 +475,7 @@ export function DocumentUpload({
               {d.readFailed}
             </p>
           )}
-          <fieldset className="rounded-lg border border-line-soft bg-surface-muted/40 px-4 pt-2 pb-4">
+          <fieldset className="rounded-md border border-line px-4 pt-2 pb-4">
             <legend className="px-1 text-[13px] font-semibold text-heading">
               {d.dataTitle}
             </legend>
