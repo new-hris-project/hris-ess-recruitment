@@ -70,7 +70,7 @@ class TalentRequestNotificationService
 				'title' => mb_substr($title, 0, 100),
 				'subtitle' => mb_substr($subtitle, 0, 255),
 				'payload' => ['type' => self::CONTEXT, 'id' => $ptk->kode],
-			], [['nik' => $niks]], $actor_nik);
+			], [['nik' => $niks]], $actor_nik, push_later: true);
 		} catch (Throwable $e) {
 			Log::error("PTK notification not sent: {$e->getMessage()}", ['kode' => $ptk->kode]);
 		}
@@ -81,6 +81,6 @@ class TalentRequestNotificationService
 	/** Emails [niks] (mst_biodata.email_kantor, else email_pribadi; no address = skipped). One failing address never blocks the others. */
 	private function email(TrnTalentRequestModel $ptk, array $niks, string $title, string $text): void
 	{
-		(new StaffEmailService())->send($niks, $title, $text, ['PTK' => $ptk->kode], ['kode' => $ptk->kode]);
+		(new StaffEmailService())->later($niks, $title, $text, ['PTK' => $ptk->kode], ['kode' => $ptk->kode]);
 	}
 }

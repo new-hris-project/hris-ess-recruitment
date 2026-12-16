@@ -51,9 +51,8 @@ class PsikotesController extends BaseController
 	public function sendEmailPsikotest(Request $request)
 	{
 		foreach ((array)$request->input('email', []) as $email) {
-			SendPsikotesInvitation::dispatch((string)$email);
+			AfterResponse::dispatch(new SendPsikotesInvitation((string)$email));
 		}
-		AfterResponse::workQueue();
 
 		return $this->jsonTrue(['message' => 'The invitations are being sent.']);
 	}

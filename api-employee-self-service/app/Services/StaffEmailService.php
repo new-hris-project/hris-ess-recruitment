@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\ESSEmail;
 use App\Models\BiodataModel;
+use App\Support\AfterResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -14,6 +15,12 @@ use Throwable;
  */
 class StaffEmailService
 {
+	/** send() after the answer (AfterResponse), for a request that does not wait for the mail server. Same parameters. */
+	public function later(mixed ...$arguments): void
+	{
+		AfterResponse::run(fn() => $this->send(...$arguments));
+	}
+
 	/**
 	 * Returns false only when every delivery failed. An empty recipient list, or everyone skipped, is true.
 	 *

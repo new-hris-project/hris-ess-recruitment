@@ -9,6 +9,7 @@ use App\Http\Controllers\BaseController;
 use App\Models\NotificationModel;
 use App\Models\NotificationRecipientModel;
 use App\Models\NotificationTargetModel;
+use App\Support\AfterResponse;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -45,10 +46,11 @@ class NotificationService
 	 *                       one of the codes of a type is enough (OR), any target matching is enough (OR), [] is every
 	 *                       active employee. Check them first with target_errors().
 	 * @param string $created_by nik of the sender
+	 * @param bool $push_later the phones get it after the answer (AfterResponse); the inbox row is there at once, push is null
 	 * @return array{id: int|null, recipients: int, push: array<string, int>|null}|null id is null when no active employee matches,
 	 *                       push counts recipients by PushStatus value (null for in_app)
 	 */
-	public function send(array $content, array $targets, string $created_by): ?array
+	public function send(array $content, array $targets, string $created_by, bool $push_later = false): ?array
 	{
 		try {
 			$groups = $this->target_groups($targets);
@@ -102,6 +104,11 @@ class NotificationService
 		} catch (Throwable $e) {
 			Log::error('Notification not saved: ' . $e->getMessage(), ['content' => $content, 'targets' => $targets, 'created_by' => $created_by]);
 			return null;
+		}
+
+		if ($push_later && $notification->type === NotificationType::Push) {
+			AfterResponse::run(fn() => $this->push($notification, $niks));
+			return ['id' => (int)$notification->id, 'recipients' => count($niks), 'push' => null];
 		}
 
 		$push = $notification->type === NotificationType::Push ? $this->push($notification, $niks) : null;

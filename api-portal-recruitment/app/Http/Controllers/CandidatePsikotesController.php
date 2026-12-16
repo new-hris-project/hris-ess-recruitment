@@ -237,8 +237,7 @@ class CandidatePsikotesController extends BaseController
 		}
 		$candidate->refreshStage();
 
-		SendPsikotesInvitation::dispatch($candidate->email);
-		AfterResponse::workQueue();
+		AfterResponse::dispatch(new SendPsikotesInvitation($candidate->email));
 
 		return $sesi;
 	}
@@ -326,8 +325,7 @@ class CandidatePsikotesController extends BaseController
 		$attempt = $this->ownRunning($candidate);
 		if (!$attempt instanceof PsikotesAttempt) return $attempt;
 
-		SendPsikotesInvitation::dispatch($candidate->email);
-		AfterResponse::workQueue();
+		AfterResponse::dispatch(new SendPsikotesInvitation($candidate->email));
 
 		return $this->jsonTrue("The invitation is being emailed to {$candidate->email}.");
 	}

@@ -59,12 +59,11 @@ class CandidateEmails
 		$kind = self::kind($candidate, $entry);
 		if ($kind === null) return;
 
-		// on sync the job sends at once and writes sent / failed itself (and the DB may not know `queued` yet)
-		if (config('queue.default') !== 'sync') $entry->forceFill(['email_status' => 'queued'])->save();
-		// runs at once when there is no transaction; on the sync connection the job sends right here, as before
+		// in the console and in tests the job sends at once and writes sent / failed itself
+		if (!AfterResponse::sendsNow()) $entry->forceFill(['email_status' => 'queued'])->save();
+		// runs at once when there is no transaction; the email itself goes out after the answer
 		DB::afterCommit(function () use ($entry, $kind) {
-			SendCandidateEmail::dispatch($entry->id, $kind);
-			AfterResponse::workQueue();
+			AfterResponse::dispatch(new SendCandidateEmail($entry->id, $kind));
 		});
 	}
 

@@ -9,6 +9,7 @@ use App\Models\TrnDinasHotelModel;
 use App\Models\TrnDinasNewModel;
 use App\Models\TrnDinasRescheduleRequestModel;
 use App\Models\TrnDinasTransportModel;
+use App\Support\AfterResponse;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -282,9 +283,11 @@ class DinasNotificationService
             // One event per submission: the newest pending log row names it, and a retry of the email reuses the same key.
             (new DinasInboxService())->record('changed:'.$id.':'.$ids->max(), $id, 'changed', 'om', null,
                 'The requester changed the trip', 'Review the change log before booking or issuing');
-            if ($this->send($this->om_niks(), 'Business trip changed', 'The requester changed business trip '.$id.'. Review its change log before booking or issuing.')) {
-                TrnDinasChangeLogModel::whereIn('id', $ids)->update(['notification_pending' => false]);
-            }
+            AfterResponse::run(function () use ($id, $ids): void {
+                if ($this->deliver($this->om_niks(), 'Business trip changed', 'The requester changed business trip '.$id.'. Review its change log before booking or issuing.')) {
+                    TrnDinasChangeLogModel::whereIn('id', $ids)->update(['notification_pending' => false]);
+                }
+            });
         });
     }
 
@@ -352,14 +355,20 @@ class DinasNotificationService
     private function push(array $niks, string $title, string $body, string $id): void
     {
         try {
-            app(PushNotificationService::class)->sendToNiks($niks, $title, $body, null, ['context' => 'dinas_request', 'context_id' => $id]);
+            AfterResponse::run(fn () => app(PushNotificationService::class)->sendToNiks($niks, $title, $body, null, ['context' => 'dinas_request', 'context_id' => $id]));
         } catch (Throwable $e) {
             Log::error('Dinas push notification failed', ['id_dinas' => $id, 'error' => $e->getMessage()]);
         }
     }
 
+    /** The email goes out after the answer (AfterResponse); a failure is only logged. */
+    private function send(array $niks, string $subject, string $message): void
+    {
+        AfterResponse::run(fn () => $this->deliver($niks, $subject, $message));
+    }
+
     /** One failing address never blocks the others. False only when every delivery failed, so the caller can retry later. */
-    private function send(array $niks, string $subject, string $message): bool
+    private function deliver(array $niks, string $subject, string $message): bool
     {
         return (new StaffEmailService())->send($niks, $subject, $message, [], ['source' => 'dinas']);
     }

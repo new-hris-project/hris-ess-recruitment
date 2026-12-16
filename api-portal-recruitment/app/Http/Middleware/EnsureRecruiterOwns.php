@@ -148,6 +148,8 @@ class EnsureRecruiterOwns
 
 		return match (true) {
 			$route->hasParameter('offering'), str_ends_with($uri, 'candidates/{candidate}/offerings') => true,
+			// payroll uploads the signed letter for the candidate (the button of the Offering Letter card; UAT 2026-12-16)
+			str_ends_with($uri, 'candidates/{candidate}/offering/signed') => true,
 			str_ends_with($uri, 'candidates/{candidate}/steps/{tahapan}/result') => $route->parameter('tahapan') === $offering->value,
 			str_ends_with($uri, 'candidates/{candidate}/forms/{jenisForm}/review') => $this->stepOfForm($candidate, (string) $route->parameter('jenisForm')) === $offering,
 			$route->hasParameter('documentAdministration') => $this->stepOfForm($candidate, 'administration_form') === $offering,

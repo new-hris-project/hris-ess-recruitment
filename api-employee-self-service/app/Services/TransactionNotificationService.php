@@ -148,7 +148,7 @@ class TransactionNotificationService
 				'subtitle' => mb_substr(trim('Pengajuan ' . strtolower($label) . ' ' . $this->dates($context, $trn)) . ' disetujui otomatis (golden ticket)' . ($context == 'medical' ? ', menunggu approval OM' : ''), 0, 255),
 				'description' => null,
 				'payload' => ['type' => $context, 'id' => (string)$trn->getKey()],
-			], [['nik' => [(string)$trn->nik]]], (string)$trn->nik);
+			], [['nik' => [(string)$trn->nik]]], (string)$trn->nik, push_later: true);
 		} catch (Throwable $e) {
 			Log::error("Transaction notification not sent: {$e->getMessage()}", ['context' => $context, 'id' => $trn->getKey()]);
 		}
@@ -238,7 +238,7 @@ class TransactionNotificationService
 			'subtitle' => mb_substr($subtitle, 0, 255),
 			'description' => $reason !== '' ? "Alasan: $reason" : null,
 			'payload' => ['type' => $context, 'id' => (string)$trn->getKey()],
-		], [['nik' => $niks]], $actor_nik);
+		], [['nik' => $niks]], $actor_nik, push_later: true);
 
 		$this->email($context, $trn, $actor_nik, $niks, $event, $reason);
 	}
@@ -293,7 +293,7 @@ class TransactionNotificationService
 				$details = array_filter(['Date' => $dates]);
 			}
 
-			(new StaffEmailService())->send($niks, "$label $title", $body, $details, ['context' => $context, 'id' => $trn->getKey(), 'event' => $event],
+			(new StaffEmailService())->later($niks, "$label $title", $body, $details, ['context' => $context, 'id' => $trn->getKey(), 'event' => $event],
 				['description' => trim((string)$trn->reason), 'outro' => $outro]);
 		} catch (Throwable $e) {
 			Log::error("Transaction email not sent: {$e->getMessage()}", ['context' => $context, 'id' => $trn->getKey()]);

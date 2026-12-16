@@ -35,8 +35,7 @@ class InterviewerEmails
 	{
 		if (!$niks) return;
 		DB::afterCommit(function () use ($interviewId, $niks, $kind) {
-			foreach ($niks as $nik) SendInterviewerEmail::dispatch($interviewId, $nik, $kind);
-			AfterResponse::workQueue();
+			foreach ($niks as $nik) AfterResponse::dispatch(new SendInterviewerEmail($interviewId, $nik, $kind));
 		});
 	}
 

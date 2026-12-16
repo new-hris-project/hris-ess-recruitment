@@ -163,7 +163,7 @@ class ApprovalNudgeService
                     'title' => __('messages.approval_nudge.title', ['label' => $label], $locale),
                     'subtitle' => mb_substr(__('messages.approval_nudge.subtitle', ['name' => $name !== '' ? $name : $nik, 'label' => strtolower($label)], $locale), 0, 255),
                     'payload' => ['type' => $type, 'id' => (string)$trn->getKey()],
-                ], [['nik' => [$superior]]], $nik);
+                ], [['nik' => [$superior]]], $nik, push_later: true);
 
                 // null: not saved. id null: not an active employee, so nobody got it.
                 if ($sent !== null && $sent['id'] !== null) $reminded++;

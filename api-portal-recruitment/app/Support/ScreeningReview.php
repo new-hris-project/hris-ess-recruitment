@@ -419,8 +419,7 @@ class ScreeningReview
 		$niks = array_values(array_diff(array_unique(array_filter(array_map('strval', $niks))), [(string) $actor]));
 		if (!$niks) return;
 		DB::afterCommit(function () use ($niks, $title, $subtitle, $reviewId, $actor, $push) {
-			SendEssPush::dispatch($niks, $title, $subtitle, ['type' => self::PUSH_CONTEXT, 'id' => (string) $reviewId], (string) $actor, $push);
-			AfterResponse::workQueue();
+			AfterResponse::dispatch(new SendEssPush($niks, $title, $subtitle, ['type' => self::PUSH_CONTEXT, 'id' => (string) $reviewId], (string) $actor, $push));
 		});
 	}
 
@@ -428,8 +427,7 @@ class ScreeningReview
 	private static function emailBatch(array $reviewIds, array $niks): void
 	{
 		DB::afterCommit(function () use ($reviewIds, $niks) {
-			foreach ($niks as $to) SendScreeningReviewEmail::dispatch($reviewIds, (string) $to, SendScreeningReviewEmail::SENT);
-			AfterResponse::workQueue();
+			foreach ($niks as $to) AfterResponse::dispatch(new SendScreeningReviewEmail($reviewIds, (string) $to, SendScreeningReviewEmail::SENT));
 		});
 	}
 
@@ -437,8 +435,7 @@ class ScreeningReview
 	private static function email(int $reviewId, array $recipients, string $kind): void
 	{
 		DB::afterCommit(function () use ($reviewId, $recipients, $kind) {
-			foreach ($recipients as $to) SendScreeningReviewEmail::dispatch($reviewId, (string) $to, $kind);
-			AfterResponse::workQueue();
+			foreach ($recipients as $to) AfterResponse::dispatch(new SendScreeningReviewEmail($reviewId, (string) $to, $kind));
 		});
 	}
 }

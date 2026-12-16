@@ -403,8 +403,7 @@ class TalentRequestController extends BaseController
 			? ['PTK Rejected by OD', "$kode was rejected by $name (OD). Reason: $catatan"]
 			: ['PTK Verified by OD', "$kode was verified by $name (OD). A recruiter will be assigned next."];
 		DB::afterCommit(function () use ($niks, $kode, $title, $text, $nik) {
-			SendEssPush::dispatch($niks, $title, $text, ['type' => 'ptk', 'id' => $kode], $nik);
-			AfterResponse::workQueue();
+			AfterResponse::dispatch(new SendEssPush($niks, $title, $text, ['type' => 'ptk', 'id' => $kode], $nik));
 		});
 	}
 
@@ -417,8 +416,7 @@ class TalentRequestController extends BaseController
 		$name = ScreeningReview::names([$nik])[$nik] ?? 'the recruiter';
 		$reason = MstAlasanModel::whereKey($kodeAlasan)->value('nama');
 		DB::afterCommit(function () use ($niks, $kode, $name, $reason, $nik) {
-			SendEssPush::dispatch($niks, 'PTK Canceled', "$kode was cancelled by $name. Reason: $reason.", ['type' => 'ptk', 'id' => $kode], $nik);
-			AfterResponse::workQueue();
+			AfterResponse::dispatch(new SendEssPush($niks, 'PTK Canceled', "$kode was cancelled by $name. Reason: $reason.", ['type' => 'ptk', 'id' => $kode], $nik));
 		});
 	}
 

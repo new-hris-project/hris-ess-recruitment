@@ -24,6 +24,7 @@ class CareerSite
 
 		register_shutdown_function(function () use ($url, $secret) {
 			self::$queued = false;
+			AfterResponse::finishResponse();
 			try {
 				Http::timeout(5)->withHeaders(['x-revalidate-secret' => $secret])->acceptJson()->post($url, []);
 			} catch (\Throwable $e) {

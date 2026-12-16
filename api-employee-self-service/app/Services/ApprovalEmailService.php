@@ -4,6 +4,7 @@
 
 namespace App\Services;
 
+use App\Support\AfterResponse;
 use RuntimeException;
 
 use App\Mail\ApprovalRequestEmail;
@@ -240,7 +241,19 @@ class ApprovalEmailService
             $this->clean([$this->text('label.requester', $locale) => $requester] + $this->trip_details($trip, $locale))];
     }
 
+    /** The email goes out after the answer (AfterResponse): the one who submits does not wait for the mail server. */
     private function send(string $type, string $id, string $step, int $revision, string $nik): void
+    {
+        AfterResponse::run(function () use ($type, $id, $step, $revision, $nik): void {
+            try {
+                $this->deliver($type, $id, $step, $revision, $nik);
+            } catch (Throwable $e) {
+                Log::error("Approval email not sent: {$e->getMessage()}", ['type' => $type, 'id' => $id]);
+            }
+        });
+    }
+
+    private function deliver(string $type, string $id, string $step, int $revision, string $nik): void
     {
         $recipient = BiodataModel::where('nik', $nik)->first(['nik', 'nama', 'email_kantor', 'email_pribadi']);
         $address = trim((string) ($recipient?->email_kantor ?: $recipient?->email_pribadi));
