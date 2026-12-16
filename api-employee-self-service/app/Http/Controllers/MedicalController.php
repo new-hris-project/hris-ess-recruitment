@@ -77,6 +77,8 @@ class MedicalController extends BaseController
                 "batas_hari_klaim" => isset($detail) ? $detail->batas_hari_klaim : 29,
                 ## Wajib isi jumlah hari: rawat inap / ada batas biaya kamar (prorate kamar), atau ada expense dengan batas per hari
                 "butuh_hari" => $item["type"]->is_propotional == 1 || (isset($detail) && (TemplateMedicalDetailModel::butuh_hari($detail) || $detail->batas_biaya_kamar > 0)),
+                ## Form klaim hanya meminta diagnosa untuk rawat jalan dan rawat inap
+                "butuh_diagnosa" => $item["type"]->needs_diagnosis(),
                 ## Saldo per pemegang bila mode_sharing per_person (id_keluarga null = karyawan)
                 "saldo_per_orang" => $detail?->mode_sharing === 'per_person'
                     ? $item["saldo"]->groupBy(fn($s) => (string)$s->id_keluarga)->map(fn($rows) => [
@@ -137,11 +139,14 @@ class MedicalController extends BaseController
             $request->merge(['pembayaran_muka' => 'Perusahaan']);
         }
 
+        ## Diagnosa hanya wajib untuk rawat jalan dan rawat inap (UAT 16-12-2026); jenis lain menyimpan '' (kolom NOT NULL)
+        $needs_diagnosis = MedicalTypeModel::where('kode', (string)$request->input('kode_medical_type'))->first()?->needs_diagnosis() ?? false;
+
         $validated = Validator::make($request->all(), [
             "kode_medical_type" => "required",
             "tgl_dokumen" => "required",
             "pembayaran_muka" => "required|in:Perusahaan,Employee",
-            "diagnosa" => "required"
+            "diagnosa" => $needs_diagnosis ? "required" : "nullable"
         ], [
             "kode_medical_type" => __('request_messages.medical_type_required_f5c021'),
             "tgl_dokumen" => __('request_messages.document_date_required_084603'),
@@ -291,7 +296,7 @@ class MedicalController extends BaseController
             $trn_medical->kode_medical_type = $input["kode_medical_type"];
             $trn_medical->tgl_dokumen = $input["tgl_dokumen"];
             $trn_medical->pembayaran_muka = $input["pembayaran_muka"];
-            $trn_medical->diagnosa = $input["diagnosa"];
+            $trn_medical->diagnosa = trim((string)($input["diagnosa"] ?? ''));
             $trn_medical->hari = $input["hari"] ?? null;
             $trn_medical->actual_biaya_kamar = $input["actual_biaya_kamar"] ?? null;
             $trn_medical->klaim_total = $total_klaim;

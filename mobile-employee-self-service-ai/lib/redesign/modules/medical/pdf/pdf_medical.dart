@@ -90,7 +90,7 @@ class PDFMedical {
             _heading('Informasi Pengobatan'.tr),
             _row('Tgl Pengobatan'.tr, _date(data.tglDokumen), labelWidth: 210),
             _row('Jenis Pengobatan'.tr, (data.medicalType ?? '').toUpperCase(), labelWidth: 210),
-            _row('Diagnosa'.tr, data.diagnosa ?? '', labelWidth: 210),
+            if ((data.diagnosa ?? '').trim().isNotEmpty) _row('Diagnosa'.tr, data.diagnosa!, labelWidth: 210),
             _row('Jumlah Tagihan'.tr, _money(billed), labelWidth: 210),
             _row('Pengganti Sesuai Ketentuan'.tr, _money(data.paidAmount), labelWidth: 210),
             pw.SizedBox(height: 14),

@@ -379,7 +379,8 @@ class ScreenMedicalForm extends StatelessWidget {
                   'Estimated claim: @value. OM can still adjust it.'.trWith({'value': Format.rupiah(claimable)}),
                 ].join(' ')),
               ),
-            EssTextField(label: 'Diagnosis / remarks'.tr, required: true, controller: c.diagnosis, hint: 'Provide a brief explanation for faster processing.'.tr, maxLines: 3, error: c.errors['diagnosis']),
+            if (t?.needsDiagnosis ?? false)
+              EssTextField(label: 'Diagnosis / remarks'.tr, required: true, controller: c.diagnosis, hint: 'Provide a brief explanation for faster processing.'.tr, maxLines: 3, error: c.errors['diagnosis']),
             EssFormSection('Supporting documents'.tr, required: true, caption: 'Upload a photo of the medical receipt'.tr),
             SizedBox(height: 10.sp),
             EssPhotoGrid(images: c.images.toList(), onAdd: _addImage, onRemove: c.removeImage),

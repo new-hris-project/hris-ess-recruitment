@@ -276,6 +276,7 @@ class ControllerMedicalForm extends GetxController {
     if (type.value?.id != t.id) expenses.clear();
     type.value = t;
     errors.remove('type');
+    if (!t.needsDiagnosis) errors.remove('diagnosis');
     // Tanggal kuitansi yang sudah lebih tua dari batas jenis baru dikosongkan supaya dipilih lagi.
     if (documentDate.value != null && dateOnly(documentDate.value!).isBefore(firstDocumentDate)) documentDate.value = null;
     if (!familyChoices.any((f) => f.id == member.value?.id)) member.value = null;
@@ -332,7 +333,7 @@ class ControllerMedicalForm extends GetxController {
     } else if (dateOnly(documentDate.value!).isBefore(firstDocumentDate)) {
       errors['date'] = 'The receipt must not be older than @maxDocumentAgeDays days'.trWith({'maxDocumentAgeDays': '$maxDocumentAgeDays'});
     }
-    if (diagnosis.text.trim().isEmpty) errors['diagnosis'] = 'Diagnosis / remarks is required'.tr;
+    if ((t?.needsDiagnosis ?? false) && diagnosis.text.trim().isEmpty) errors['diagnosis'] = 'Diagnosis / remarks is required'.tr;
     if (expenses.isEmpty) errors['expenses'] = 'Add at least one medical expense'.tr;
     if (images.isEmpty) errors['documents'] = 'Upload the medical receipt'.tr;
     return errors.isEmpty;
@@ -405,7 +406,7 @@ class ControllerMedicalForm extends GetxController {
       // Di ESS karyawan selalu bayar dulu (reimburse); pilihan dibayar perusahaan hanya di web-hris (OM)
       // Nilai untuk server, bukan label: jangan diterjemahkan (api hanya menerima Perusahaan / Employee)
       pembayaranMuka: 'Employee',
-      diagnosa: diagnosis.text.trim(),
+      diagnosa: t.needsDiagnosis ? diagnosis.text.trim() : '',
       hari: t.needsDays ? int.tryParse(totalDays.text.trim()) : null,
       actualBiayaKamar: t.needsRoomCost ? Format.digits(roomCost.text) : null,
       detail: [for (final e in expenses) MedicalClaimDetail(idExpense: e.type.id, jumlahKlaim: e.amount, deskripsi: e.description)],

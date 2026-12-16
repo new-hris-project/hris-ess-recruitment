@@ -160,6 +160,7 @@ class ModelMedicalType {
     this.isTemplate = false,
     this.batasHariKlaim = 29,
     this.butuhHari,
+    this.butuhDiagnosa,
     this.maxKlaim,
     this.maxAnak,
     this.intervalBulan,
@@ -173,6 +174,9 @@ class ModelMedicalType {
 
   /// Wajib isi jumlah hari (butuh_hari API: rawat inap saldo lama, atau ada expense dengan batas per hari).
   final bool? butuhHari;
+
+  /// Wajib isi diagnosa (butuh_diagnosa API): hanya rawat jalan dan rawat inap.
+  final bool? butuhDiagnosa;
 
   /// Batas jumlah klaim per periode dan jarak antar klaim (bulan) dari template; null = tanpa batas.
   final int? maxKlaim;
@@ -240,6 +244,7 @@ class ModelMedicalType {
         isTemplate: json['id_template_medical'] != null,
         batasHariKlaim: json.containsKey('batas_hari_klaim') ? asInt(json['batas_hari_klaim']) : 29,
         butuhHari: json['butuh_hari'] is bool ? json['butuh_hari'] as bool : null,
+        butuhDiagnosa: json['butuh_diagnosa'] is bool ? json['butuh_diagnosa'] as bool : null,
         maxKlaim: asInt(json['max_klaim']),
         maxAnak: asInt(json['max_anak']),
         intervalBulan: asInt(json['interval_bulan']),
@@ -250,6 +255,9 @@ class ModelMedicalType {
 
   /// Meminta jumlah hari: rawat inap, atau API meminta (butuh_hari: ada batas expense per hari).
   bool get needsDays => isInpatient || (butuhHari ?? false);
+
+  /// Meminta diagnosa: rawat jalan dan rawat inap (API lama tanpa butuh_diagnosa mewajibkannya untuk semua jenis).
+  bool get needsDiagnosis => butuhDiagnosa ?? true;
 
   /// Meminta biaya kamar per hari: rawat inap, saldo lama maupun template. Di atas hak kamar ([plafonKamar], dari level
   /// karyawan) klaim diprorate.
