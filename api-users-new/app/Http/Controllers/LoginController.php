@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use App\Models\PersonalAccessTokenModel;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -76,9 +77,15 @@ class LoginController extends BaseController
             return $this->jsonFalse($res);
         }
 
-        $password = Crypt::decryptString($user->password);
+        // a password stored with another APP_KEY cannot be read: the login is refused as a wrong password instead of a 500 ("Server error")
+        try {
+            $password = Crypt::decryptString($user->password);
+        } catch (DecryptException $e) {
+            Log::warning('Login refused: the stored password of this account was encrypted with another APP_KEY', ['nik' => $user->nik]);
+            $password = null;
+        }
 
-        if ($password == $input["password"]) {
+        if ($password !== null && $password == $input["password"]) {
             RateLimiter::clear($byNik);
 
             if ($input["app_name"] == "ess_mobile") {
