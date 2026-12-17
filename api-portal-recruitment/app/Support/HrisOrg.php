@@ -19,8 +19,13 @@ class HrisOrg
 	{
 		if (self::$memo !== null) return self::$memo;
 		// full-api, option 2: asked from HRIS on every request, kept only within the request
+		// the masters every screen with a slot shows (names of position, department, location, ...) come in the same round (17-12-2026)
+		$calls = ['slots' => ['org/slots', ['history' => 1]]];
+		if ($bundle = HrisMasters::bundle(HrisMasters::ORG)) $calls['masters'] = $bundle;
+		$got = HrisApi::together($calls);
+		HrisMasters::keep($got['masters'] ?? null);
 		$rows = [];
-		foreach (HrisApi::get('org/slots', ['history' => 1])['data'] ?? [] as $s) $rows[(int) $s['so_detail_id']] = $s;
+		foreach ($got['slots']['data'] ?? [] as $s) $rows[(int) $s['so_detail_id']] = $s;
 		ksort($rows);
 
 		return self::$memo = $rows;

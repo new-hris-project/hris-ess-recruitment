@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'package:get/get.dart' show Trans;
 import 'package:flutter/material.dart';
 import 'package:mobile_employee_self_service/redesign/config/global_style.dart';
@@ -337,5 +338,5 @@ class ModelTeamDay {
 String? medicalStayOf(ModelApprovalItem a) {
   final h = a.hari;
   if (h == null) return null;
-  return '$h ${h == 1 ? 'day' : 'days'}${a.actualBiayaKamar == null ? '' : ' · ${Format.rupiah(a.actualBiayaKamar)} / day'}';
+  return '${h == 1 ? '1 day'.tr : '@days days'.trWith({'days': '$h'})}${a.actualBiayaKamar == null ? '' : ' · ${'@value / day'.trWith({'value': Format.rupiah(a.actualBiayaKamar)})}'}';
 }

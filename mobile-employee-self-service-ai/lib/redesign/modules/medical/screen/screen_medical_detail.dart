@@ -38,7 +38,7 @@ class ScreenMedicalDetail extends StatelessWidget {
       ('Receipt date'.tr, _date(c.tglDokumen)),
       ('Paid by'.tr, medicalPaidBy(c)),
       ('Diagnosis'.tr, c.diagnosa),
-      ('Stay'.tr, c.hari == null ? null : '${c.hari} ${c.hari == 1 ? 'day' : 'days'}'),
+      ('Stay'.tr, c.hari == null ? null : c.hari == 1 ? '1 day'.tr : '@days days'.trWith({'days': '${c.hari}'})),
       ('Room / day'.tr, c.actualBiayaKamar == null ? null : Format.rupiah(c.actualBiayaKamar)),
       ('Entitlement'.tr, c.plafonKamar == null ? null : '@value / day'.trWith({'value': Format.rupiah(c.plafonKamar)})),
     ].where((r) => (r.$2 ?? '').trim().isNotEmpty).toList();

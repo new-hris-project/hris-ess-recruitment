@@ -135,7 +135,9 @@ class HrisRows
 				'job_desc' => $at($r, 'jd_resp'), 'job_req_general' => $at($r, 'js_skill'), 'job_req_core' => null, 'job_req_managerial' => null,
 				'job_req_teknikal' => null, 'job_req_sertifikasi' => $at($r, 'js_cert')], $rows),
 			'trn_hari_libur' => array_values(array_filter(array_map(fn ($r) => ['id' => self::rid((string) $r['code']),
-				'date' => $at($r, 'tanggal') ?? $r['effective_from'] ?? null, 'deskripsi' => $at($r, 'deskripsi') ?? $r['name']], $rows), fn ($h) => $h['date'])),
+				'date' => $at($r, 'tanggal') ?? $r['effective_from'] ?? null, 'deskripsi' => $at($r, 'deskripsi') ?? $r['name']],
+				// an inactive holiday is no holiday, the same rule as HRIS (attendance and leave read Active only)
+				array_values(array_filter($rows, fn ($r) => $r['active'] ?? true))), fn ($h) => $h['date'])),
 			default => array_map($base, $rows),
 		};
 

@@ -68,7 +68,7 @@ class ScreenLogin extends StatelessWidget {
                               label: 'Username'.tr,
                               controller: controller.username,
                               icon: Icons.person_outline_rounded,
-                              hint: 'e.g. 20190412',
+                              hint: 'e.g. 20190412'.tr,
                               error: controller.usernameError.value,
                               textInputAction: TextInputAction.next,
                               autofillHints: const [AutofillHints.username],

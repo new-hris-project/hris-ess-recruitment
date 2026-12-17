@@ -20,13 +20,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/portal/log
   return (
     <div className="w-full max-w-sm">
       <PageHeader title={l.title} description={<span className="text-sm">{l.subtitle}</span>} />
-      {notice && (
-        <p role="status" className="mt-6 rounded-md border border-ok-line bg-ok-soft px-4 py-3 text-sm text-ok-dark">
-          {notice}
-        </p>
-      )}
       <div className="mt-8">
-        <LoginForm next={typeof next === "string" ? next : undefined} />
+        <LoginForm next={typeof next === "string" ? next : undefined} notice={notice} />
       </div>
     </div>
   );

@@ -28,7 +28,13 @@ class ControllerApprover extends GetxController {
   /// "EVAN CRISTIAN SEMBIRING (Corp Finance Asst. Manager)", dua atasan digabung "or"; belum ada data: "your leader".
   String get leader {
     final s = approver.value?.superiors ?? const [];
-    return s.isEmpty ? 'your leader'.tr : s.map((p) => p.label).join(' or ');
+    return s.isEmpty ? 'your leader'.tr : s.map((p) => p.label).join(' ${'or'.tr} ');
+  }
+
+  /// Penyetuju perjalanan dinas: satu orang saja, atasan langsung (atasan berikutnya hanya bila itu kosong); api-ess `DinasApproverService`.
+  String get tripLeader {
+    final s = approver.value?.superiors ?? const [];
+    return s.isEmpty ? 'your leader'.tr : s.first.label;
   }
 
   /// Penyetuju cuti potong gaji (hak di User Group HRIS + data scope, salah satu cukup), null bila belum di-setting atau
@@ -42,7 +48,7 @@ class ControllerApprover extends GetxController {
   }
 
   /// "A (VP HR) or B (HR Manager)"; null = lihat [unpaidApprovers].
-  String? get unpaidApproverLabel => unpaidApprovers?.map((p) => p.label).join(' or ');
+  String? get unpaidApproverLabel => unpaidApprovers?.map((p) => p.label).join(' ${'or'.tr} ');
 
   /// Kalimat alur approval untuk form dan dialog submit:
   /// "Approved by <leader>[, then <penyetuju> for the unpaid days][, then <then>]."
@@ -51,7 +57,7 @@ class ControllerApprover extends GetxController {
     final steps = [
       'Approved by @leader'.trWith({'leader': leader}),
       if (u != null) 'then @label for the unpaid days'.trWith({'label': u}),
-      if (then != null) 'then $then',
+      if (then != null) '${'then'.tr} $then',
     ];
     return '${steps.join(', ')}.';
   }

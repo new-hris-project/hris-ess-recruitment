@@ -112,12 +112,14 @@ export const getStatus = cache(() => read<PortalStatus>("/portal/status"));
 export const getProfile = cache(() => read<PortalProfile>("/portal"));
 /** Tahap, langkah, dan form kandidat: satu-satunya sumber posisi kandidat dalam proses rekrutmen. */
 export const getProcess = cache(() => read<PortalProcess>("/portal/process"));
+/** Teman, Atasan, Rekan kerja (mst_hubungan): bukan keluarga. */
+const NOT_FAMILY = ["HB08", "HB09", "HB10"];
 /** Nama hubungan kontak darurat yang diterima HRIS; cadangan bila API belum mengirim `hubungan_darurat`. */
 const EMERGENCY_RELATIONS = ["ayah", "ibu", "suami", "istri", "anak"];
 export const getMasters = cache(async () => {
   const m = await read<PortalMasters>("/portal/masters");
   // provinsi: API lama belum mengirimnya
-  return { ...m, provinsi: m.provinsi ?? [], hubungan_darurat: m.hubungan_darurat ?? m.hubungan.filter((r) => EMERGENCY_RELATIONS.includes(r.nama.toLowerCase())) };
+  return { ...m, provinsi: m.provinsi ?? [], hubungan_darurat: m.hubungan_darurat ?? m.hubungan.filter((r) => EMERGENCY_RELATIONS.includes(r.nama.toLowerCase())), hubungan_keluarga: m.hubungan.filter((r) => !NOT_FAMILY.includes(r.kode)) };
 });
 export const getNotifications = cache(() => read<PortalNotification[]>("/portal/notifications"));
 export const getTechnicalTests = () => read<TechnicalTest[]>("/portal/technical-tests");

@@ -47,7 +47,7 @@ class WorkingDays
 	private static function holidays(): array
 	{
 		// full-api: the HRIS holidays master (API v1 holidays, tanggal)
-		return self::$holidays ??= HrisMasters::rows('trn_hari_libur')
+		return self::$holidays ??= HrisMasters::rows('trn_hari_libur')->filter(fn($r) => (int) $r->aktif === 1)
 			->mapWithKeys(fn($r) => [substr((string) ($r->tanggal ?? ''), 0, 10) => true])->all();
 	}
 }

@@ -80,11 +80,11 @@ class ScreenLeaveHistory extends StatelessWidget {
       if (s != null && e != null) {
         final mins = (e.hour * 60 + e.minute) - (s.hour * 60 + s.minute);
         final h = mins ~/ 60, m = mins % 60;
-        return [if (h > 0) '$h ${h == 1 ? 'hour' : 'hours'}', if (m > 0) '@m min'.trWith({'m': '$m'})].join(' ');
+        return [if (h > 0) h == 1 ? '1 hour'.tr : '@h hours'.trWith({'h': '$h'}), if (m > 0) '@m min'.trWith({'m': '$m'})].join(' ');
       }
     }
     final n = l.dates.length;
-    return '$n ${n == 1 ? 'day' : 'days'}';
+    return n == 1 ? '1 day'.tr : '@days days'.trWith({'days': '$n'});
   }
 
   @override
@@ -92,10 +92,13 @@ class ScreenLeaveHistory extends StatelessWidget {
     return Obx(() {
       final leave = home.dashboard.value?.leave;
       final list = controller.visible;
-      final groups = <String, List<ModelLeave>>{};
+      // Bulan terbaru di atas, seperti daftar trip: cuti yang akan datang tidak tenggelam di bawah yang lama.
+      DateTime? month(ModelLeave l) => switch (l.sortedDates.firstOrNull) { final d? => DateTime(d.year, d.month), null => null };
+      final months = {for (final l in list) month(l)}.toList()..sort((a, b) => a == null ? 1 : (b == null ? -1 : b.compareTo(a)));
+      final groups = <String, List<ModelLeave>>{for (final m in months) m == null ? 'Other' : DateFormat('MMMM y').format(m): []};
       for (final l in list) {
         final first = l.sortedDates.firstOrNull;
-        groups.putIfAbsent(first == null ? 'Other' : DateFormat('MMMM y').format(first), () => []).add(l);
+        groups[first == null ? 'Other' : DateFormat('MMMM y').format(first)]!.add(l);
       }
 
       return EssScaffold(

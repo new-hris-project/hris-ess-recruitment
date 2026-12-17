@@ -43,7 +43,7 @@ class ScreenTransportHistory extends StatelessWidget {
         floatingAction: EssFab(label: 'New transport'.tr, onPressed: openTransportForm),
         header: EssHeader(
           eyebrow: 'Request & submissions'.tr,
-          title: 'Transport',
+          title: 'Transport'.tr,
           subtitle: 'Flight and train bookings for your trips'.tr,
           bottom: EssChipBar(labels: controller.filters, selected: controller.filter.value, onDark: true, onSelected: (i) => controller.filter.value = i),
         ),

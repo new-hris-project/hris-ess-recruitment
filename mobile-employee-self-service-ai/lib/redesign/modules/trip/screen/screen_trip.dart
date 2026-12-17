@@ -93,10 +93,13 @@ class ScreenTripHistory extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final list = controller.visible;
-      final groups = <String, List<ModelTrip>>{};
+      // Bulan terbaru di atas: server mengurutkan menurut tanggal dibuat, jadi trip yang akan datang bisa tenggelam di bawah trip lama.
+      DateTime? month(ModelTrip t) => switch (Format.parse(t.startDate)) { final d? => DateTime(d.year, d.month), null => null };
+      final months = {for (final t in list) month(t)}.toList()..sort((a, b) => a == null ? 1 : (b == null ? -1 : b.compareTo(a)));
+      final groups = <String, List<ModelTrip>>{for (final m in months) m == null ? 'Other' : DateFormat('MMMM y').format(m): []};
       for (final t in list) {
         final d = Format.parse(t.startDate);
-        groups.putIfAbsent(d == null ? 'Other' : DateFormat('MMMM y').format(d), () => []).add(t);
+        groups[d == null ? 'Other' : DateFormat('MMMM y').format(d)]!.add(t);
       }
       final summary = [
         if (controller.waiting > 0) controller.waiting == 1 ? '1 trip waiting'.tr : '@n trips waiting'.trWith({'n': '${controller.waiting}'}),
@@ -171,7 +174,7 @@ class _TripCard extends StatelessWidget {
             padding: EdgeInsets.only(top: 8.sp),
             child: Wrap(spacing: 6.sp, runSpacing: 6.sp, children: [
               if (needsConfirm) EssBadge(label: 'Confirm booking'.tr, icon: Icons.confirmation_number_outlined, color: appBlue, background: appBlueSoft),
-              if (trip.isTransport ?? false) const EssBadge(label: 'Transport', icon: Icons.directions_bus_outlined, color: appSky, background: appSkySoft),
+              if (trip.isTransport ?? false) EssBadge(label: 'Transport'.tr, icon: Icons.directions_bus_outlined, color: appSky, background: appSkySoft),
               if (trip.isHotel ?? false) const EssBadge(label: 'Hotel', icon: Icons.hotel_outlined, color: appOrange, background: appOrangeSoft),
             ]),
           ),

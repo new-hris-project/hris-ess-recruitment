@@ -163,12 +163,14 @@ class CandidateDatabase
 				'nama_belakang' => $winner?->nama_belakang ?? $applicant?->nama_belakang,
 				'tanggal_lahir' => $detail?->tanggal_lahir?->format('Y-m-d') ?? $applicant?->tanggal_lahir?->format('Y-m-d') ?? $pool?->tanggal_lahir?->format('Y-m-d'),
 				'tempat_lahir' => $detail?->tempat_lahir,
+				'tempat_lahir_nama' => $names['kota'][$detail?->tempat_lahir] ?? null,
 				// typed under "Others" (not in the HRIS master), until HR picks a code
 				'tempat_lahir_lainnya' => $detail?->tempat_lahir_lainnya,
 				'jenis_kelamin' => $detail?->jenis_kelamin?->value,
 				'status_pernikahan' => self::pick($detail?->kode_status_pernikahan, $names['pernikahan']),
 				'agama' => self::pick($detail?->kode_agama, $names['agama']),
 				'kewarganegaraan' => $detail?->kewarganegaraan,
+				'kewarganegaraan_nama' => $names['negara'][$detail?->kewarganegaraan] ?? null,
 				'no_hp' => $winner?->no_hp ?? $applicant?->no_hp ?? $pool?->no_hp,
 				'domisili' => self::pick($domisili, $names['provinsi']),
 				'alamat_saat_ini' => CandidateAddress::full($detail, 'saat_ini'),
@@ -239,6 +241,8 @@ class CandidateDatabase
 			'sumber' => $lookup((new MstSumberKandidatModel)->getTable(), $all->pluck('kode_sumber_kandidat')->merge($applicants->flatten(1)->pluck('kode_sumber_kandidat'))),
 			'agama' => $hris('mst_agama', $details->pluck('kode_agama')),
 			'pernikahan' => $hris('mst_status_pernikahan', $details->pluck('kode_status_pernikahan')),
+			'kota' => $hris('mst_kota', $details->pluck('tempat_lahir')),
+			'negara' => $hris('mst_negara', $details->pluck('kewarganegaraan')),
 			'institusi' => $hris('mst_institusi_pendidikan', $details->pluck('kode_institusi_pendidikan')),
 			'provinsi' => $hris('mst_provinsi', $all->pluck('kode_domisili')->merge($applicants->flatten(1)->pluck('kode_domisili'))),
 		];

@@ -394,7 +394,7 @@ class MedicalController extends BaseController
             'biodata.riwayat_detail_perusahaan.detail_perusahaan.perusahaan',
             'biodata.riwayat_posisi.trn_posisi.posisi',
             'biodata.riwayat_tingkat_jabatan'
-        ])->where('nik', $nik)->get();
+        ])->where('nik', $nik)->orderByDesc('created_at')->orderByDesc('id')->get(); // newest first (by id the types were mixed)
 
         // Siapa yang approve / reject: atasan, lalu HR
         $medical_by = ['approved_superior_by', 'rejected_superior_by', 'approved_hrd_by', 'rejected_hrd_by', 'cancel_approved_by', 'cancel_rejected_by'];

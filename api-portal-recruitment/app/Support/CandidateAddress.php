@@ -121,6 +121,13 @@ final class CandidateAddress
 	/** The names of the kecamatan, kota, provinsi and negara of one address (the typed text abroad). */
 	public static function names(TrnCandidateDetailModel $detail, string $kind): array
 	{
+		// only the codes of this address, in one call (17-12-2026): the whole lists (2,000+ cities) are not needed for four names
+		$want = [];
+		foreach (['mst_kecamatan' => 'kecamatan', 'mst_kota' => 'kota', 'mst_provinsi' => 'provinsi', 'mst_negara' => 'negara'] as $table => $part) {
+			$kode = $detail->{"kode_{$part}_$kind"};
+			if (filled($kode) && !isset(self::$names[$table][$kode])) $want[$table] = [$kode];
+		}
+		foreach (HrisMasters::names($want) as $table => $found) self::$names[$table] = $found + (self::$names[$table] ?? []);
 		// lists (Candidate Database) join many addresses: each master name is read once per request
 		$name = fn(string $table, ?string $kode) => filled($kode)
 			? (self::$names[$table][$kode] ??= HrisMasters::any($table, $kode))

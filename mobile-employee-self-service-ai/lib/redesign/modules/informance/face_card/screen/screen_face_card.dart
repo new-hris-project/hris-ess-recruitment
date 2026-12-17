@@ -197,7 +197,7 @@ class ScreenFaceCard extends StatelessWidget {
         ),
         EssSectionLabel('Education'.tr),
         if (e.education.isEmpty) Text('-', style: AppText.caption) else for (final h in e.education) _HistoryRow(h, icon: Icons.school_outlined),
-        EssSectionLabel('Job history'.tr, trailing: Text('${e.jobs.length} position${e.jobs.length == 1 ? '' : 's'}', style: AppText.caption)),
+        EssSectionLabel('Job history'.tr, trailing: Text(e.jobs.length == 1 ? '1 position'.tr : '@n positions'.trWith({'n': '${e.jobs.length}'}), style: AppText.caption)),
         if (e.jobs.isEmpty) Text(InformanceStore.to.onlineMode.value ? 'No job history yet.'.tr : 'No job history on this phone.'.tr, style: AppText.caption) else _CareerPath(jobs: e.jobs),
         if (e.experience.isNotEmpty) ...[
           EssSectionLabel('Job experience'.tr),

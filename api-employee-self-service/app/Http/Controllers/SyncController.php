@@ -685,6 +685,12 @@ class SyncController extends BaseController
 		return $data;
 	}
 
+	/** Employees live in HRIS and assessments in talent_development: a whereHas between them cannot run (full-api), so the NIKs are read first. */
+	private function niksWithAssessment(array $niks): array
+	{
+		return \App\Models\TrnAssessmentModel::whereIn('nik', $niks)->distinct()->pluck('nik')->map(fn ($n) => (string) $n)->all();
+	}
+
 	public function getSyncDataSize_new(GetSyncDataSizeRequest $request)
 	{
 		$input = $request->validated();
@@ -725,7 +731,7 @@ class SyncController extends BaseController
 		$assessment = BiodataModel::with([
 			'assessments.details.group',
 			'assessments.details.detail'
-		])->whereHas('assessments')->whereIn('nik', $nik_all)
+		])->whereIn('nik', $this->niksWithAssessment($nik_all))
 			->get()
 			->flatMap(function ($bio) {
 				return $bio->assessments->map(function ($item) {
@@ -929,7 +935,7 @@ class SyncController extends BaseController
 		$assessment = BiodataModel::with([
 			'assessments.details.group',
 			'assessments.details.detail'
-		])->whereHas('assessments')->whereIn('nik', $nik_all)
+		])->whereIn('nik', $this->niksWithAssessment($nik_all))
 			->get()
 			->flatMap(function ($bio) {
 				return $bio->assessments->map(function ($item) {

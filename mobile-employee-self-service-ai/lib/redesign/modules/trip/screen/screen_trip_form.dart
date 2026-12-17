@@ -625,7 +625,7 @@ class ScreenTripForm extends StatelessWidget {
       trailing: IconButton(tooltip: 'Remove transport'.tr, onPressed: () => c.removeExtra(t, x), icon: Icon(Icons.delete_outline_rounded, size: 18.sp, color: appDanger)),
       children: [
         EssPickerRow(
-            label: 'Transport',
+            label: 'Transport'.tr,
             required: true,
             value: x.type.nama,
             onTap: () async {
@@ -685,7 +685,7 @@ class ScreenTripForm extends StatelessWidget {
       children: [
         if (multi)
           EssPickerRow(
-              label: 'Transport',
+              label: 'Transport'.tr,
               required: true,
               value: t.type.nama,
               onTap: () async {
@@ -1036,7 +1036,7 @@ class TripSummary extends StatelessWidget {
         if (description.trim().isNotEmpty) ('Description'.tr, description),
       ]),
       if (tickets.isNotEmpty)
-        _SummaryCard(title: 'Transport', onEdit: onEdit == null ? null : () => onEdit!('Transport'), rows: [
+        _SummaryCard(title: 'Transport'.tr, onEdit: onEdit == null ? null : () => onEdit!('Transport'), rows: [
           ('Passengers'.tr, tripFor == TripFor.guest ? guests.map((g) => g.name).join(', ') : traveller.name),
           for (final (name, p) in passports) ('Passport'.tr, '@name · @value · exp @value2'.trWith({'name': name, 'value': p.number.text.trim(), 'value2': p.expiry == null ? '-' : DateFormat('d MMM y').format(p.expiry!)})),
         ], sections: [
@@ -1588,7 +1588,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
 
   /// Catatan di bawah satu transport / hotel: siapa yang memegang langkah berikutnya.
   /// [rental]: sewa mobil tidak melalui booking dan persetujuan penawaran; OM langsung issue (UAT OM, 2026-12-15).
-  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, bool rental = false, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason, String? rescheduleUnavailableReason}) {
+  List<TripNote> _itemNotes(DinasDetail t, {required bool hotel, bool rental = false, required String status, required bool refundRequested, required bool changePending, required bool outOfRange, DinasReschedule? reschedule, String? confirmation, String? offerReason, bool rescheduleRejected = false, String? rescheduleRejectedReason, String? rescheduleUnavailableReason, String? refundRejectedReason}) {
     final booked = isBookedRow(status);
     // Jawaban atas penawaran OM menggantikan baris "Booked." (canvas TripCaseItemMore). Selama perubahan menunggu, tidak relevan.
     final answer = changePending ? null : bookingConfirmationLabel(status, confirmation);
@@ -1613,6 +1613,8 @@ class ScreenTripDinasDetail extends StatelessWidget {
       // OM menjawab reschedule terakhir "not available" (F-F): booking lama tetap berlaku, boleh mengajukan lagi.
       if (reschedule == null && rescheduleUnavailableReason != null)
         info(_withReason((hotel ? 'Reschedule not available. Office Management could not get the new dates; this booking stays valid.' : 'Reschedule not available. Office Management could not get the new schedule; this ticket stays valid.').tr, rescheduleUnavailableReason)),
+      // OM menolak refund baris ini: booking tetap berlaku, alasannya tampil di kartu itu sendiri.
+      if (!refundRequested && refundRejectedReason != null) info(_withReason('Refund rejected by Office Management. This booking stays valid.'.tr, refundRejectedReason)),
       if (refundRequested) wait('Refund requested. Office Management is checking with the agent.'.tr),
       if (outOfRange) info('These dates are outside the trip dates. Office Management will fix them.'.tr),
     ];
@@ -1771,7 +1773,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: x.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: false, rental: rental, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason, rescheduleUnavailableReason: x.rescheduleUnavailableReason),
+          : _itemNotes(t, hotel: false, rental: rental, status: x.status, refundRequested: x.cancellationPending, changePending: x.changePending, outOfRange: x.outOfRange, reschedule: r, confirmation: x.confirmationStatus, offerReason: x.idRound == null ? null : c.offerReasons[x.idRound], rescheduleRejected: x.rescheduleRejected, rescheduleRejectedReason: x.rescheduleRejectedReason, rescheduleUnavailableReason: x.rescheduleUnavailableReason, refundRejectedReason: x.refundRejectedReason),
       actions: actions,
     );
   }
@@ -1852,7 +1854,7 @@ class ScreenTripDinasDetail extends StatelessWidget {
       more: more,
       notes: h.canceled || closed
           ? const []
-          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound], rescheduleRejected: h.rescheduleRejected, rescheduleRejectedReason: h.rescheduleRejectedReason, rescheduleUnavailableReason: h.rescheduleUnavailableReason),
+          : _itemNotes(t, hotel: true, status: h.status, refundRequested: h.cancellationPending, changePending: h.changePending, outOfRange: h.outOfRange, reschedule: r, confirmation: h.confirmationStatus, offerReason: h.idRound == null ? null : c.offerReasons[h.idRound], rescheduleRejected: h.rescheduleRejected, rescheduleRejectedReason: h.rescheduleRejectedReason, rescheduleUnavailableReason: h.rescheduleUnavailableReason, refundRejectedReason: h.refundRejectedReason),
       actions: actions,
     );
   }
@@ -2401,7 +2403,7 @@ class _GuestFormState extends State<_GuestForm> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       EssTextField(label: 'Guest name'.tr, required: true, controller: _name, hint: 'As on KTP or passport'.tr, error: _error),
       EssTextField(label: 'KTP NIK'.tr, required: true, controller: _ktp, hint: '16-digit NIK on the ID card'.tr, keyboardType: TextInputType.number, maxLength: 16, error: _ktpError),
-      EssTextField(label: 'Phone number'.tr, required: true, controller: _phone, hint: 'e.g. 0813 2222 0101', keyboardType: TextInputType.phone, error: _phoneError),
+      EssTextField(label: 'Phone number'.tr, required: true, controller: _phone, hint: 'e.g. 0813 2222 0101'.tr, keyboardType: TextInputType.phone, error: _phoneError),
       SizedBox(height: 16.sp),
       Row(children: [
         if (widget.guest != null) ...[

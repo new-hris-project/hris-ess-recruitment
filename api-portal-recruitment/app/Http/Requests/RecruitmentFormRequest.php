@@ -61,7 +61,12 @@ class RecruitmentFormRequest extends ApiRequest
 			...$condition('sections.*.tampil_jika'),
 
 			'sections.*.fields' => ['required', 'array', 'min:1'],
-			'sections.*.fields.*.kode_field' => ['required', 'string', 'max:50', 'regex:/^[a-z][a-z0-9_]*$/'],
+			'sections.*.fields.*.kode_field' => ['required', 'string', 'max:50', function (string $attribute, mixed $value, \Closure $fail) {
+				// a document of the Administration Form keeps its master code as the key (KTP, AKTA_LAHIR, ...)
+				$binding = $this->input(substr($attribute, 0, -strlen('kode_field')) . 'binding');
+				if (preg_match('/^[a-z][a-z0-9_]*$/', (string) $value) || $binding === "document.$value") return;
+				$fail('A field key uses lowercase letters, digits and _ and starts with a letter.');
+			}],
 			'sections.*.fields.*.label' => ['required', 'string', 'max:150'],
 			'sections.*.fields.*.tipe' => ['required', Rule::in(array_keys(RecruitmentFormCatalog::FIELD_TYPES))],
 			'sections.*.fields.*.wajib' => ['sometimes', 'boolean'],
@@ -93,7 +98,6 @@ class RecruitmentFormRequest extends ApiRequest
 	public function messages(): array
 	{
 		return [
-			'sections.*.fields.*.kode_field.regex' => 'A field key uses lowercase letters, digits and _ and starts with a letter.',
 			'sections.*.kolom.*.kode.regex' => 'A column key uses lowercase letters, digits and _ and starts with a letter.',
 			'sections.*.fields.*.file_tipe.regex' => 'List the file extensions separated by commas, e.g. pdf,jpg,png.',
 		];
@@ -122,6 +126,7 @@ class RecruitmentFormRequest extends ApiRequest
 			(array) $this->input('sections'),
 		))))) : [];
 		$keys = [];
+		$groupKeys = [];
 		$bindings = [];
 		$fields = [];
 
@@ -141,8 +146,9 @@ class RecruitmentFormRequest extends ApiRequest
 			foreach ($section['fields'] as $f => $field) {
 				$path = "$name.fields.$f";
 				$key = $field['kode_field'];
-				if (isset($keys[$key])) $validator->errors()->add("$path.kode_field", "The field key \"$key\" is used twice in this form.");
-				$keys[$key] = $path;
+				// unique per group: the rows of Family and References have their own "nama", next to the candidate's own fields
+				if (isset($groupKeys["$group|$key"])) $validator->errors()->add("$path.kode_field", "The field key \"$key\" is used twice in this form.");
+				$groupKeys["$group|$key"] = $keys[$key] = $path;
 				$fields[$path] = $field;
 
 				$binding = $field['binding'] ?? null;
@@ -152,7 +158,7 @@ class RecruitmentFormRequest extends ApiRequest
 					if (empty($field['cnb_isian'])) $validator->errors()->add("$path.cnb_isian", 'Choose how this C&B line is filled in.');
 					$code = $field['kode_komponen_gaji'] ?? null;
 					if ($code !== null && $code !== '' && !isset($payrollCodes[$code])) {
-						$validator->errors()->add("$path.kode_komponen_gaji", "\"$code\" is not an active payroll salary component.");
+						$validator->errors()->add("$path.kode_komponen_gaji", "{$field['label']}: \"$code\" is not an active payroll salary component. Pick another payroll component for this line.");
 					}
 				}
 				if ($binding !== null && $binding !== '') {

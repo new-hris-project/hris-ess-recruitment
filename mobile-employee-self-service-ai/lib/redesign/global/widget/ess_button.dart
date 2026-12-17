@@ -88,15 +88,18 @@ class EssButton extends StatelessWidget {
                     children: [
                       if (icon != null) ...[Icon(icon, size: 18.sp, color: fg), SizedBox(width: 8.sp)],
                       Flexible(
-                        child: Text(
-                          label.tr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // Canvas: tombol putih (Cancel, Stay, Close) tulisannya normal, bukan medium.
-                          style: AppText.button.copyWith(
-                            color: fg,
-                            fontSize: fontSize.sp,
-                            fontWeight: variant == EssButtonVariant.secondary ? FontWeight.w400 : null,
+                        // Huruf besar atau teks panjang: tulisan diperkecil agar muat, tidak dipotong "…".
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label.tr,
+                            maxLines: 1,
+                            // Canvas: tombol putih (Cancel, Stay, Close) tulisannya normal, bukan medium.
+                            style: AppText.button.copyWith(
+                              color: fg,
+                              fontSize: fontSize.sp,
+                              fontWeight: variant == EssButtonVariant.secondary ? FontWeight.w400 : null,
+                            ),
                           ),
                         ),
                       ),

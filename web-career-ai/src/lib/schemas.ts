@@ -9,10 +9,12 @@ import { EDUCATION_LEVELS } from "./types";
 
 type Msg = Dict["validation"];
 
-const ageOk = (iso: string) => {
-  const age = (Date.now() - new Date(iso).getTime()) / (365.25 * 86_400_000);
-  return age >= 17 && age <= 65;
-};
+const ageOf = (iso: string) => (Date.now() - new Date(iso).getTime()) / (365.25 * 86_400_000);
+/** Umur pelamar 17 sampai 65 tahun: aturan yang sama di form lamar dan form portal. */
+export const ageOk = (iso: string) => ageOf(iso) >= 17 && ageOf(iso) <= 65;
+
+/** Aturan antar isian ikut dicek walau isian lain masih salah, supaya semua kekurangan tampil sekaligus. */
+const always = () => true;
 
 export const PHONE_RE = /^(\+62|62|0)8\d{7,12}$/;
 
@@ -51,10 +53,18 @@ export function buildApplySchema(m: Msg) {
     .refine((v) => v.freshGraduate || !!v.positionCode || v.positionExperience.length >= 2, {
       message: m.positionExperience,
       path: ["positionExperience"],
+      when: always,
     })
     .refine((v) => v.freshGraduate || v.lastCompany.length >= 2, {
       message: m.lastCompany,
       path: ["lastCompany"],
+      when: always,
+    })
+    // Lama pengalaman tidak mungkin melebihi usia kerja (dihitung sejak umur 15).
+    .refine((v) => v.freshGraduate || !v.birthDate || !ageOk(v.birthDate) || !/^\d{1,2}$/.test(v.yearsOfExperience) || Number(v.yearsOfExperience) <= ageOf(v.birthDate) - 15, {
+      message: m.yearsTooMany,
+      path: ["yearsOfExperience"],
+      when: always,
     });
 }
 

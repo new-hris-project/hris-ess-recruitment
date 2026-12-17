@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { deleteListRowAction, dependentMasterAction, saveDetailAction, saveListRowAction, submitFormAction, type ActionState } from "@/lib/actions/portal";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/format";
 import { DETAIL_SECTIONS, LIST_FIELDS, LISTS, formatProblems, missingFieldLabel, type DependentList, type DetailSection, type FormField } from "./form-config";
 
 type Values = Record<string, string>;
+/** Bagian [key] punya isian yang belum di-Simpan. */
+type OnDirty = (key: string, dirty: boolean) => void;
 
 /** Nilai pilihan "Lainnya" di dropdown (tidak pernah dikirim ke API). */
 const OTHER = "__other__";
@@ -105,16 +107,21 @@ export function ProfileForm({
   withSubmit?: boolean;
 }) {
   const locked = readOnly || !!profile.portal_submitted_at;
+  // bagian yang isiannya belum di-Simpan: form tidak boleh dikirim dulu, karena yang terkirim hanya data yang sudah disimpan
+  const [unsaved, setUnsaved] = useState<string[]>([]);
+  const onDirty = useCallback((key: string, dirty: boolean) => {
+    setUnsaved((cur) => (cur.includes(key) === dirty ? cur : dirty ? [...cur, key] : cur.filter((k) => k !== key)));
+  }, []);
   return (
     <div className="space-y-6">
       {(!sections || sections.includes("general")) && <AccountPanel profile={profile} />}
       {DETAIL_SECTIONS.filter((s) => !sections || sections.includes(s.key)).map((s) => (
-        <DetailSectionForm key={s.key} section={s} detail={profile.detail as Record<string, unknown> | null} masters={masters} searchLabels={searchLabels} locked={locked} />
+        <DetailSectionForm key={s.key} section={s} detail={profile.detail as Record<string, unknown> | null} masters={masters} searchLabels={searchLabels} locked={locked} onDirty={onDirty} />
       ))}
       {lists.map((l) => (
-        <ListSection key={l} list={l} rows={profile[PROFILE_LISTS[l].key] as unknown as Row[]} masters={masters} locked={locked} />
+        <ListSection key={l} list={l} rows={profile[PROFILE_LISTS[l].key] as unknown as Row[]} masters={masters} locked={locked} onDirty={onDirty} />
       ))}
-      {!locked && withSubmit && <SubmitPanel hasDetail={!!profile.detail} missing={missingRequired(profile, sections, lists)} unmarriedWithSpouse={unmarriedWithSpouse(profile, masters)} />}
+      {!locked && withSubmit && <SubmitPanel unsaved={unsaved} hasDetail={!!profile.detail} missing={missingRequired(profile, sections, lists)} unmarriedWithSpouse={unmarriedWithSpouse(profile, masters)} />}
     </div>
   );
 }
@@ -186,12 +193,14 @@ function DetailSectionForm({
   masters,
   searchLabels,
   locked,
+  onDirty,
 }: {
   section: DetailSection;
   detail: Record<string, unknown> | null;
   masters: PortalMasters;
   searchLabels: Record<string, string>;
   locked: boolean;
+  onDirty: OnDirty;
 }) {
   const { t } = useI18n();
   const fm = t.portal.form;
@@ -204,6 +213,7 @@ function DetailSectionForm({
   const [state, setState] = useState<ActionState>();
   const [pending, start] = useTransition();
   const dirty = sectionKeys(section.fields).some((k) => (values[k] ?? "") !== (baseline[k] ?? ""));
+  useEffect(() => onDirty(section.key, !locked && dirty), [onDirty, section.key, locked, dirty]);
 
   const save = () => {
     // UAT 52: isian wajib yang terlihat harus terisi sebelum bagian ini disimpan
@@ -222,7 +232,7 @@ function DetailSectionForm({
       setState({
         ok: false,
         error: fm.fixFormat,
-        fieldErrors: Object.fromEntries(Object.entries(bad).map(([k, p]) => [k, p === "phone" ? fm.phoneFormat : fm.ktpFormat])),
+        fieldErrors: Object.fromEntries(Object.entries(bad).map(([k, p]) => [k, p === "phone" ? fm.phoneFormat : p === "age" ? t.validation.age : fm.ktpFormat])),
       } as ActionState);
       return;
     }
@@ -573,7 +583,7 @@ function DependentSelect({
 
 // ---------------------------------------------------------------------------------------------------------------
 
-function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows: Row[]; masters: PortalMasters; locked: boolean }) {
+function ListSection({ list, rows, masters, locked, onDirty }: { list: ProfileList; rows: Row[]; masters: PortalMasters; locked: boolean; onDirty: OnDirty }) {
   const { t, f: fmt } = useI18n();
   const fm = t.portal.form;
   const router = useRouter();
@@ -653,7 +663,7 @@ function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows:
           {items.map((row) =>
             editing === row.id ? (
               <li key={row.id} className="px-5 py-4">
-                <RowEditor list={list} row={row} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
+                <RowEditor list={list} row={row} masters={masters} onDirty={onDirty} onSaved={saved} onCancel={() => setEditing(null)} />
               </li>
             ) : (
               <li key={row.id} className="flex items-start gap-3 px-5 py-3">
@@ -676,7 +686,7 @@ function ListSection({ list, rows, masters, locked }: { list: ProfileList; rows:
           )}
           {editing === "new" && (
             <li className="px-5 py-4">
-              <RowEditor list={list} masters={masters} onSaved={saved} onCancel={() => setEditing(null)} />
+              <RowEditor list={list} masters={masters} onDirty={onDirty} onSaved={saved} onCancel={() => setEditing(null)} />
             </li>
           )}
         </ul>
@@ -706,12 +716,14 @@ function RowEditor({
   list,
   row,
   masters,
+  onDirty,
   onSaved,
   onCancel,
 }: {
   list: ProfileList;
   row?: Row;
   masters: PortalMasters;
+  onDirty: OnDirty;
   onSaved: (row: Row) => void;
   onCancel: () => void;
 }) {
@@ -719,9 +731,13 @@ function RowEditor({
   const fm = t.portal.form;
   const router = useRouter();
   const fields = LIST_FIELDS[list];
-  const [values, setValues] = useState<Values>(() =>
-    Object.fromEntries(fields.map((f) => [f.key, row ? toValue(row[f.key], f.type) : (f.initial ?? "")])),
-  );
+  const [first] = useState<Values>(() => Object.fromEntries(fields.map((f) => [f.key, row ? toValue(row[f.key], f.type) : (f.initial ?? "")])));
+  const [values, setValues] = useState<Values>(first);
+  const dirty = fields.some((f) => (values[f.key] ?? "") !== (first[f.key] ?? ""));
+  useEffect(() => {
+    onDirty(list, dirty);
+    return () => onDirty(list, false);
+  }, [onDirty, list, dirty]);
   const [state, setState] = useState<ActionState>();
   const [pending, start] = useTransition();
   const firstMissing = fields.find((f) => isRequired(f, values) && !(values[f.key] ?? "").trim());
@@ -780,11 +796,11 @@ function RowEditor({
 
 // ---------------------------------------------------------------------------------------------------------------
 
-function SubmitPanel({ hasDetail, missing, unmarriedWithSpouse }: { hasDetail: boolean; missing: string[]; unmarriedWithSpouse: boolean }) {
+function SubmitPanel({ unsaved, hasDetail, missing, unmarriedWithSpouse }: { unsaved: string[]; hasDetail: boolean; missing: string[]; unmarriedWithSpouse: boolean }) {
   const { t } = useI18n();
   const fm = t.portal.form;
   const label = useMissingLabel();
-  const blocked = !hasDetail ? fm.missingDetail : missing.length ? fm.missingRequired(missing.map(label).join(", ")) : unmarriedWithSpouse ? fm.unmarriedWithSpouse : undefined;
+  const blocked = unsaved.length ? fm.unsavedBeforeSubmit(unsaved.map((k) => fm.sections[k as keyof typeof fm.sections]).join(", ")) : !hasDetail ? fm.missingDetail : missing.length ? fm.missingRequired(missing.map(label).join(", ")) : unmarriedWithSpouse ? fm.unmarriedWithSpouse : undefined;
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string>();

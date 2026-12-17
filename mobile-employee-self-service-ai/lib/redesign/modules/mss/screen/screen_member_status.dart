@@ -177,7 +177,7 @@ class _ScreenMemberStatusState extends State<ScreenMemberStatus> {
           EssProgressCard(
             icon: Icons.medical_services_outlined,
             title: 'Medical claims'.tr,
-            subtitle: '${widget.day.year} limit ${Format.rupiah(s.medicalLimit)}',
+            subtitle: '@year limit @value'.trWith({'year': '${widget.day.year}', 'value': Format.rupiah(s.medicalLimit)}),
             badge: s.medicalPending > 0 ? '@value pending'.trWith({'value': '${s.medicalPending}'}) : null,
             progress: s.medicalLimit == 0 ? 0 : s.medicalUsed / s.medicalLimit,
             color: appPurple,

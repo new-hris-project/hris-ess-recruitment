@@ -34,7 +34,8 @@ class CandidateDetailRequest extends ApiRequest
 			'kewarganegaraan' => ['nullable', 'string', new HrisMasterExists('mst_negara')],
 			'tempat_lahir' => ['nullable', 'string', new HrisMasterExists('mst_kota')],
 			'tempat_lahir_lainnya' => ['nullable', 'string', 'max:100'],
-			'tanggal_lahir' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+			// the same minimum age as POST /apply
+			'tanggal_lahir' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:' . now(resolve('app_timezone'))->subYears(ApplyRequest::MIN_AGE)->toDateString()],
 			'kode_status_pernikahan' => ['nullable', 'string', new HrisMasterExists('mst_status_pernikahan')],
 			'kode_agama' => ['nullable', 'string', new HrisMasterExists('mst_agama')],
 			'alamat_saat_ini' => ['nullable', 'string', 'max:1000'],
@@ -136,6 +137,11 @@ class CandidateDetailRequest extends ApiRequest
 	}
 
 	/** Not the same KTP address: one must be sent or already stored. */
+	public function messages(): array
+	{
+		return ['tanggal_lahir.before_or_equal' => 'The candidate must be at least ' . ApplyRequest::MIN_AGE . ' years old.'];
+	}
+
 	public function withValidator(Validator $validator): void
 	{
 		$validator->after(function (Validator $validator) {

@@ -6,6 +6,7 @@ import { findStep, type CandidateForm, type DocumentRequest, type FormStatus, ty
 import { Badge, PageHeader, Panel, PanelHeader } from "@/components/ui";
 import { cn, wib } from "@/lib/format";
 import { notificationsSeenAt } from "@/lib/session";
+import { EMPLOYMENT } from "@/lib/services/jobs";
 import { getI18n } from "@/i18n/server";
 import { notificationText } from "./notification-text";
 import { WithdrawButton } from "./withdraw-button";
@@ -115,7 +116,7 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
           )}
 
           <Panel>
-            <PanelHeader title={p.steps} eyebrow={p.stepsHint} />
+            <PanelHeader title={p.steps} hint={p.stepsHint} />
             {process.stages.length ? (
               <ol className="divide-y divide-line-soft">
                 {process.stages.map((stage, i) => (
@@ -151,9 +152,9 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
             <Panel>
               <PanelHeader eyebrow={p.job} title={job.posisi?.nama ?? job.kode_talent_request} />
               <dl className="space-y-2 px-5 py-4 text-sm">
-                {job.department && <Row k={t.job.company} v={[job.perusahaan?.nama, job.department.nama].filter(Boolean).join(" · ")} />}
+                {job.department && <Row k={job.perusahaan ? t.job.company : t.jobs.filters.department} v={[job.perusahaan?.nama, job.department.nama].filter(Boolean).join(" · ")} />}
                 {job.lokasi && <Row k={t.jobs.filters.location} v={[job.lokasi.nama, job.lokasi.kota].filter(Boolean).join(", ")} />}
-                {job.tipe_karyawan && <Row k={t.jobs.filters.type} v={job.tipe_karyawan.nama} />}
+                {job.tipe_karyawan && <Row k={t.jobs.filters.type} v={EMPLOYMENT[job.tipe_karyawan.kode] ? t.employment[EMPLOYMENT[job.tipe_karyawan.kode]!] : job.tipe_karyawan.nama} />}
                 {me.applied_at && <Row k={p.appliedOn("").trim()} v={f.date(wib(me.applied_at))} />}
               </dl>
             </Panel>

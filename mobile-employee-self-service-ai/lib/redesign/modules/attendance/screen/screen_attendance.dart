@@ -158,7 +158,7 @@ class ScreenAttendanceForm extends StatelessWidget {
   Future<void> _pickTime(bool isIn) async {
     final t = await TimePickerSheet.show(
       title: isIn ? 'Time in'.tr : 'Time out'.tr,
-      subtitle: 'Same picker for time out, departure time and hourly leave'.tr,
+      subtitle: controller.date.value == null ? null : Format.longDate(controller.date.value!),
       initial: isIn ? (controller.timeIn.value ?? const TimeOfDay(hour: 8, minute: 0)) : (controller.timeOut.value ?? const TimeOfDay(hour: 17, minute: 0)),
     );
     if (t == null) return;

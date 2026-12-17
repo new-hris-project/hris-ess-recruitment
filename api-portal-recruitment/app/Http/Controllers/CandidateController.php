@@ -101,9 +101,11 @@ class CandidateController extends BaseController
 		$rejections = $this->screeningRejections($page->getCollection()->pluck('kode')->all());
 		$failures = $this->failures($page->getCollection()->filter(fn($c) => $c->status_rekrutmen === RecruitmentStatus::Failed)->pluck('kode')->all());
 
+		TrnCandidateModel::loadForList($page->getCollection());
+
 		return $this->jsonTrue([
 			'data' => $page->getCollection()->map(fn($candidate) => [
-				...$candidate->toArray(),
+				...$candidate->withoutRelations()->toArray(),
 				'steps' => $candidate->stepsWithProgress(),
 				'lowongan' => $lowongan[$candidate->kode_talent_request] ?? $this->emptyLowongan($candidate),
 				'screening_rejection' => $candidate->isInProcess() && $candidate->tahap === CandidateStage::Screening ? ($rejections[$candidate->kode] ?? null) : null,

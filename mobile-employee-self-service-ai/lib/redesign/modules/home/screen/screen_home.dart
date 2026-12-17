@@ -219,7 +219,7 @@ class _ToDo extends StatelessWidget {
             padding: EdgeInsets.only(bottom: 6.sp),
             child: Row(children: [
               Expanded(child: Text('To do'.tr, style: AppText.title.copyWith(fontWeight: FontWeight.w500))),
-              Text('${rows.length} ${rows.length == 1 ? 'item' : 'items'}', style: AppText.caption),
+              Text(rows.length == 1 ? '1 item'.tr : '@n items'.trWith({'n': '${rows.length}'}), style: AppText.caption),
             ]),
           ),
           ...rows,

@@ -11,6 +11,9 @@ namespace App\Support;
  */
 class HrisPayroll
 {
+	private const CNB = ['salary-items', 'cnb-salary-items', 'salary-templates', 'cnb-company-templates', 'cnb-bpjs-employment-map',
+		'cnb-bpjs-health-map', 'cnb-bpjs-formulas', 'bpjs-employment', 'bpjs-health'];
+
 	/** @var array<string, array<string, array>> within one request */
 	private static array $memo = [];
 
@@ -18,14 +21,27 @@ class HrisPayroll
 	public static function rows(string $name): array
 	{
 		if (isset(self::$memo[$name])) return self::$memo[$name];
-		// full-api, option 2: asked from HRIS on every request, kept only within the request
+		// full-api, option 2: asked from HRIS on every request, kept only within the request. The masters a C&B proposal needs
+		// together come in one call (17-12-2026); an HRIS without masters-bundle is asked one by one, as before
+		if (in_array($name, self::CNB, true)) {
+			$names = array_values(array_filter(self::CNB, fn(string $n) => !isset(self::$memo[$n])));
+			$got = HrisApi::together(['m' => ['masters-bundle', ['names' => implode(',', $names)]]])['m'];
+			foreach ($got['data'] ?? [] as $n => $list) self::$memo[$n] = self::keyed($list);
+			if (isset(self::$memo[$name])) return self::$memo[$name];
+		}
+
+		return self::$memo[$name] = self::keyed(HrisApi::all('masters/' . $name));
+	}
+
+	private static function keyed(array $list): array
+	{
 		$rows = [];
-		foreach (HrisApi::all('masters/' . $name) as $r) {
+		foreach ($list as $r) {
 			$a = (array) ($r['attributes'] ?? []);
 			$rows[(string) $r['code']] = $a + ['kode' => (string) $r['code'], 'nama' => $r['name'] ?? null, 'aktif' => (bool) ($r['active'] ?? false)];
 		}
 
-		return self::$memo[$name] = $rows;
+		return $rows;
 	}
 
 	/** The active rows only. @return array<string, array> */

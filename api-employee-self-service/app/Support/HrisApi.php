@@ -84,6 +84,63 @@ class HrisApi
 	}
 
 	/**
+	 * Different GETs at the same time: key => [path, query] gives key => decoded body (null when HRIS does not know the path).
+	 * @throws RuntimeException
+	 */
+	public static function together(array $calls): array
+	{
+		$responses = Http::pool(fn (Pool $pool) => array_map(
+			fn ($key) => self::client($pool->as((string) $key))->get($calls[$key][0], $calls[$key][1] ?? []), array_keys($calls)));
+		$out = [];
+		foreach ($calls as $key => [$path]) {
+			$res = $responses[(string) $key] ?? null;
+			if ($res instanceof \Throwable || $res === null) {
+				Log::error('HRIS API v1 unreachable for ' . strtok($path, '/?'));
+				throw new RuntimeException('HRIS is not reachable.');
+			}
+			if (!$res->successful() && $res->status() !== 404) {
+				Log::error('HRIS API v1 answered ' . $res->status() . ' for ' . strtok($path, '/?'));
+				throw new RuntimeException('HRIS answered ' . $res->status() . ' for ' . strtok($path, '/?') . '.');
+			}
+			$out[$key] = $res->successful() ? ($res->json() ?? []) : null;
+		}
+
+		return $out;
+	}
+
+	/** all() of several paged lists, their first pages at the same time: key => [path, query] gives key => rows. @throws RuntimeException */
+	public static function allTogether(array $calls): array
+	{
+		$out = [];
+		foreach (self::together(array_map(fn ($c) => [$c[0], ($c[1] ?? []) + ['page' => 1, 'per_page' => self::PAGE]], $calls)) as $key => $res) {
+			$rows = $res['data'] ?? [];
+			$out[$key] = $res !== null && count($rows) >= (int) ($res['meta']['total'] ?? count($rows)) ? $rows : self::all($calls[$key][0], $calls[$key][1] ?? []);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Several masters in one call (GET masters-bundle, 17-12-2026): name => rows, the same rows as masters/{name}; $codes = only
+	 * the records with these codes. An HRIS without masters-bundle is asked per master, as before. @throws RuntimeException
+	 */
+	public static function masters(array $names, ?array $codes = null): array
+	{
+		$names = array_values(array_unique($names));
+		$query = ['names' => implode(',', $names)] + ($codes === null ? [] : ['codes' => implode(',', $codes)]);
+		$res = self::together(['m' => ['masters-bundle', $query]])['m'];
+		if ($res !== null) {
+			return $res['data'] ?? [];
+		}
+		$out = [];
+		foreach ($names as $name) {
+			$out[$name] = $codes === null ? self::all('masters/' . $name) : self::masterRecords($name, $codes);
+		}
+
+		return $out;
+	}
+
+	/**
 	 * GET employees/{nik}/{type} for many NIKs, $concurrency at a time. NIK => rows. A NIK HRIS does not know (404) gives [].
 	 * @throws RuntimeException when HRIS fails for another reason
 	 */

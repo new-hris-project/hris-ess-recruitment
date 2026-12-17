@@ -187,7 +187,9 @@ export function DocumentUpload({
   const missing = fields
     .filter((f) => f.required && !values[f.key]?.trim())
     .map((f) => f.key);
-  const dirty = JSON.stringify(values) !== JSON.stringify(toValues(doc.data));
+  // per isian: urutan kunci dari server bisa berbeda dengan urutan pengisian
+  const savedValues = toValues(doc.data);
+  const dirty = fields.some((f) => (values[f.key] ?? "") !== (savedValues[f.key] ?? ""));
   const canSubmit =
     editable &&
     !pending &&

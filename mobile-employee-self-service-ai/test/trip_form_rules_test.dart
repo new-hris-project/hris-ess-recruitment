@@ -10,7 +10,10 @@ class _Approver extends ControllerApprover {
   @override
   Future<void> load() async {}
   @override
-  String get leader => 'Test Lead';
+  String get leader => 'Test Lead or Second Lead';
+  // a business trip has one approver (api-ess DinasApproverService), not "or"
+  @override
+  String get tripLeader => 'Test Lead';
 }
 
 const _plane = DinasTransportType(kode: 'AIRPLANE', nama: 'Airplane', isIntercity: true, locationType: 'AIRPORT');

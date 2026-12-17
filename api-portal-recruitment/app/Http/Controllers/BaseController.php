@@ -284,6 +284,8 @@ class BaseController extends Controller
 
         // return real value string start after iv size is not base64
         if (!$this->isBase64(substr($value, -24))) return $value;
+        // an encrypted value ends with a 16-byte iv; a plain text of 25+ letters/digits (a reset token, a long password) is not encrypted (17-12-2026)
+        if (strlen(base64_decode(substr($value, -24))) !== 16) return $value;
         // dd($value);
 
         //// evan aplicable method on flutter and web

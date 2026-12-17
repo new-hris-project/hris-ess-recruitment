@@ -118,7 +118,7 @@ class _ScreenMyInfoState extends State<ScreenMyInfo> {
               ]),
             ),
             SizedBox(height: 14.sp),
-            EssChipBar(labels: ['General info'.tr, 'IDP', 'History'], selected: _chip, onDark: true, onSelected: _jump),
+            EssChipBar(labels: ['General info'.tr, 'IDP', 'History'.tr], selected: _chip, onDark: true, onSelected: _jump),
           ]),
         ),
         children: [
@@ -382,7 +382,7 @@ class _ProgramCard extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${idp ? 'IDP' : 'Talent Development'.tr} · ${p.title}', style: AppText.bodyStrong),
+              Text(idp ? 'IDP · ${p.title}' : 'Talent Development'.tr, style: AppText.bodyStrong),
               SizedBox(height: 2.sp),
               Text(['${idp ? 'Mentor' : 'Leader'} ${p.mentorName}', if (extra.isNotEmpty) extra].join(' · '), style: AppText.caption),
             ]),

@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -181,6 +182,7 @@ class ControllerAttendanceForm extends GetxController {
   Future<void> submit() async {
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError([dateError.value, timeError.value, descriptionError.value]);
       return;
     }
     // Cek ke server, bukan cache riwayat: pengajuan bisa dibuat dari perangkat lain.

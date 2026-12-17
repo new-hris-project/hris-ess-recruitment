@@ -138,6 +138,7 @@ class PortalStatusController extends BaseController
 	public function masters()
 	{
 		// full-api: the HRIS masters from the HRIS API v1; tipe_ptkp is the fixed list of HRIS (HrisMasters::FIXED)
+		HrisMasters::need(HrisMasters::PERSON);
 		$list = fn(string $table, ?string $prefix = null) => HrisMasters::list($table, $prefix ? fn($r) => str_starts_with($r->kode, $prefix) : null);
 
 		return $this->jsonTrue(['data' => [

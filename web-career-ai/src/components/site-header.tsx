@@ -21,7 +21,15 @@ export async function SiteHeader() {
             {t.nav.jobs}
           </Link>
           <LinkButton href={session ? "/portal" : "/portal/login"} variant="outline" size="sm" className="ml-1">
-            {session ? t.nav.portal : t.nav.login}
+            {session ? (
+              <>
+                {/* di HP label pendek, supaya tidak menempel ke logo */}
+                <span className="sm:hidden">Portal</span>
+                <span className="hidden sm:inline">{t.nav.portal}</span>
+              </>
+            ) : (
+              t.nav.login
+            )}
           </LinkButton>
           <LanguageSwitcher className="ml-1" />
         </nav>

@@ -54,6 +54,72 @@ class HrisMasters
 	/** @var array<string, Collection> within one request */
 	private static array $memo = [];
 
+	/**
+	 * Masters that one screen needs together: asked in one call (GET masters-bundle) instead of one call per master (17-12-2026).
+	 * ORG comes with the organization structure (HrisOrg::slots).
+	 */
+	public const ORG = ['mst_posisi', 'mst_department', 'mst_lokasi', 'mst_lokasi_grup', 'mst_perusahaan', 'mst_grup_bisnis', 'mst_unit_bisnis',
+		'mst_tipe_karyawan', 'mst_grup_tingkat_jabatan', 'mst_tingkat_jabatan', 'trn_hari_libur'];
+	public const ADDRESS = ['mst_kecamatan', 'mst_kota', 'mst_provinsi', 'mst_negara'];
+	public const PERSON = ['mst_agama', 'mst_status_pernikahan', 'mst_negara', 'mst_provinsi', 'mst_jurusan_pendidikan', 'mst_bank'];
+
+	/** The call for the ones of $tables not asked yet in this request, null when none is left. @return array{0: string, 1: array}|null */
+	public static function bundle(array $tables): ?array
+	{
+		$names = [];
+		foreach ($tables as $t) {
+			if (!isset(self::$memo[$t]) && isset(self::NAMES[$t])) $names[] = self::NAMES[$t];
+		}
+
+		return $names ? ['masters-bundle', ['names' => implode(',', $names)]] : null;
+	}
+
+	/** Keeps the answer of bundle() for this request; null (HRIS without masters-bundle) = each master is asked alone, as before. */
+	public static function keep(?array $answer): void
+	{
+		$tables = array_flip(self::NAMES);
+		foreach ($answer['data'] ?? [] as $name => $rows) {
+			if ($table = $tables[$name] ?? null) self::$memo[$table] = self::keyed($table, $rows);
+		}
+	}
+
+	/** Asks $tables in one call, so that rows() of each of them needs no call of its own. */
+	public static function need(array $tables): void
+	{
+		if ($call = self::bundle($tables)) self::keep(HrisApi::together(['m' => $call])['m']);
+	}
+
+	/**
+	 * The names of a few codes without the whole lists: [table => codes] gives [table => [kode => nama]], in one call. A table
+	 * already asked in this request is read from it. Nothing for a code HRIS does not know (the caller falls back to any()).
+	 */
+	public static function names(array $want): array
+	{
+		$out = $ask = $codes = [];
+		foreach ($want as $table => $list) {
+			if (isset(self::$memo[$table])) $out[$table] = array_filter(self::pluck($table, $list), 'filled');
+			elseif (isset(self::NAMES[$table])) {
+				$ask[self::NAMES[$table]] = $table;
+				array_push($codes, ...array_map('strval', $list));
+			}
+		}
+		if (!$ask) return $out;
+		$got = HrisApi::together(['m' => ['masters-bundle', ['names' => implode(',', array_keys($ask)), 'codes' => implode(',', array_unique($codes))]]])['m'];
+		foreach ($got['data'] ?? [] as $name => $rows) {
+			foreach ($rows as $r) {
+				$row = self::row($ask[$name], $r);
+				if (filled($row['nama'])) $out[$ask[$name]][$row['kode']] = $row['nama'];
+			}
+		}
+
+		return $out;
+	}
+
+	private static function keyed(string $table, array $rows): Collection
+	{
+		return collect($rows)->map(fn ($r) => (object) self::row($table, $r))->keyBy('kode');
+	}
+
 	/** Every row of the master, active and inactive. */
 	public static function rows(string $table): Collection
 	{
@@ -68,9 +134,10 @@ class HrisMasters
 		}
 		$name = self::NAMES[$table] ?? throw new \InvalidArgumentException("HRIS API v1 has no master for $table");
 		// full-api, option 2: asked from HRIS on every request, kept only within the request
-		$rows = array_map(fn ($r) => self::row($table, $r), HrisApi::all('masters/' . $name));
+		// the whole list in one answer, not one call per 500 rows
+		self::need([$table]);
 
-		return self::$memo[$table] = collect($rows)->map(fn ($r) => (object) $r)->keyBy('kode');
+		return self::$memo[$table] ??= self::keyed($table, HrisApi::all('masters/' . $name));
 	}
 
 	public static function find(string $table, ?string $kode): ?object

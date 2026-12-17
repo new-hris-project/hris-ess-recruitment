@@ -86,6 +86,13 @@ class DinasRescheduleTest extends DinasDatabaseTestCase
         (new DinasRescheduleService())->request($row, ['id_round' => $round->id, 'departure_at' => '2027-01-11 09:00:00', 'reason' => 'Outside'], 'EMP');
     }
 
+    public function test_reschedule_to_the_current_schedule_is_refused(): void
+    {
+        [$row, , $round] = $this->issuedTransport();
+        $this->expectExceptionObject(DinasRefusal::key('reschedule_same_schedule'));
+        (new DinasRescheduleService())->request($row, ['id_round' => $round->id, 'departure_at' => (string) $row->getRawOriginal('departure_at'), 'reason' => 'Same'], 'EMP');
+    }
+
     public function test_only_designated_superior_can_decide_and_cannot_self_approve(): void
     {
         [$row, , $round] = $this->issuedTransport();

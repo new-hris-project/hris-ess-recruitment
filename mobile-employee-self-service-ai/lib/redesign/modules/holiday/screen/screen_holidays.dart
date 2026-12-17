@@ -17,7 +17,7 @@ ModelHoliday? nextHoliday(List<ModelHoliday> list, {DateTime? now}) {
 String daysUntil(DateTime d, {DateTime? now}) {
   final n = now ?? DateTime.now();
   final days = DateTime(d.year, d.month, d.day).difference(DateTime(n.year, n.month, n.day)).inDays;
-  return switch (days) { 0 => 'today', 1 => 'tomorrow', _ => 'in @days days'.trWith({'days': '$days'}) };
+  return switch (days) { 0 => 'today'.tr, 1 => 'tomorrow'.tr, _ => 'in @days days'.trWith({'days': '$days'}) };
 }
 
 /// Hari libur (canvas Holidays): libur berikutnya, yang akan datang, dan yang sudah lewat tahun ini.

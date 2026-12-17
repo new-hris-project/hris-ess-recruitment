@@ -33,6 +33,9 @@ class HrisLive
 	/** nik => true: employee rows loaded (or HRIS does not know it) */
 	private array $employees = [];
 
+	/** nik => true: superiors of the loaded employees */
+	private array $bosses = [];
+
 	/** superior key "1|nik" => NIKs under them */
 	private array $superiors = [];
 
@@ -107,6 +110,7 @@ class HrisLive
 		$this->hint = null;
 		// every HRIS table the SQL names, with or without "hrisv1." (a validation rule "hrisv1.<table>" arrives without it)
 		$tables = array_filter(array_keys(HrisRows::TABLES), fn ($t) => preg_match('/(?<![a-z_0-9])' . $t . '(?![a-z_0-9])/i', $sql));
+		$masters = [];
 		foreach ($tables as $table) {
 			$this->make($table);
 			if (isset($this->whole[$table])) {
@@ -122,12 +126,26 @@ class HrisLive
 			} elseif (in_array($table, HrisRows::ORG, true)) {
 				$this->org();
 			} elseif (isset(HrisRows::MASTERS[$table])) {
-				$this->master($table, $hint);
+				$masters[] = $table;
 			} else {
 				// trn_gaji_final: nobody reads it any more (TrnGajiFinalModel asks HRIS payroll/periods)
 				$this->whole[$table] = true;
 			}
 		}
+		if ($masters) {
+			// after the employees of the query: their codes tell which master records it can reach
+			$this->masters($masters, $hint, $this->ofEmployees($tables, $hint));
+		}
+	}
+
+	/**
+	 * A query that reaches the masters only from the employees it asks (from mst_biodata or the history tables, by NIK or inside
+	 * within()): the masters of those employees are enough, not the whole lists.
+	 */
+	private function ofEmployees(array $tables, ?array $hint): bool
+	{
+		return !isset($this->whole['mst_biodata']) && !array_intersect($tables, HrisRows::ORG) && array_intersect($tables, HrisRows::EMPLOYEE)
+			&& ($this->within > 0 || ($hint && in_array($hint['table'], HrisRows::EMPLOYEE, true) && in_array($hint['column'], ['nik', 'nik_superior_01', 'nik_superior_02'], true)));
 	}
 
 	// ---- loading -------------------------------------------------------------------------------------------------
@@ -154,6 +172,11 @@ class HrisLive
 	{
 		$want = array_values(array_unique(array_filter(array_map(fn ($n) => strtoupper(trim((string) $n)), $niks),
 			fn ($n) => $n !== '' && strlen($n) <= 30 && !isset($this->employees[$n]))));
+		if ($want) {
+			// the superiors of the employees already loaded come along: lists ask them next (approver names)
+			$also = array_values(array_filter(array_diff(array_keys($this->bosses), $want), fn ($n) => !isset($this->employees[$n])));
+			$want = array_merge($want, array_slice(array_map('strval', $also), 0, 100));
+		}
 		foreach (array_chunk($want, 500) as $chunk) {
 			$rows = HrisApi::post('employees/batch', ['employee_no' => $chunk])['data'] ?? [];
 			$this->put(HrisRows::employees($rows), true);
@@ -176,7 +199,7 @@ class HrisLive
 			}
 		}
 		foreach (array_chunk($want, 200) as $chunk) {
-			$rows = HrisApi::all('employees', ['status' => 'all', 'superior_' . $level => implode(',', $chunk)]);
+			$rows = $this->ahead[$level . '|' . implode(',', $chunk)] ?? HrisApi::all('employees', self::underQuery($level, $chunk));
 			$this->put(HrisRows::employees($rows), true);
 			foreach ($chunk as $boss) {
 				$this->superiors[$level . '|' . $boss] = [];
@@ -204,12 +227,34 @@ class HrisLive
 		$team = [];
 		$front = [$nik];
 		for ($depth = 0; $front && $depth < 30; $depth++) {
+			$this->askAhead($front);
 			$next = array_diff(array_merge($this->loadUnder(1, $front), $this->loadUnder(2, $front)), $team, [$nik]);
 			$team = array_merge($team, $next);
 			$front = array_values($next);
 		}
 
 		return array_values($team);
+	}
+
+	/** "level|superiors" => rows asked by askAhead(), used by loadUnder() right after */
+	private array $ahead = [];
+
+	private static function underQuery(int $level, array $bosses): array
+	{
+		return ['status' => 'all', 'superior_' . $level => implode(',', $bosses)];
+	}
+
+	/** the two lists loadTeam() needs of one level (superior 1 and superior 2), at the same time */
+	private function askAhead(array $bosses): void
+	{
+		$calls = [];
+		foreach ([1, 2] as $level) {
+			$want = array_values(array_filter(array_unique(array_map('strval', $bosses)), fn ($b) => !isset($this->superiors[$level . '|' . $b])));
+			if ($want && count($want) <= 200) {
+				$calls[$level . '|' . implode(',', $want)] = ['employees', self::underQuery($level, $want)];
+			}
+		}
+		$this->ahead = count($calls) > 1 ? HrisApi::allTogether($calls) : [];
 	}
 
 	private function allEmployees(string $sql): void
@@ -308,9 +353,12 @@ class HrisLive
 		if ($table !== 'trn_keluarga') {
 			return [];
 		}
-		$this->ctx['relations'] ??= (function () {
+		if (!isset($this->ctx['relations'], $this->ctx['marital'])) {
+			$lists = HrisApi::masters(['family-relations', 'marital-statuses']);
+		}
+		$this->ctx['relations'] ??= (function () use (&$lists) {
 			$out = [];
-			foreach (HrisApi::all('masters/family-relations') as $r) {
+			foreach ($lists['family-relations'] ?? [] as $r) {
 				$sys = strtolower(trim((string) ($r['attributes']['sys_rel'] ?? '')));
 				foreach ([$r['code'] ?? null, $r['name'] ?? null] as $k) {
 					if ($k !== null && $k !== '') {
@@ -322,7 +370,7 @@ class HrisLive
 			return $out;
 		})();
 		$this->ctx['marital'] ??= array_map(fn ($k) => $k, array_change_key_case(array_column(HrisRows::master('mst_status_pernikahan',
-			HrisApi::all('masters/marital-statuses'), fn () => []), 'kode', 'nama'), CASE_LOWER)) + ['single' => 'MS001', 'married' => 'MS004', 'widowed' => 'MS002'];
+			$lists['marital-statuses'] ?? [], fn () => []), 'kode', 'nama'), CASE_LOWER)) + ['single' => 'MS001', 'married' => 'MS004', 'widowed' => 'MS002'];
 		$this->loadEmployees($niks);
 		$genders = [];
 		$st = $this->pdo()->prepare('SELECT nik, jenis_kelamin FROM mst_biodata WHERE nik IN (' . implode(',', array_fill(0, count($niks), '?')) . ')');
@@ -342,24 +390,75 @@ class HrisLive
 	/** master codes already asked one by one: table => code => true */
 	private array $codes = [];
 
-	private function master(string $table, ?array $hint = null): void
+	/** asked together: the org masters of an employee; the city and type of a location */
+	private const GROUPS = [['mst_posisi', 'mst_department', 'mst_lokasi', 'mst_tingkat_jabatan', 'mst_perusahaan'], ['mst_kota', 'mst_tipe_lokasi']];
+
+	/** codes a call may name (longer = the whole list) */
+	private const MAX_CODES = 150;
+
+	/** master table => code => true: the codes the loaded employees (and their locations) point at */
+	private array $refs = [];
+
+	/** the masters $tables of one query: by code where the query (or the employees it asks) tells the codes, else whole, in one call each */
+	private function masters(array $tables, ?array $hint, bool $ofEmployees): void
 	{
-		$name = HrisRows::MASTERS[$table];
-		// a lookup of a few codes (belongsTo / whereIn kode): only those records, several at once
-		if ($hint && $hint['table'] === $table && $hint['column'] === 'kode' && in_array($table, self::BY_CODE, true) && count($hint['values']) <= 20) {
-			$want = array_values(array_filter(array_unique($hint['values']), fn ($c) => $c !== '' && !isset($this->codes[$table][strtoupper($c)])));
-			if ($want) {
-				$this->put([$table => HrisRows::master($table, HrisApi::masterRecords($name, $want), fn () => [])], true);
-				foreach ($want as $c) {
-					$this->codes[$table][strtoupper($c)] = true;
+		$ask = $whole = [];
+		foreach ($tables as $table) {
+			if ($hint && $hint['table'] === $table && $hint['column'] === 'kode' && in_array($table, self::BY_CODE, true) && count($hint['values']) <= self::MAX_CODES) {
+				$ask[$table] = $hint['values'];
+			} elseif ($ofEmployees && in_array($table, self::GROUPS[0], true) && count($this->refs[$table] ?? []) <= self::MAX_CODES) {
+				$ask[$table] = [];
+			} else {
+				$whole[] = $table;
+			}
+		}
+		// a lookup of one master of a group asks the others of the loaded employees too: the next queries need them
+		$left = fn (string $t, array $codes) => array_values(array_filter(array_unique(array_map('strval', $codes)), fn ($c) => $c !== '' && !isset($this->codes[$t][strtoupper($c)])));
+		$ask = array_map(fn ($t) => $left($t, array_merge($ask[$t], $ofEmployees ? array_keys($this->refs[$t] ?? []) : [])), array_combine(array_keys($ask), array_keys($ask)));
+		$ask = array_filter($ask);
+		foreach (self::GROUPS as $group) {
+			if (array_intersect($group, array_keys($ask))) {
+				foreach ($group as $t) {
+					$more = isset($this->whole[$t]) ? [] : $left($t, array_keys($this->refs[$t] ?? []));
+					if ($more && count($more) <= self::MAX_CODES) {
+						$ask[$t] = array_values(array_unique(array_merge($ask[$t] ?? [], $more)));
+					}
 				}
 			}
-
-			return;
 		}
-		$rows = HrisRows::master($table, HrisApi::all('masters/' . $name), fn () => HrisApi::all('masters/business-units'));
-		$this->put([$table => $rows], true);
-		$this->whole[$table] = true;
+		if ($ask) {
+			$this->byCode($ask);
+		}
+		if ($whole) {
+			$lists = HrisApi::masters(array_merge(array_map(fn ($t) => HrisRows::MASTERS[$t], $whole), in_array('mst_grup_bisnis', $whole, true) ? ['business-units'] : []));
+			foreach ($whole as $table) {
+				$this->put([$table => HrisRows::master($table, $lists[HrisRows::MASTERS[$table]] ?? [], fn () => $lists['business-units'] ?? [])], true);
+				$this->whole[$table] = true;
+			}
+		}
+	}
+
+	/** only these records: master table => codes */
+	private function byCode(array $ask): void
+	{
+		$codes = array_values(array_unique(array_merge(...array_values($ask))));
+		$names = array_map(fn ($t) => HrisRows::MASTERS[$t], array_keys($ask));
+		$plain = !array_filter($codes, fn ($c) => str_contains($c, ','));
+		$got = [];
+		foreach ($plain ? array_chunk($codes, self::MAX_CODES) : [] as $chunk) {
+			foreach (HrisApi::masters($names, $chunk) as $name => $rows) {
+				$got[$name] = array_merge($got[$name] ?? [], $rows);
+			}
+		}
+		foreach ($ask as $table => $list) {
+			$rows = $plain ? ($got[HrisRows::MASTERS[$table]] ?? []) : HrisApi::masterRecords(HrisRows::MASTERS[$table], $list);
+			$mine = array_flip(array_map('strtoupper', $list));
+			$rows = HrisRows::master($table, array_values(array_filter($rows, fn ($r) => isset($mine[strtoupper((string) $r['code'])]))), fn () => []);
+			$this->put([$table => $rows], true);
+			foreach ($list as $c) {
+				$this->codes[$table][strtoupper($c)] = true;
+			}
+		}
 	}
 
 	private function org(): void
@@ -396,6 +495,14 @@ class HrisLive
 			|| in_array($c, ['aktif', 'tampil_regional', 'budget', 'horizontal', 'layer', 'bulan', 'check_so', 'hidup', 'allow_request_ptk'], true);
 	}
 
+	/** columns that point at a master, of the rows that come with an employee or a location */
+	private const REFS = [
+		'trn_posisi' => ['kode_posisi' => 'mst_posisi'], 'trn_department' => ['kode_department' => 'mst_department', 'kode_lokasi' => 'mst_lokasi'],
+		'trn_detail_perusahaan' => ['kode_perusahaan' => 'mst_perusahaan', 'kode_lokasi' => 'mst_lokasi'],
+		'trn_riwayat_tingkat_jabatan' => ['kode_tingkat_jabatan' => 'mst_tingkat_jabatan'],
+		'mst_lokasi' => ['kode_kota' => 'mst_kota', 'kode_tipe_lokasi' => 'mst_tipe_lokasi'],
+	];
+
 	/** insert rows (table => rows); $replace: a newer row of the same key wins, else the first one stays */
 	private function put(array $tables, bool $replace): void
 	{
@@ -404,6 +511,22 @@ class HrisLive
 			$this->make($table);
 			if ($rows === []) {
 				continue;
+			}
+			if ($table === 'mst_biodata') {
+				foreach ($rows as $r) {
+					foreach (['nik_superior_01', 'nik_superior_02'] as $col) {
+						if (($r[$col] ?? '') !== '') {
+							$this->bosses[strtoupper((string) $r[$col])] = true;
+						}
+					}
+				}
+			}
+			foreach (self::REFS[$table] ?? [] as $col => $master) {
+				foreach ($rows as $r) {
+					if (($r[$col] ?? '') !== '') {
+						$this->refs[$master][(string) $r[$col]] = true;
+					}
+				}
 			}
 			$cols = explode(',', HrisRows::TABLES[$table]);
 			$sql = 'INSERT OR ' . ($replace ? 'REPLACE' : 'IGNORE') . ' INTO "' . $table . '" ("' . implode('","', $cols) . '") VALUES ('

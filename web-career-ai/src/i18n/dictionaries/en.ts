@@ -203,6 +203,7 @@ export const en = {
     domicile: "Choose your province of residence",
     sourceInfo: "Tell us how you heard about this job",
     numbersOnly: "Numbers only",
+    yearsTooMany: "Years of experience does not fit your age",
     cvRequired: "Upload your CV as a PDF",
     email: "Invalid email",
     passwordMin: "At least 8 characters",

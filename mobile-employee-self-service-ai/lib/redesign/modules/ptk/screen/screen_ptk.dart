@@ -254,7 +254,7 @@ class ScreenPtkVacant extends StatelessWidget {
             )
           else ...[
             for (final g in groups) ...[
-              EssSectionLabel(g.$1, caps: true, trailing: Text('${g.$2.length} vacant', style: AppText.caption)),
+              EssSectionLabel(g.$1, caps: true, trailing: Text('@n vacant'.trWith({'n': '${g.$2.length}'}), style: AppText.caption)),
               for (final v in g.$2) PtkVacantRow(item: v, onTap: () => _openForm(v)),
             ],
             if (c.items.any((v) => v.hasPending)) EssInfoNote("A seat that already has an open PTK (waiting, approved or posted) can't get a second one. Each empty seat can have its own PTK.".tr),
@@ -502,7 +502,7 @@ class ScreenPtkForm extends StatelessWidget {
             ),
           ]),
           if (e['age'] != null) Padding(key: c.fieldKey('age'), padding: EdgeInsets.only(top: 6.sp), child: Text(e['age']!, style: AppText.caption.copyWith(color: appDanger))),
-          EssFormSection('Languages'.tr, note: 'optional', caption: 'Written and spoken level, only the languages this job needs'.tr),
+          EssFormSection('Languages'.tr, note: 'optional'.tr, caption: 'Written and spoken level, only the languages this job needs'.tr),
           for (final lang in o.languages)
             _LanguageRow(
               language: lang,
@@ -745,7 +745,7 @@ class _LanguageRow extends StatelessWidget {
 List<(String, String?)> ptkRequestRows(PtkFormDetail f, PtkFormOptions? o) {
   String? yesNo(bool? b) => b == null ? null : (b ? 'Yes'.tr : 'No'.tr);
   return [
-    ('Kind of hire'.tr, [f.hireType?.name ?? f.hireType?.code, if (f.durationMonths != null) '${f.durationMonths} months'].whereType<String>().join(' · ')),
+    ('Kind of hire'.tr, [f.hireType?.name ?? f.hireType?.code, if (f.durationMonths != null) '@n months'.trWith({'n': '${f.durationMonths}'})].whereType<String>().join(' · ')),
     ('Reason'.tr, switch (f.needReason) { 'penggantian' => 'Replacement'.tr, 'posisi_baru' => 'New position'.tr, _ => f.needReason }),
     ('Person replaced'.tr, f.replaced == null ? null : [f.replaced!.name, f.replaced!.code].whereType<String>().join(' · ')),
     ('Why replaced'.tr, PtkFormOptions.label(o?.replacementReasons ?? const [], f.replacementReason)),
@@ -760,7 +760,7 @@ List<(String, String?)> ptkRequestRows(PtkFormDetail f, PtkFormOptions? o) {
 
 /// Baris Form PTK bagian C (kompetensi) di detail.
 List<(String, String?)> ptkCompetencyRows(PtkFormDetail f, PtkFormOptions? o) {
-  final years = f.experienceYears == null ? null : '${f.experienceYears! % 1 == 0 ? f.experienceYears!.toInt() : f.experienceYears} years';
+  final years = f.experienceYears == null ? null : '@n years'.trWith({'n': '${f.experienceYears! % 1 == 0 ? f.experienceYears!.toInt() : f.experienceYears}'});
   final age = f.ageMin == null && f.ageMax == null ? null : [f.ageMin ?? '-', f.ageMax ?? '-'].join('–');
   return [
     ('Must have'.tr, f.mustHave),

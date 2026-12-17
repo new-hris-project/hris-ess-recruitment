@@ -334,6 +334,7 @@ export const portalEn = {
     unmarriedWithSpouse:
       "Your marital status is Belum Nikah (not married), but your family data has a husband or wife. Correct the marital status, or delete the husband or wife, then send the form.",
     missingRequired: (fields: string) => `Fill in and save the required fields first: ${fields}.`,
+    unsavedBeforeSubmit: (sections: string) => `Some answers are not saved yet in: ${sections}. Click Save first, then send the form.`,
     requiredBeforeSave: (fields: string) => `Fill in the required fields before saving: ${fields}.`,
     requiredField: "This field is required.",
     phoneFormat: "Phone number: 8 to 15 digits, a + is allowed at the start.",

@@ -51,7 +51,8 @@ class ControllerMyTask extends GetxController {
   }
 
   void _loadOnline() {
-    if (store.onlineMode.value) InformanceOnline.to.load(kind.value, force: true);
+    // Buka My Task dan ganti jenis bisa terjadi bersamaan (dari All services): cukup satu pemuatan.
+    if (store.onlineMode.value && !InformanceOnline.to.loading.contains(kind.value)) InformanceOnline.to.load(kind.value, force: true);
   }
 
   /// Tarik ke bawah / Try again di Online mode.

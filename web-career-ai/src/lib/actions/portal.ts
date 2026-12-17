@@ -17,7 +17,7 @@ import { apiErrorText } from "../api-error-text";
 import type { Locale } from "@/i18n/config";
 
 /** Hasil server action portal: pesan umum, error per isian (pesan dari API), atau berhasil. */
-export type ActionState = { error?: string; fieldErrors?: Record<string, string>; ok?: boolean; missing?: string[]; row?: Record<string, unknown> } | undefined;
+export type ActionState = { error?: string; email?: string; fieldErrors?: Record<string, string>; ok?: boolean; missing?: string[]; row?: Record<string, unknown> } | undefined;
 
 const refresh = () => revalidatePath("/portal", "layout");
 
@@ -42,7 +42,8 @@ export async function loginAction(_: ActionState, form: FormData): Promise<Actio
   if (!email || !password) return { error: l.required };
 
   const res = await login(email, password);
-  if (!res.ok) return { error: l[res.error] };
+  // email dikirim balik: React mengosongkan form sesudah aksi, kandidat cukup mengulang password
+  if (!res.ok) return { error: l[res.error], email };
   await setSession(res.session);
   if (res.session.mustChangePassword) redirect("/portal/change-password");
   redirect(safePath(form.get("next"), "/portal"));
@@ -143,8 +144,9 @@ async function result(res: ApiResult<unknown>, lockedMessage?: string): Promise<
   }
   if (res.status === 400) return { error: t.portal.form.errorsCount(Object.keys(res.errors ?? {}).length || 1), fieldErrors: fieldErrors(res, locale) };
   if (res.status === 409) return { error: lockedMessage ?? t.portal.errors.locked };
-  if (res.status === 422) return { error: res.message ?? t.portal.errors.generic, missing: ((res.body as { data?: { missing?: string[] } })?.data?.missing) ?? [] };
-  return { error: res.message ?? t.portal.errors.generic };
+  const message = res.message ? apiErrorText(res.message, locale) : undefined;
+  if (res.status === 422) return { error: message ?? t.portal.errors.generic, missing: ((res.body as { data?: { missing?: string[] } })?.data?.missing) ?? [] };
+  return { error: message ?? t.portal.errors.generic };
 }
 
 /** Data diri, pendidikan, pertanyaan lain, kontak darurat (PUT /portal/detail; semua isian opsional). */

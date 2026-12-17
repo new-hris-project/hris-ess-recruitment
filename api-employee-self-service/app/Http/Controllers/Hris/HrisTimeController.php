@@ -50,7 +50,8 @@ class HrisTimeController extends BaseController
 
 	/**
 	 * POST hris/time_rows {nik: [], from, to, history?}: per employee their shifts (trn_shift, every row, latest start first) and
-	 * their daily activities of from..to (trn_activity, in id order). history = also id, created_at, created_by of the shifts.
+	 * their daily activities of from..to (trn_activity, in id order), and mass_leave: [{kode_perusahaan, kode_lokasi, tanggal, nama,
+	 * exception: [nik]}]. history = also id, created_at, created_by of the shifts.
 	 */
 	public function rows(Request $request)
 	{
@@ -76,7 +77,19 @@ class HrisTimeController extends BaseController
 			}
 		}
 
-		$this->jsonTrue(['data' => ['shifts' => $shifts, 'activities' => $activities]]);
+		// 17-12-2026: the Mass Leave holidays (potong_cuti = 0) of from..to per company + location with their exception employees, so
+		// Attendance Report and Work Schedule of HRIS show Holiday as the mobile app does (they showed Absent). HRIS knows the
+		// workplace of each employee and picks the rows.
+		$massLeave = [];
+		foreach (app(\App\Services\MassLeaveService::class)->load($v['from'], $v['to']) as $place => $entries) {
+			[$company, $location] = explode('|', $place, 2);
+			foreach ($entries as $e) {
+				$massLeave[] = ['kode_perusahaan' => $company, 'kode_lokasi' => $location, 'tanggal' => $e['tanggal'], 'nama' => $e['nama'],
+					'exception' => array_map('strval', array_keys($e['exception']))];
+			}
+		}
+
+		$this->jsonTrue(['data' => ['shifts' => $shifts, 'activities' => $activities, 'mass_leave' => $massLeave]]);
 	}
 
 	/**

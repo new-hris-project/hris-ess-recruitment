@@ -14,7 +14,7 @@ class ScreenLeaveDashboard extends StatelessWidget {
 
   final home = findOrPutController(() => ControllerHome());
 
-  static String _days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+  static String _days(int n) => n == 1 ? '1 day'.tr : '@days days'.trWith({'days': '$n'});
 
   @override
   Widget build(BuildContext context) {

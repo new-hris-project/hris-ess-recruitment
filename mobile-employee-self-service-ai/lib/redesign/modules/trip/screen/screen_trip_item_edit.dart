@@ -362,6 +362,17 @@ class _TripRescheduleFormState extends State<TripRescheduleForm> {
     return !DateTime(b.year, b.month, b.day, u.hour, u.minute).isAfter(DateTime(a.year, a.month, a.day, t.hour, t.minute));
   }
 
+  /// Jadwal yang dipilih sama persis dengan jadwal sekarang.
+  bool get _unchanged =>
+      widget.first != null &&
+      dateOnly(_first!) == dateOnly(widget.first!) &&
+      (widget.hotel || _time == widget.time) &&
+      (!_needsSecond || widget.second == null || dateOnly(_second!) == dateOnly(widget.second!)) &&
+      (!_needsSecondTime || widget.second == null || _secondTime == TimeOfDay.fromDateTime(widget.second!));
+
+  /// Jam 24 jam, sama dengan layar lain (08:00, bukan 8:00 AM).
+  String? _hm(TimeOfDay? t) => t == null ? null : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
   /// Hari pertama yang boleh dipilih: awal rentang, tapi tidak sebelum hari ini (kecuali seluruh rentang sudah lewat).
   DateTime? get _min {
     final start = widget.firstDay == null ? null : dateOnly(widget.firstDay!);
@@ -396,7 +407,7 @@ class _TripRescheduleFormState extends State<TripRescheduleForm> {
           ? 'The new dates must stay within @value – @value2'.trWith({'value': _dayText.format(_min ?? _first!), 'value2': _max == null ? 'the trip end'.tr : _dayText.format(_max!)})
           : (widget.hotel && !_second!.isAfter(_first!)
               ? 'Check-out must be after check-in'.tr
-              : (_secondNotAfter ? (widget.rental ? 'The dropoff must be after the pickup' : 'The return must be after the departure').tr : (reason.isEmpty ? 'Enter the reason'.tr : null)));
+              : (_secondNotAfter ? (widget.rental ? 'The dropoff must be after the pickup' : 'The return must be after the departure').tr : (_unchanged ? 'The new schedule is the same as the current one'.tr : (reason.isEmpty ? 'Enter the reason'.tr : null))));
     });
     if (_error != null) return;
     final d = _first!, t = _time;
@@ -424,7 +435,7 @@ class _TripRescheduleFormState extends State<TripRescheduleForm> {
         EssPickerRow(
           label: (widget.rental ? 'New pickup time' : 'New departure time').tr,
           required: true,
-          value: _time?.format(context),
+          value: _hm(_time),
           onTap: () async {
             _unfocus();
             final x = await TimePickerSheet.show(title: (widget.rental ? 'Pickup time' : 'Departure time').tr, initial: _time);
@@ -445,7 +456,7 @@ class _TripRescheduleFormState extends State<TripRescheduleForm> {
         EssPickerRow(
           label: (widget.rental ? 'New dropoff time' : 'New return time').tr,
           required: true,
-          value: _secondTime?.format(context),
+          value: _hm(_secondTime),
           onTap: () async {
             _unfocus();
             final x = await TimePickerSheet.show(title: (widget.rental ? 'Dropoff time' : 'Return time').tr, initial: _secondTime);

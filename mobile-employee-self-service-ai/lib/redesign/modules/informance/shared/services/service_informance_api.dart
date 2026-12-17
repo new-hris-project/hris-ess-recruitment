@@ -506,7 +506,7 @@ class InformanceMapper {
               id: asString(t['id'])!,
               programId: asString(t['idp_id'])!,
               title: _text(t['target']) ?? '-',
-              competency: _text(t['kompetensi']),
+              competency: _text(t['nama_kompetensi']) ?? _text(t['kompetensi']),
               description: _text(t['keterangan_target']),
               period: _period(t['periode']),
               quantity: [_text(t['quantity']), _text(t['uom'])].whereType<String>().join(' ').ifEmpty(null),

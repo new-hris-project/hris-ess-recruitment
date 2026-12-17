@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'dart:convert';
 
@@ -369,6 +370,7 @@ class ControllerMedicalForm extends GetxController {
   Future<void> _submit() async {
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError(errors.values);
       return;
     }
     final t = type.value!;

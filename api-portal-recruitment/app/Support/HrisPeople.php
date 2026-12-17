@@ -5,7 +5,7 @@ namespace App\Support;
 
 /**
  * full-api: employees from the HRIS API v1 instead of hr_master.mst_biodata. The portal key may only search
- * (GET employees?q=), so one NIK is one search, exact match on employee_no; kept 5 minutes (the contract's limit for
+ * (GET employees), a list of NIKs is one call with employee_no=a,b; asked once per request (no cache; the contract allows 5 minutes for
  * employee data). Rows have the old column names: nik, nama, email_kantor, tanggal_resign, nik_superior_01/_02, plus
  * aktif and the API record under 'api'. @throws \RuntimeException when HRIS cannot answer (callers show it as 503/500).
  */
@@ -35,18 +35,15 @@ class HrisPeople
 				continue;
 			}
 			// full-api, option 2: asked from HRIS on every request, kept only within the request
-			$todo[$nik] = ['q' => $nik, 'status' => 'all', 'per_page' => 50];
+			$todo[(string) $nik] = null;
 		}
 		if ($todo) {
-			foreach (HrisApi::pool('employees', $todo) as $nik => $res) {
-				$row = null;
-				foreach ($res['data'] ?? [] as $e) {
-					if ((string) ($e['employee_no'] ?? '') === (string) $nik) {
-						$row = self::row($e);
-						break;
-					}
+			// one call for all of them (GET employees?employee_no=a,b), not one search per NIK (17-12-2026)
+			foreach (array_chunk(array_map('strval', array_keys($todo)), 200) as $part) {
+				foreach ($part as $nik) self::$memo[$nik] = null;
+				foreach (HrisApi::get('employees', ['employee_no' => implode(',', $part), 'status' => 'all', 'per_page' => 500])['data'] ?? [] as $e) {
+					if (in_array((string) ($e['employee_no'] ?? ''), $part, true)) self::$memo[(string) $e['employee_no']] = (object) self::row($e);
 				}
-				self::$memo[(string) $nik] = $row ? (object) $row : null;
 			}
 		}
 		$out = [];

@@ -44,7 +44,7 @@ class ApplyRequest extends ApiRequest
 			'is_fresh_graduate' => ['sometimes', 'boolean'],
 			// only the level here; the school and years are asked in the application form (Portal 2)
 			'pendidikan_terakhir' => ['required', Rule::enum(EducationLevel::class)],
-			'tahun_pengalaman' => ['required', 'numeric', 'min:0', 'max:999.9'],
+			'tahun_pengalaman' => ['required', 'numeric', 'min:0', 'max:60'],
 			// the last position (UAT 2026-11-30): kode_posisi from GET /posisi, or the typed text under "Others"; one of them unless
 			// a fresh graduate (back by UAT 50, 2026-11-27)
 			'posisi_pengalaman' => [Rule::requiredIf(fn() => !$this->boolean('is_fresh_graduate') && blank($this->input('kode_posisi'))), 'nullable', 'string', 'max:100'],

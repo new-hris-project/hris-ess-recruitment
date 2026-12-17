@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -69,6 +70,7 @@ class ControllerTransportForm extends GetxController {
   Future<void> submit() async {
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError(errors.values);
       return;
     }
     final ok = await ConfirmDialog.show(
@@ -173,6 +175,7 @@ class ControllerHotelForm extends GetxController {
   Future<void> submit() async {
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError(errors.values);
       return;
     }
     final name = partner.value ? hotel.value!.name : otherName.text.trim();

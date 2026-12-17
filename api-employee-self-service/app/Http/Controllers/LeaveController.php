@@ -170,7 +170,7 @@ class LeaveController extends BaseController
                         // Cek hari libur
                         $hari_liburr = $hari_libur->where('tanggal', $date)->first();
                         if (isset($hari_liburr)) {
-                            $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e');
+                            $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e', ['arg1' => $date, 'arg2' => trim((string)($hari_liburr['keterangan'] ?? ''))]);
                             $this->jsonFalse($res);
                         }
                     }
@@ -316,7 +316,7 @@ class LeaveController extends BaseController
                         // Cek hari libur
                         $hari_liburr = $hari_libur->where('tanggal', $date)->first();
                         if (isset($hari_liburr)) {
-                            $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e');
+                            $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e', ['arg1' => $date, 'arg2' => trim((string)($hari_liburr['keterangan'] ?? ''))]);
                             $this->jsonFalse($res);
                         }
 
@@ -436,7 +436,7 @@ class LeaveController extends BaseController
                     // Cek hari libur
                     $hari_liburr = $hari_libur->where('tanggal', $date)->first();
                     if (isset($hari_liburr)) {
-                        $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e');
+                        $res["message"] = __('domain.holiday_date_has_been_chosen_please_change_to_another_date_c5747e', ['arg1' => $date, 'arg2' => trim((string)($hari_liburr['keterangan'] ?? ''))]);
                         $this->jsonFalse($res);
                     }
 

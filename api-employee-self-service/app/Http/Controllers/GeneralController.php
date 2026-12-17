@@ -176,8 +176,8 @@ class GeneralController extends BaseController
 		$token = $request->bearerToken();
 		$nik = $this->getNik($token);
 		$biodata = BiodataModel::with('riwayat_tingkat_jabatan')->where('nik', $nik)->first();
-
-		$job_level = (ord($biodata->riwayat_tingkat_jabatan->kode_tingkat_jabatan[0]) - 64) * 100 + intval(substr($biodata->riwayat_tingkat_jabatan->kode_tingkat_jabatan, 1));
+		$rules = app(\App\Services\DinasRuleService::class);
+		$job_level = $rules->job_level_value($biodata?->riwayat_tingkat_jabatan?->kode_tingkat_jabatan) ?? 0;
 
 		$hotel = HotelModel::query();
 		$city_code = $request->query('city_code');
@@ -188,24 +188,12 @@ class GeneralController extends BaseController
 			$hotel->whereIn('kode_kota', $city_codes);
 		}
 
-		$hotel = $hotel->get()->map(function ($item) use ($job_level) {
-			$fromVal = (ord($item->from_job_level[0]) - 64) * 100 + intval(substr($item->from_job_level, 1));
-			$toVal = (ord($item->to_job_level[0]) - 64) * 100 + intval(substr($item->to_job_level, 1));
-
-			if ($job_level >= $fromVal && $job_level <= $toVal) {
-				return [
-					"hotel_code" => $item->kode,
-					"hotel_name" => $item->nama,
-					"city_code" => $item->kode_kota,
-				];
-			} else {
-				return null;
-			}
-		});
-
-		$hotel = $hotel->filter(function ($value) {
-			return !is_null($value);
-		})->values();
+		// same rule as the trip form: a hotel without job levels is open to everyone
+		$hotel = $hotel->get()->filter(fn($item) => $rules->hotel_fits_level($item, $job_level))->map(fn($item) => [
+			"hotel_code" => $item->kode,
+			"hotel_name" => $item->nama,
+			"city_code" => $item->kode_kota,
+		])->values();
 
 		$res["data"] = $hotel;
 		$this->jsonTrue($res);

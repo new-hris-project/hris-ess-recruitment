@@ -34,7 +34,8 @@ class _EntryCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(mine ? 'You'.tr : entry.authorName, style: AppText.bodyStrong),
-              Text([DateFormat('EEE d MMM · HH:mm').format(entry.date), if (!feed && role.isNotEmpty) role].join(' · '), style: AppText.caption),
+              // Server hanya menyimpan tanggal entri: jam 00:00 bukan jam sebenarnya, jadi tidak ditampilkan.
+              Text([DateFormat(entry.date.hour == 0 && entry.date.minute == 0 ? 'EEE d MMM' : 'EEE d MMM · HH:mm').format(entry.date), if (!feed && role.isNotEmpty) role].join(' · '), style: AppText.caption),
             ]),
           ),
         ]),
@@ -189,7 +190,7 @@ class ScreenTaskDetail extends StatelessWidget {
           EssKeyValue(
               label: p.kind == ProgramKind.idp ? 'Mentor · PIC'.tr : 'Leader'.tr, value: [p.mentorName, t.picName ?? p.picName].whereType<String>().join(' · ')),
           EssKeyValue(label: 'Logged by'.tr, value: t.loggedBy.join(', ')),
-          EssSectionLabel('History', trailing: Text('@historyCount entries · @value reviewed'.trWith({'historyCount': '${history.length}', 'value': '${history.where((e) => e.reviewed).length}'}), style: AppText.caption)),
+          EssSectionLabel('History'.tr, trailing: Text('@historyCount entries · @value reviewed'.trWith({'historyCount': '${history.length}', 'value': '${history.where((e) => e.reviewed).length}'}), style: AppText.caption)),
           if (history.isEmpty) Text('Nothing logged yet.'.tr, style: AppText.caption),
           for (final e in history) _EntryWithComments(entry: e),
           SizedBox(height: 24.sp),
@@ -266,7 +267,7 @@ class ScreenLogEntry extends StatelessWidget {
         children: [
           EssPickerRow(
             label: 'Date'.tr,
-            value: '${today ? 'Today, ' : ''}${DateFormat('EEE d MMM').format(c.date.value)}',
+            value: '${today ? '${'Today'.tr}, ' : ''}${DateFormat('EEE d MMM').format(c.date.value)}',
             caption: 'Change'.tr,
             onTap: () async {
               final d = await DatePickerSheet.show(

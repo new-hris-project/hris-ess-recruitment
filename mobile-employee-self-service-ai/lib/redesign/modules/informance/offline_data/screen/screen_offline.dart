@@ -8,7 +8,7 @@ import 'package:mobile_employee_self_service/redesign/modules/informance/shared/
 
 /// "today 08:14", "yesterday 17:42", "5 Oct".
 String _when(DateTime? t) {
-  if (t == null) return 'never';
+  if (t == null) return 'never'.tr;
   final r = Format.relative(t);
   return RegExp(r'^\d').hasMatch(r) && r.contains(':') && !r.contains(' ') ? 'today @time'.trWith({'time': r}) : r;
 }

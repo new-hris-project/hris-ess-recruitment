@@ -87,6 +87,29 @@ class HrisApi
 		return $out;
 	}
 
+	/**
+	 * Different GETs at the same time: key => [path, query] gives key => decoded body (null when HRIS does not know the path).
+	 * @throws RuntimeException
+	 */
+	public static function together(array $calls): array
+	{
+		$responses = Http::pool(fn (Pool $pool) => array_map(
+			fn ($key) => self::client($pool->as((string) $key))->get($calls[$key][0], $calls[$key][1] ?? []),
+			array_keys($calls)
+		));
+		$out = [];
+		foreach ($calls as $key => [$path]) {
+			$res = $responses[(string) $key] ?? null;
+			if ($res instanceof \Throwable || $res === null || (!$res->successful() && $res->status() !== 404)) {
+				Log::error('HRIS API v1 ' . ($res instanceof \Illuminate\Http\Client\Response ? 'answered ' . $res->status() : 'unreachable') . ' for ' . strtok($path, '/?'));
+				throw new RuntimeException('HRIS is not available, please try again later');
+			}
+			$out[$key] = $res->successful() ? ($res->json() ?? []) : null;
+		}
+
+		return $out;
+	}
+
 	private static function client($request = null)
 	{
 		$url = (string) config('services.hris_api_v1.url');

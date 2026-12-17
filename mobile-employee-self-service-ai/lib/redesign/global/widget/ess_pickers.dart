@@ -163,7 +163,7 @@ class ImageSourceSheet {
 
   static Future<ImageSource?> show({String title = 'Add attachment', String? subtitle}) {
     return EssBottomSheet.show<ImageSource>(
-      title: title,
+      title: title.tr,
       subtitle: subtitle,
       child: Column(children: [
         EssActionRow(

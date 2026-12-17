@@ -1,4 +1,5 @@
 import type { PortalMasters, ProfileList } from "@/lib/portal-types";
+import { ageOk } from "@/lib/schemas";
 
 /**
  * Isian form lamaran, mengikuti field API (PUT /portal/detail dan daftar /portal/families|trainings|job-experiences|references).
@@ -50,7 +51,7 @@ export type FormField = {
   wide?: boolean;
   max?: number;
   /** Format yang dicek sebelum disimpan (QA B32, sama dengan API App\\Support\\ContactFormat): nomor HP, atau NIK KTP 16 digit untuk WNI. */
-  format?: "phone" | "ktp";
+  format?: "phone" | "ktp" | "age";
 };
 
 // Aturan keluarga api-portal-recruitment (TrnCandidateFamilyModel): jenis kelamin ayah/ibu/suami/istri dan status nikah
@@ -133,7 +134,7 @@ export const DETAIL_SECTIONS: DetailSection[] = [
       { key: "jenis_kelamin", type: "select", master: "jenis_kelamin", required: true },
       { key: "kewarganegaraan", type: "select", master: "negara", required: true },
       { key: "tempat_lahir", type: "search", search: "kota", other: "tempat_lahir_lainnya", required: true },
-      { key: "tanggal_lahir", type: "date", required: true },
+      { key: "tanggal_lahir", type: "date", required: true, format: "age" },
       { key: "kode_status_pernikahan", type: "select", master: "status_pernikahan", required: true },
       { key: "kode_agama", type: "select", master: "agama", required: true },
       { key: "no_identitas", type: "text", max: 30, required: true, format: "ktp" },
@@ -200,7 +201,8 @@ export const DETAIL_SECTIONS: DetailSection[] = [
 export const LIST_FIELDS: Record<ProfileList, FormField[]> = {
   families: [
     { key: "nama", type: "text", required: true, max: 100 },
-    { key: "kode_hubungan", type: "select", master: "hubungan", required: true },
+    // keluarga saja: tanpa Teman, Atasan, Rekan kerja
+    { key: "kode_hubungan", type: "select", master: "hubungan_keluarga", required: true },
     { key: "jenis_kelamin", type: "select", master: "jenis_kelamin", visibleWhen: relationNeedsGender, requiredWhen: relationNeedsGender },
     {
       key: "kode_status_pernikahan",
@@ -272,14 +274,15 @@ const isKtp = (v: string) => /^\d{16}$/.test(v.replace(/[\s.-]/g, ""));
  * Isian berformat yang salah (QA B32): kunci isian → "phone" | "ktp". Kosong tidak dicek (wajibnya dicek terpisah); NIK hanya
  * untuk WNI (kewarganegaraan INA, dari isian yang sama atau `negara` yang tersimpan).
  */
-export function formatProblems(fields: FormField[], values: Record<string, string>, negara?: string | null): Record<string, "phone" | "ktp"> {
-  const out: Record<string, "phone" | "ktp"> = {};
+export function formatProblems(fields: FormField[], values: Record<string, string>, negara?: string | null): Record<string, "phone" | "ktp" | "age"> {
+  const out: Record<string, "phone" | "ktp" | "age"> = {};
   const country = values.kewarganegaraan ?? negara ?? "";
   for (const f of fields) {
     const v = (values[f.key] ?? "").trim();
     if (!f.format || !v) continue;
     if (f.format === "phone" && !isPhone(v)) out[f.key] = "phone";
     if (f.format === "ktp" && country === INDONESIA && !isKtp(v)) out[f.key] = "ktp";
+    if (f.format === "age" && !ageOk(v)) out[f.key] = "age";
   }
   return out;
 }

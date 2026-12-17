@@ -1,5 +1,6 @@
 "use server";
 
+import { apiErrorText } from "../api-error-text";
 import { apiCall } from "../api/portal-client";
 import { validToken } from "../services/interview-form";
 import type { InterviewFormData, InterviewFormState, InterviewFormSubmission } from "../interview-form-types";
@@ -15,7 +16,7 @@ function failure(res: { status: number; message?: string; body: unknown }): { ok
       : undefined;
   return {
     ok: false,
-    error: res.message ?? (res.status === 429 ? "Terlalu banyak percobaan. Coba lagi dalam satu menit." : "Terjadi kesalahan. Coba lagi."),
+    error: (res.message && apiErrorText(res.message, "id")) ?? (res.status === 429 ? "Terlalu banyak percobaan. Coba lagi dalam satu menit." : "Terjadi kesalahan. Coba lagi."),
     fieldErrors,
   };
 }

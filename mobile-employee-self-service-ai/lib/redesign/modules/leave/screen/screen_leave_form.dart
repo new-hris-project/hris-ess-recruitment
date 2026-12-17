@@ -160,7 +160,7 @@ class ScreenLeaveForm extends StatelessWidget {
               ),
               if (controller.timeError.value != null) Padding(padding: EdgeInsets.only(top: 6.sp), child: Text(controller.timeError.value!, style: AppText.caption.copyWith(color: appDanger))),
             ] else
-              EssPickerRow(label: 'Duration'.tr, value: count == 0 ? null : '$count ${count == 1 ? 'day' : 'days'}', placeholder: 'Pick dates above'.tr), // tanpa onTap: tanpa panah
+              EssPickerRow(label: 'Duration'.tr, value: count == 0 ? null : (count == 1 ? '1 day'.tr : '@days days'.trWith({'days': '$count'})), placeholder: 'Pick dates above'.tr), // tanpa onTap: tanpa panah
             EssTextField(
               label: 'Reason'.tr,
               required: true,
@@ -170,7 +170,7 @@ class ScreenLeaveForm extends StatelessWidget {
               maxLength: ControllerLeaveForm.reasonMax,
               error: controller.reasonError.value,
             ),
-            EssFormSection('Attachments'.tr, required: t?.needsAttachment == true, note: t?.needsAttachment == true ? null : 'optional'),
+            EssFormSection('Attachments'.tr, required: t?.needsAttachment == true, note: t?.needsAttachment == true ? null : 'optional'.tr),
             SizedBox(height: 10.sp),
             EssPhotoGrid(
               images: controller.images.toList(),

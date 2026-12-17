@@ -147,14 +147,14 @@ class _ClaimCard extends StatelessWidget {
       iconColor: appDanger,
       iconBackground: appDangerSoft,
       title: medicalTitle(claim.medicalType),
-      subtitle: [who, if (Format.parse(claim.tglDokumen) != null) 'receipt ${DateFormat('d MMM y').format(Format.parse(claim.tglDokumen)!)}'].join(' · '),
+      subtitle: [who, if (Format.parse(claim.tglDokumen) != null) 'receipt @value'.trWith({'value': DateFormat('d MMM y').format(Format.parse(claim.tglDokumen)!)})].join(' · '),
       onMore: onMore,
       onTap: () => openMedicalDetail(claim),
       rows: [
         ('Applied'.tr, applied == null ? null : DateFormat('d MMM y').format(applied)),
         ('Paid by'.tr, medicalPaidBy(claim)),
         ('Diagnosis'.tr, claim.diagnosa),
-        ('Stay'.tr, claim.hari == null ? null : '${claim.hari} ${claim.hari == 1 ? 'day' : 'days'}${claim.actualBiayaKamar == null ? '' : ' · ${Format.rupiah(claim.actualBiayaKamar)} / day'}'),
+        ('Stay'.tr, claim.hari == null ? null : '${claim.hari == 1 ? '1 day'.tr : '@days days'.trWith({'days': '${claim.hari}'})}${claim.actualBiayaKamar == null ? '' : ' · ${'@value / day'.trWith({'value': Format.rupiah(claim.actualBiayaKamar)})}'}'),
         ('Amount'.tr, adjusted ? '@value (from @value2)'.trWith({'value': Format.rupiah(claim.klaimTotalPenyesuaian), 'value2': Format.rupiah(claim.klaimTotal)}) : Format.rupiah(claim.paidAmount)),
         // Tahap final medical adalah OM, bukan HR seperti modul lain.
         for (final (k, v) in claim.decidedBy.rows) (k, v?.replaceAll('(HR)', '(OM)'.tr)),
@@ -206,10 +206,10 @@ class ScreenMedicalForm extends StatelessWidget {
   Future<void> _pickType() async {
     final t = await SearchPickerSheet.show<ModelMedicalType>(
       title: 'Medical type'.tr,
-      subtitle: 'Sisa saldo is your remaining yearly limit'.tr,
+      subtitle: 'Balances are what is left of your yearly limit'.tr,
       items: c.types,
       label: (x) => x.name ?? '-',
-      caption: (x) => [if (x.sisaPlafon != null) 'Sisa saldo @value'.trWith({'value': Format.rupiah(x.sisaPlafon)}), if (x.needsRoomCost) 'asks total days & room cost'.tr else if (x.needsDays) 'asks total days'].join(' · '),
+      caption: (x) => [if (x.sisaPlafon != null) 'Remaining balance @value'.trWith({'value': Format.rupiah(x.sisaPlafon)}), if (x.needsRoomCost) 'asks total days & room cost'.tr else if (x.needsDays) 'asks total days'].join(' · '),
       isSelected: (x) => x.id == c.type.value?.id,
       icon: Icons.medical_services_outlined,
     );
@@ -268,7 +268,7 @@ class ScreenMedicalForm extends StatelessWidget {
               ? 'Pick the medical type, then add each cost.'.tr
               : [
                   if (claimable != c.total) 'Estimated claim, receipts @value'.trWith({'value': Format.rupiah(c.total)}),
-                  left == null ? t.name : 'Sisa saldo @value after this: @value2'.trWith({'value': '${t.name?.toLowerCase()}', 'value2': Format.rupiah(left)}),
+                  left == null ? t.name : 'Remaining @value after this: @value2'.trWith({'value': '${t.name?.toLowerCase()}', 'value2': Format.rupiah(left)}),
                 ].join(' · '),
         ),
         bottomBar: EssBottomBar(children: [EssButton(label: 'Submit request'.tr, onPressed: c.isLoading.value || c.isSubmitting.value ? null : c.submit)]),
@@ -281,7 +281,7 @@ class ScreenMedicalForm extends StatelessWidget {
               label: 'Medical type'.tr,
               required: true,
               value: t?.name,
-              caption: t?.sisaPlafon == null ? null : 'Sisa saldo @value'.trWith({'value': Format.rupiah(t!.sisaPlafon)}),
+              caption: t?.sisaPlafon == null ? null : 'Remaining balance @value'.trWith({'value': Format.rupiah(t!.sisaPlafon)}),
               error: c.errors['type'],
               onTap: _pickType,
             ),

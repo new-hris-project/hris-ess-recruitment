@@ -29,6 +29,7 @@ export function CnbForm({
   components,
   ptkp,
   editable,
+  freshGraduate,
   payslips,
 }: {
   cnb: PortalCnb;
@@ -36,6 +37,8 @@ export function CnbForm({
   components: CnbComponentDef[];
   ptkp: Ref[];
   editable: boolean;
+  /** Fresh graduate: penghasilan saat ini dan slip gaji tidak wajib. */
+  freshGraduate: boolean;
   payslips?: ReactNode;
 }) {
   const { t, f } = useI18n();
@@ -258,7 +261,7 @@ export function CnbForm({
   );
 
   const textField = (k: "posisi_saat_ini" | "perusahaan_saat_ini" | "thp_saat_ini" | "thp_diharapkan") => (
-    <Field label={o.fields[k]} htmlFor={`cnb-${k}`}>
+    <Field label={o.fields[k]} required={k === "thp_diharapkan" || (k === "thp_saat_ini" && !freshGraduate)} htmlFor={`cnb-${k}`}>
       {k.startsWith("thp") ? (
         <MoneyInput id={`cnb-${k}`} placeholder="0" value={header[k]} onValueChange={(v) => (setSaved(false), setHeader((h) => ({ ...h, [k]: v })))} />
       ) : (
@@ -275,7 +278,7 @@ export function CnbForm({
           {textField("posisi_saat_ini")}
           {textField("perusahaan_saat_ini")}
           {fromProfile("tanggal_lahir", candidate.tanggal_lahir ? f.date(candidate.tanggal_lahir) : "")}
-          <Field label={o.fields.kode_tipe_ptkp} htmlFor="cnb-ptkp">
+          <Field label={o.fields.kode_tipe_ptkp} required htmlFor="cnb-ptkp">
               <Select id="cnb-ptkp" value={header.kode_tipe_ptkp} onChange={(e) => (setSaved(false), setHeader((h) => ({ ...h, kode_tipe_ptkp: e.target.value })))}>
                 <option value="">{t.portal.form.choose}</option>
                 {ptkp.map((r) => (

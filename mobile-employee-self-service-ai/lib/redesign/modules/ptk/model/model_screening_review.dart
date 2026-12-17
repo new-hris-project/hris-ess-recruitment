@@ -157,6 +157,7 @@ class ModelScreeningReviewDetail {
     this.birthDate,
     this.lastEducation,
     this.positionExperience,
+    this.lastCompany,
     this.freshGraduate = false,
     this.yearsExperience,
     this.hasCv = false,
@@ -194,6 +195,7 @@ class ModelScreeningReviewDetail {
 
   /// Posisi pengalaman kerja (teks bebas kandidat).
   final String? positionExperience;
+  final String? lastCompany;
   final bool freshGraduate;
   final num? yearsExperience;
   final bool hasCv;
@@ -240,6 +242,7 @@ class ModelScreeningReviewDetail {
       birthDate: DateTime.tryParse(asString(c['tanggal_lahir']) ?? ''),
       lastEducation: asString(c['pendidikan_terakhir']),
       positionExperience: asString(c['posisi_pengalaman']),
+      lastCompany: asString(c['perusahaan_terakhir']),
       freshGraduate: c['is_fresh_graduate'] == true,
       yearsExperience: _num(c['tahun_pengalaman']),
       hasCv: c['has_cv'] == true,

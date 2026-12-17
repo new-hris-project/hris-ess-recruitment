@@ -237,6 +237,8 @@ export type PortalMasters = {
   hubungan: Ref[];
   /** Hubungan kontak darurat yang diterima HRIS (Ayah, Ibu, Suami, Istri, Anak). */
   hubungan_darurat: Ref[];
+  /** `hubungan` tanpa Teman, Atasan, Rekan kerja: pilihan hubungan di daftar keluarga. */
+  hubungan_keluarga: Ref[];
   jurusan: Ref[];
   tipe_ptkp: Ref[];
   bank: Ref[];

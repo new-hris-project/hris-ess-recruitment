@@ -582,6 +582,7 @@ class DinasTransportRow {
     this.rescheduleRejected = false,
     this.rescheduleRejectedReason,
     this.rescheduleUnavailableReason,
+    this.refundRejectedReason,
     this.capabilities = const DinasRowCapabilities(),
     this.operatorRequested,
     this.operator,
@@ -624,6 +625,9 @@ class DinasTransportRow {
 
   /// `reschedule_unavailable`: OM menjawab request reschedule terakhir baris ini "not available" (null = tidak ada). Isinya alasan OM ('' bila kosong).
   final String? rescheduleUnavailableReason;
+
+  /// `refund_rejected`: OM menolak refund terakhir baris ini; booking tetap berlaku, boleh mengajukan lagi.
+  final String? refundRejectedReason;
   final DinasRowCapabilities capabilities;
   final String type;
   final String from;
@@ -677,6 +681,7 @@ class DinasTransportRow {
       rescheduleRejected: j['reschedule_rejected'] is Map,
       rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
       rescheduleUnavailableReason: j['reschedule_unavailable'] is Map ? (asString(j['reschedule_unavailable']['reason']) ?? '') : null,
+      refundRejectedReason: j['refund_rejected'] is Map ? (asString(j['refund_rejected']['reason']) ?? '') : null,
       capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
       type: asString(j['nama_transport_type']) ?? '-',
       from: place('origin_location', 'origin_text'),
@@ -720,6 +725,7 @@ class DinasHotelRow {
     this.rescheduleRejected = false,
     this.rescheduleRejectedReason,
     this.rescheduleUnavailableReason,
+    this.refundRejectedReason,
     this.capabilities = const DinasRowCapabilities(),
     this.roomCount,
     this.rooms = const [],
@@ -763,6 +769,9 @@ class DinasHotelRow {
 
   /// `reschedule_unavailable`: OM menjawab request reschedule terakhir baris ini "not available" (null = tidak ada). Isinya alasan OM ('' bila kosong).
   final String? rescheduleUnavailableReason;
+
+  /// `refund_rejected`: OM menolak refund terakhir baris ini; booking tetap berlaku, boleh mengajukan lagi.
+  final String? refundRejectedReason;
   final DinasRowCapabilities capabilities;
 
   /// `jumlah_kamar`. Null bila server belum mengirimnya.
@@ -815,6 +824,7 @@ class DinasHotelRow {
         rescheduleRejected: j['reschedule_rejected'] is Map,
         rescheduleRejectedReason: j['reschedule_rejected'] is Map ? asString(j['reschedule_rejected']['reason']) : null,
         rescheduleUnavailableReason: j['reschedule_unavailable'] is Map ? (asString(j['reschedule_unavailable']['reason']) ?? '') : null,
+        refundRejectedReason: j['refund_rejected'] is Map ? (asString(j['refund_rejected']['reason']) ?? '') : null,
         capabilities: DinasRowCapabilities.fromJson(j['capabilities']),
         name: asString(j['nama_hotel']) ?? '-',
         checkIn: asString(j['check_in']) ?? '',

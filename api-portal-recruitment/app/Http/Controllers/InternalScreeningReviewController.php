@@ -81,6 +81,7 @@ class InternalScreeningReviewController extends BaseController
 				'is_fresh_graduate' => (bool) $candidate->is_fresh_graduate,
 				'tahun_pengalaman' => $candidate->tahun_pengalaman,
 				'posisi_pengalaman' => $applied?->posisi_pengalaman,
+				'perusahaan_terakhir' => $applied?->perusahaan_terakhir,
 				'has_cv' => (bool) $candidate->cv_url,
 			],
 			'pendidikan' => $detail ? [

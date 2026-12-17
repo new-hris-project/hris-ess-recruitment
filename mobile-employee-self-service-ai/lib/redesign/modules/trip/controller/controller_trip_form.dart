@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -137,7 +138,7 @@ class ControllerTripForm extends GetxController {
   bool get skipsApproval => isEmployee ? (employee.value?.goldenTicket ?? false) : selfGolden.value;
 
   /// Employee: server menentukan atasannya sesudah submit. Selain itu atasan orang yang membuat trip ini, juga untuk trip tamu.
-  String get approver => skipsApproval ? 'No approval needed'.tr : (isEmployee ? 'Their superior'.tr : ControllerApprover.to.leader);
+  String get approver => skipsApproval ? 'No approval needed'.tr : (isEmployee ? 'Their superior'.tr : ControllerApprover.to.tripLeader);
 
   /// Myself: dari profil karyawan. Employee: kosong, server mengisi perusahaan karyawan. Guest: dipilih (semua perusahaan grup).
   String get company => isGuest ? (guestCompany.value?.nama ?? '') : (isEmployee ? '' : (Session.user?.namaPerusahaan ?? '-'));
@@ -214,10 +215,7 @@ class ControllerTripForm extends GetxController {
 
   void _jumpTo(Object? field) {
     if (field == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final context = _fieldKeys[field]?.currentContext;
-      if (context != null && context.mounted) Scrollable.ensureVisible(context, alignment: 0.15, duration: const Duration(milliseconds: 250));
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => jumpToField(_fieldKeys, field));
   }
 
   // ---------- Daftar dari server (di-cache per form) ----------

@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'dart:convert';
 
@@ -255,6 +256,7 @@ class ControllerLeaveForm extends GetxController {
   Future<void> submit() async {
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError([typeError.value, dateError.value, timeError.value, reasonError.value, attachmentError.value]);
       return;
     }
     if (!await _checkBalance()) return;

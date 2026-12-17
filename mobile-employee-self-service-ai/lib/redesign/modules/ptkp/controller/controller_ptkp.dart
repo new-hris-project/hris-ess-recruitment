@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -99,6 +100,7 @@ class ControllerPtkpForm extends GetxController {
     if (isSubmitting.value) return;
     if (!validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
+      jumpToError(errors.values);
       return;
     }
     isSubmitting.value = true;

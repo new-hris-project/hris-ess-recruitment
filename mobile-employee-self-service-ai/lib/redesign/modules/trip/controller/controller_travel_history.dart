@@ -297,7 +297,7 @@ class ControllerTripDetail extends GetxController {
     final steps = <TripStep>[TripStep('Submitted'.tr, TripStepState.done)];
     switch (s) {
       case AppStatus.pending:
-        steps.add(TripStep('Approval by your leader'.tr, TripStepState.current, 'Waiting for @leader'.trWith({'leader': ControllerApprover.to.leader})));
+        steps.add(TripStep('Approval by your leader'.tr, TripStepState.current, 'Waiting for @leader'.trWith({'leader': ControllerApprover.to.tripLeader})));
       case AppStatus.rejected || AppStatus.rejectedHr:
         steps.add(TripStep('Rejected', TripStepState.failed,
             [_decided(trip.decidedBy.rejectedBy, trip.rejectedAt), trip.rejectedReason].whereType<String>().join(' · ')));

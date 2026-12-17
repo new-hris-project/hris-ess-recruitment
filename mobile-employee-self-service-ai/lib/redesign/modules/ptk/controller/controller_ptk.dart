@@ -1,3 +1,4 @@
+import 'package:mobile_employee_self_service/redesign/helper/form_jump.dart';
 import 'package:mobile_employee_self_service/redesign/translations/tr.dart';
 import 'dart:async';
 
@@ -460,20 +461,11 @@ class ControllerPtkForm extends GetxController {
   final _fieldKeys = <String, GlobalKey>{};
   GlobalKey fieldKey(String key) => _fieldKeys.putIfAbsent(key, () => GlobalKey(debugLabel: 'ptk_$key'));
 
+  /// Isian pertama yang salah (errors diisi sesuai urutan form; intern memilih posisi paling atas).
   void _showFirstError() {
-    BuildContext? top;
-    double? best;
-    for (final k in errors.keys) {
-      final ctx = _fieldKeys[k]?.currentContext;
-      final box = ctx?.findRenderObject();
-      if (ctx == null || box is! RenderBox || !box.attached) continue;
-      final y = box.localToGlobal(Offset.zero).dy;
-      if (best == null || y < best) {
-        best = y;
-        top = ctx;
-      }
-    }
-    if (top != null) Scrollable.ensureVisible(top, duration: const Duration(milliseconds: 300), alignment: 0.15);
+    if (errors.isEmpty) return;
+    final first = errors.keys.first;
+    WidgetsBinding.instance.addPostFrameCallback((_) => jumpToField(_fieldKeys, first));
   }
 
   bool _validate() {

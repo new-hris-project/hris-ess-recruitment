@@ -18,23 +18,34 @@ class DinasApproverRefreshService
     {
         $approvers = new DinasApproverService();
 
-        foreach (TrnDinasNewModel::whereStatus(TrnDinasNewModel::STATUS_PENDING_SUPERIOR)->whereNull('kode_candidate')->get() as $trip) {
+        $trips = TrnDinasNewModel::whereStatus(TrnDinasNewModel::STATUS_PENDING_SUPERIOR)->whereNull('kode_candidate')->get();
+        $cancellations = TrnDinasCancellationModel::where('status', 'pending')->get();
+        $reschedules = TrnDinasRescheduleRequestModel::where('status', 'waiting_superior')->get();
+        // every requester in one HRIS call; one by one, the inbox got slower with each trip that waits in the company
+        app(\App\Hris\HrisLive::class)->loadEmployees([...$trips->pluck('nik'), ...$trips->pluck('created_by'),
+            ...$cancellations->pluck('requested_by'), ...$reschedules->pluck('created_by')]);
+
+        foreach ($trips as $trip) {
             try {
-                $current = $approvers->resolve_for_trip((int)($trip->employee_travels ?? 1), (string)$trip->nik, (string)$trip->created_by);
+                // same rule as when the approver was stored: a new trip by the superior of nik (a trip made in HRIS, guest trips
+                // included, has another creator), a changed one by the superior of who made it (DinasApprovalService)
+                $current = (int)$trip->revision > 1
+                    ? $approvers->requester_superior(BiodataModel::where('nik', $trip->created_by)->first())
+                    : $approvers->resolve((string)$trip->nik, (string)$trip->created_by);
             } catch (\Throwable) {
                 continue;
             }
-            if ($current !== (string)$trip->approver_nik) {
+            if ($current && $current !== (string)$trip->approver_nik) {
                 $trip->approver_nik = $current;
                 $trip->saveQuietly();
             }
         }
 
-        foreach (TrnDinasCancellationModel::where('status', 'pending')->get() as $request) {
+        foreach ($cancellations as $request) {
             $this->move($request, (string)$request->requested_by, $approvers);
         }
 
-        foreach (TrnDinasRescheduleRequestModel::where('status', 'waiting_superior')->get() as $request) {
+        foreach ($reschedules as $request) {
             $this->move($request, (string)$request->created_by, $approvers);
         }
     }

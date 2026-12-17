@@ -47,7 +47,7 @@ class ScreeningReviewCard extends StatelessWidget {
             ]),
           ),
           SizedBox(width: 8.sp),
-          const EssBadge(label: 'Candidate'),
+          EssBadge(label: 'Candidate'.tr),
         ]),
         SizedBox(height: 8.sp),
         Row(children: [
@@ -134,6 +134,7 @@ class ScreenScreeningReview extends StatelessWidget {
                 ('Fresh graduate'.tr, d.freshGraduate ? 'Yes'.tr : 'No'.tr),
                 ('Years of experience'.tr, d.yearsExperience == null ? null : _n(d.yearsExperience!)),
                 ('Position experience'.tr, d.positionExperience),
+                ('Last company'.tr, d.lastCompany),
               ])),
           // Education, Work experience dan Salary dari application form (trn_candidate_detail, trn_candidate_job_experience),
           // akan dihapus dari API: hanya data profile form yang ditampilkan.

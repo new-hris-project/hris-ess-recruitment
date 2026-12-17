@@ -208,7 +208,7 @@ class _Row extends StatelessWidget {
     final d = daysAgo(n.readAt!);
     final read = d == 0 ? 'Read today'.tr : (d == 1 ? 'Read yesterday'.tr : 'Read @d days ago'.trWith({'d': '$d'}));
     final left = ControllerNotification.keepRead.inDays - d;
-    return '$read · ${left <= 1 ? 'clears tomorrow' : 'clears in $left days'}';
+    return '$read · ${left <= 1 ? 'clears tomorrow'.tr : 'clears in @left days'.trWith({'left': '$left'})}';
   }
 
   @override

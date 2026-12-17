@@ -1007,7 +1007,7 @@ class DinasController extends BaseController
     {
         $input = $request->all();
 
-        $trn_transport = TrnTransportModel::where('id_dinas', $input["id"])->get();
+        $trn_transport = TrnTransportModel::where('id_dinas', $input["id"] ?? '')->get();
         // HR yang booking dan issue tiket
         $names = $this->names_by($trn_transport, ['booking_by', 'issued_by']);
         $trn_transport = $trn_transport->map(function ($item) use ($names) {
@@ -1078,7 +1078,7 @@ class DinasController extends BaseController
     {
         $input = $request->all();
 
-        $trn_akomodasi = TrnAkomodasiModel::with('hotel')->where('id_dinas', $input["id"])->get();
+        $trn_akomodasi = TrnAkomodasiModel::with('hotel')->where('id_dinas', $input["id"] ?? '')->get();
         // HR yang booking dan issue voucher
         $names = $this->names_by($trn_akomodasi, ['booking_by', 'issued_by']);
         $trn_akomodasi = $trn_akomodasi->map(function ($item) use ($names) {

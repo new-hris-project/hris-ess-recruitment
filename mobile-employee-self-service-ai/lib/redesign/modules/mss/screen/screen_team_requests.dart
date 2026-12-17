@@ -72,7 +72,7 @@ class _ScreenTeamRequestsState extends State<ScreenTeamRequests> {
           subtitle: area.subtitle,
           actions: [if (_tab == 1 && !MssHistoryApi.isReal) const EssDevBadge()],
           bottom: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            EssSegmented(labels: ['Waiting'.tr, 'History'], badges: [waiting.length, 0], selected: _tab, onDark: true, onChanged: (i) => setState(() => _tab = i)),
+            EssSegmented(labels: ['Waiting'.tr, 'History'.tr], badges: [waiting.length, 0], selected: _tab, onDark: true, onChanged: (i) => setState(() => _tab = i)),
             if (_tab == 1) ...[
               SizedBox(height: 10.sp),
               EssChipBar(labels: [for (final s in _filters) s?.label ?? 'All'], selected: _filter, onDark: true, onSelected: (i) => setState(() => _filter = i)),

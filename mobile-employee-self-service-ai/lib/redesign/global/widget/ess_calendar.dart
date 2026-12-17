@@ -149,7 +149,7 @@ class EssMonthCalendar extends StatelessWidget {
     return Semantics(
       button: enabled,
       selected: isSel,
-      label: '${DateFormat('d MMMM').format(day)}${isHoliday ? ', holiday' : ''}${isToday ? ', today' : ''}',
+      label: '${DateFormat('d MMMM').format(day)}${isHoliday ? ', ${'Holiday'.tr}' : ''}${isToday ? ', ${'today'.tr}' : ''}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: enabled ? () => onDayTap(day) : null,
@@ -369,7 +369,7 @@ class EssStatusCalendar extends StatelessWidget {
     final red = day.weekday >= 6 || (mark?.outlined ?? false);
     final muted = today != null && day.isAfter(dateOnly(today!));
     return Semantics(
-      label: '${DateFormat('d MMMM').format(day)}${mark?.label == null ? '' : ', ${mark!.label}'}${isToday ? ', today' : ''}',
+      label: '${DateFormat('d MMMM').format(day)}${mark?.label == null ? '' : ', ${mark!.label}'}${isToday ? ', ${'today'.tr}' : ''}',
       child: Container(
         height: 40.sp,
         decoration: BoxDecoration(

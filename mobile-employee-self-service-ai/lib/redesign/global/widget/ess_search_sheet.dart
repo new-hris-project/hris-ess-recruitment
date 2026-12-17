@@ -161,7 +161,7 @@ class PickerSearchBox extends StatelessWidget {
             onChanged: onChanged,
             style: AppText.body.copyWith(color: appInk),
             decoration: InputDecoration(
-              hintText: hint,
+              hintText: hint.tr,
               hintStyle: AppText.body.copyWith(color: appTextFaint),
               border: InputBorder.none,
               isDense: true,
@@ -347,7 +347,7 @@ class _SearchListState<T> extends State<_SearchList<T>> {
                   onChanged: (v) => setState(() => _q = v),
                   style: AppText.body.copyWith(color: appInk),
                   decoration: InputDecoration(
-                    hintText: widget.searchHint,
+                    hintText: widget.searchHint.tr,
                     hintStyle: AppText.body.copyWith(color: appTextFaint),
                     border: InputBorder.none,
                     isDense: true,

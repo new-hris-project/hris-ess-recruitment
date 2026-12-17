@@ -139,7 +139,7 @@ class ScreenMyTask extends StatelessWidget {
           for (final t in open.where((t) => t.period == period)) _TaskRow(target: t),
         ],
       if (done.isNotEmpty) ...[
-        EssSectionLabel('Completed'.tr, trailing: Text('${done.length} target${done.length == 1 ? '' : 's'}', style: AppText.caption)),
+        EssSectionLabel('Completed'.tr, trailing: Text(done.length == 1 ? '1 target'.tr : '@n targets'.trWith({'n': '${done.length}'}), style: AppText.caption)),
         for (final t in done) _TaskRow(target: t),
       ],
       SizedBox(height: 24.sp),

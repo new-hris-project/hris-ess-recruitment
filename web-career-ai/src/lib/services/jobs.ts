@@ -56,7 +56,7 @@ type ApiJob = {
 const CACHE = { revalidate: 60, tags: ["jobs"] };
 
 /** Kode mst_tipe_karyawan → tipe di web. */
-const EMPLOYMENT: Record<string, EmploymentType> = { PMN: "FULL_TIME", CON: "CONTRACT", MHS: "INTERNSHIP", TRN: "TRAINEE" };
+export const EMPLOYMENT: Partial<Record<string, EmploymentType>> = { PMN: "FULL_TIME", CON: "CONTRACT", MHS: "INTERNSHIP", TRN: "TRAINEE" };
 
 const slugify = (s: string) =>
   s

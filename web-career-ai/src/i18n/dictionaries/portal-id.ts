@@ -328,6 +328,7 @@ export const portalId: PortalDict = {
     unmarriedWithSpouse:
       "Status pernikahan Anda Belum Nikah, tetapi di Keluarga ada suami atau istri. Perbaiki status pernikahannya, atau hapus data suami/istri, lalu kirim form.",
     missingRequired: (fields: string) => `Lengkapi dan simpan dulu isian wajib: ${fields}.`,
+    unsavedBeforeSubmit: (sections: string) => `Ada isian yang belum disimpan di: ${sections}. Klik Simpan dulu, baru kirim form.`,
     requiredBeforeSave: (fields: string) => `Isi dulu isian wajib sebelum menyimpan: ${fields}.`,
     requiredField: "Isian ini wajib diisi.",
     phoneFormat: "Nomor HP 8–15 digit, boleh diawali +.",

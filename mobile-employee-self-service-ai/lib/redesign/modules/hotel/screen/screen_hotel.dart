@@ -153,7 +153,7 @@ class ScreenHotelForm extends StatelessWidget {
           leading: EssHeaderLeading.close,
           bright: true,
           eyebrow: 'Accommodation request'.tr,
-          titleWidget: Text(n == 0 ? 'New hotel'.tr : '$n ${n == 1 ? 'night' : 'nights'}', style: AppText.hero),
+          titleWidget: Text(n == 0 ? 'New hotel'.tr : (n == 1 ? '1 night'.tr : '@n nights'.trWith({'n': '$n'})), style: AppText.hero),
           subtitle: t == null ? 'Pick an approved business trip first.'.tr : 'Trip: @value · @value2'.trWith({'value': t.purpose ?? '-', 'value2': Format.dateRange(t.startDate, t.endDate)}),
         ),
         bottomBar: EssBottomBar(children: [EssButton(label: 'Submit request'.tr, onPressed: c.isLoading.value ? null : c.submit)]),

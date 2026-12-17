@@ -52,7 +52,7 @@ export default async function CnbPage() {
       <BackLink href="/portal">{t.portal.nav.overview}</BackLink>
       <PageHeader title={o.cnbTitle} />
       <Panel>
-        <PanelHeader title={o.cnbTitle} eyebrow={cnb.submitted_at ? o.cnbSubmitted(f.dateTime(wib(cnb.submitted_at))) : o.cnbIntro} />
+        <PanelHeader title={o.cnbTitle} hint={cnb.submitted_at ? o.cnbSubmitted(f.dateTime(wib(cnb.submitted_at))) : o.cnbIntro} />
         <div className="space-y-4 px-5 py-5">
           {cnbNote && (
             <div
@@ -78,6 +78,7 @@ export default async function CnbPage() {
             components={cnb.definisi?.length ? cnbDefsFromTemplate(cnb.definisi) : masters.cnb_komponen}
             ptkp={masters.tipe_ptkp}
             editable={cnbEditable}
+            freshGraduate={!!profile.is_fresh_graduate}
             payslips={
               (cnbEditable || cnb.payslips.length > 0) && (
                 <>

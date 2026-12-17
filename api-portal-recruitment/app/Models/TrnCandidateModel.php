@@ -131,11 +131,11 @@ class TrnCandidateModel extends ParentModel
 	public function stages(): array
 	{
 		$order = array_flip(array_map(fn(RecruitmentStep $step) => $step->value, RecruitmentStep::cases()));
-		$forms = $this->forms()->get()->groupBy(fn($form) => $form->tahapan->value);
+		$forms = ($this->listRows ? $this->getRelation('forms') : $this->forms()->get())->groupBy(fn($form) => $form->tahapan->value);
 
 		$stages = [];
 		$open = true;
-		foreach ($this->steps()->get()->groupBy('urutan')->sortKeys() as $urutan => $rows) {
+		foreach (($this->listRows ? $this->getRelation('steps') : $this->steps()->get())->groupBy('urutan')->sortKeys() as $urutan => $rows) {
 			$steps = $rows->sortBy(fn($row) => $order[$row->tahapan->value] ?? 99)->map(function ($row) use ($forms) {
 				$own = $this->ownStepProgress($row->tahapan, $row);
 				$stepForms = ($forms->get($row->tahapan->value) ?? collect())->map(fn($form) => $this->presentForm($form))->values()->all();
@@ -352,7 +352,7 @@ class TrnCandidateModel extends ParentModel
 		}
 
 		if ($step === RecruitmentStep::Interview) {
-			$id = $this->interviews()->max('id');
+			$id = $this->listRows ? $this->getRelation('interviews')->max('id') : $this->interviews()->max('id');
 			$row ??= $this->steps()->where('tahapan', $step->value)->first();
 			$progress = match (true) {
 				$this->confirmed_at !== null => StepProgress::Passed,
@@ -508,25 +508,41 @@ class TrnCandidateModel extends ParentModel
 	 */
 	public function latestMcu(): ?TrnMcuModel
 	{
+		if ($this->listRows) return $this->getRelation('mcus')->filter(fn($m) => $m->hasil !== null && $m->hasil !== McuResult::Cancelled)->sortByDesc('id')->first();
+
 		return $this->mcus()->where('hasil', '!=', McuResult::Cancelled->value)->orderByDesc('id')->first();
+	}
+
+	/** @var bool the rows stages() reads were loaded together (loadForList) */
+	private bool $listRows = false;
+
+	/**
+	 * For a list that only reads: the rows stages() needs of every candidate in one query per table, instead of about ten queries per
+	 * candidate (17-12-2026). Not for a candidate that is changed afterwards in the same request.
+	 */
+	public static function loadForList(\Illuminate\Database\Eloquent\Collection $candidates): void
+	{
+		$candidates->load(['forms.form', 'steps', 'interviews:id,kode_candidate', 'mcus', 'offerings', 'onboardings', 'documentAdministrations', 'cnb']);
+		foreach ($candidates as $candidate) $candidate->listRows = true;
 	}
 
 	/** The latest offering attempt (cancelled ones included): the one that decides the step. */
 	public function latestOffering(): ?TrnOfferingModel
 	{
-		return $this->offerings()->orderByDesc('id')->first();
+		return $this->listRows ? $this->getRelation('offerings')->sortByDesc('id')->first() : $this->offerings()->orderByDesc('id')->first();
 	}
 
 	/** The latest onboarding attempt (cancelled ones included): the one that decides the step. */
 	public function latestOnboarding(): ?TrnOnboardingModel
 	{
-		return $this->onboardings()->orderByDesc('id')->first();
+		return $this->listRows ? $this->getRelation('onboardings')->sortByDesc('id')->first() : $this->onboardings()->orderByDesc('id')->first();
 	}
 
 	/** The latest document request (cancelled ones included): the one that decides the step. */
 	public function latestDocumentAdministration(): ?TrnDocumentAdministrationModel
 	{
-		return $this->documentAdministrations()->orderByDesc('id')->first();
+		return $this->listRows ? $this->getRelation('documentAdministrations')->sortByDesc('id')->first()
+			: $this->documentAdministrations()->orderByDesc('id')->first();
 	}
 
 	/**

@@ -67,7 +67,7 @@ class ControllerDownload extends GetxController {
     final s = sizes[p];
     if (s == null) return '';
     if (s.bytes == 0 && (s.photos ?? 0) == 0) return 'Nothing new'.tr;
-    return p.photos && s.photos != null ? '${s.photos} photos' : formatBytes(s.bytes);
+    return p.photos && s.photos != null ? '@n photos'.trWith({'n': '${s.photos}'}) : formatBytes(s.bytes);
   }
 
   int get total => parts.fold(0, (a, p) => a + bytesOf(p));
@@ -140,7 +140,7 @@ class ControllerDownload extends GetxController {
       final needs = p.needs;
       if (needs != null && state[needs] == JobState.failed) {
         state[p] = JobState.failed;
-        errors[p] = '${needs.label} failed';
+        errors[p] = '@value failed'.trWith({'value': needs.label});
         continue;
       }
       errors.remove(p);
