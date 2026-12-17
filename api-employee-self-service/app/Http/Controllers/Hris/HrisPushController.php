@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Hris;
 
 use App\Http\Controllers\BaseController;
+use App\Models\TrnMedicalModel;
 use App\Services\PushNotificationService;
+use App\Services\TransactionNotificationService;
 use Illuminate\Http\Request;
 
 /**
@@ -29,5 +31,31 @@ class HrisPushController extends BaseController
 		$status = app(PushNotificationService::class)->sendToNiks($niks, mb_substr($title, 0, 150), mb_substr($body, 0, 1000), null, $data);
 
 		return $this->jsonTrue(['data' => array_map(fn ($s) => $s->value, $status)]);
+	}
+
+	/**
+	 * POST hris/medical_decided {id, event: approved|rejected|revised, by}: HRIS saved the final step of a medical claim, its
+	 * employee gets the notification (inbox, push, email). The claim itself must say so: an event that does not match it is refused.
+	 */
+	public function medical_decided(Request $request)
+	{
+		$id = $request->input('id');
+		$by = $request->input('by');
+		$event = $request->input('event');
+		if (!is_scalar($id) || !is_scalar($by) || !in_array($event, ['approved', 'rejected', 'revised'], true)) {
+			return $this->jsonFalse(['message' => 'id, event (approved, rejected, revised) and by are required']);
+		}
+		$trn = TrnMedicalModel::where('id', (string) $id)->first();
+		$holds = $trn && match ($event) {
+			'approved' => isset($trn->approved_hrd_at) && !isset($trn->canceled_at),
+			'rejected' => isset($trn->rejected_hrd_at),
+			'revised' => !isset($trn->approved_hrd_at) && !isset($trn->rejected_hrd_at) && !isset($trn->canceled_at),
+		};
+		if (!$holds) {
+			return $this->jsonFalse(['message' => 'The claim is not ' . $event]);
+		}
+		app(TransactionNotificationService::class)->medicalDecided($trn, $event, (string) $by);
+
+		return $this->jsonTrue(['message' => 'OK']);
 	}
 }

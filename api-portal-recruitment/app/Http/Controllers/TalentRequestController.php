@@ -12,7 +12,6 @@ use App\Http\Requests\TalentRequestTemplateRequest;
 use App\Jobs\SendEssPush;
 use App\Models\MstAlasanModel;
 use App\Models\MstRecruitmentTemplateModel;
-use App\Models\TalentRequestRuleModel;
 use App\Models\TrnJobVacancyModel;
 use App\Models\TrnTalentRequestApproverModel;
 use App\Models\TrnTalentRequestBahasaModel;
@@ -25,6 +24,7 @@ use App\Support\OrgSlots;
 use App\Support\RecruiterScope;
 use App\Support\ScreeningReview;
 use App\Support\TalentRequest;
+use App\Support\TalentRequestRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -179,7 +179,7 @@ class TalentRequestController extends BaseController
 	 * POST /talent-requests — files a PTK (the form, see TalentRequestStoreRequest). Checks, in this order: the slot (new position:
 	 * the one sent; replacement: the one the person leaving holds) exists and is open; a new position needs a free seat (holders <
 	 * budget; a replacement targets a held slot, so it skips this); no other PTK of the slot waits for approval (409); the slot has
-	 * at least one eligible approver above it by the company rule (TalentRequestRuleModel, 422). Then the PTK, its approvers and its languages in one transaction. The PTK
+	 * at least one eligible approver above it by the company rule (TalentRequestRule, 422). Then the PTK, its approvers and its languages in one transaction. The PTK
 	 * gets its recruitment template later, when its recruiter is assigned (assignRecruiter).
 	 * The texts are stored as sent: the master text is only a prefill. TODO: which HR logins may file (any for now).
 	 */
@@ -210,7 +210,7 @@ class TalentRequestController extends BaseController
 		if ($waiting) return $this->jsonFalse("$waiting is already waiting for approval for this slot.", 409);
 
 		// the company rule: how many approvers, how many grade-group letters above the slot's parent (ESS applies the same rule)
-		[$approverCount, $levelsAbove] = TalentRequestRuleModel::forCompany(TalentRequest::ruleCompanyFor($slot));
+		[$approverCount, $levelsAbove] = TalentRequestRule::forCompany(TalentRequest::ruleCompanyFor($slot));
 		$approvers = TalentRequest::approversFor($slot, $approverCount, $levelsAbove);
 		if (!$approvers) {
 			return $this->jsonFalse("No one above the slot is senior enough to approve a PTK ($levelsAbove or more grade-group letters above its parent).", 422);

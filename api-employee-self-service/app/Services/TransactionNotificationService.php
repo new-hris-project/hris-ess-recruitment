@@ -55,6 +55,10 @@ class TransactionNotificationService
 		'confirmed' => ['Request Confirmed', 'Your {label} request has been confirmed by {actor}.'],
 		'omApproved' => ['Approved by Superior', '{owner} submitted a {label} request that has been approved by {actor}.'],
 		'omApprovedByTicket' => ['Approved Automatically', '{owner} submitted a {label} request that was approved automatically by their golden ticket. Please review it.'],
+		// the final decision of a medical claim, made in HRIS (Medical Process, 17-12-2026)
+		'hrApproved' => ['Claim Approved', 'Your {label} has been approved by {actor}.'],
+		'hrRejected' => ['Claim Rejected', 'Your {label} has been rejected by {actor}.'],
+		'hrRevised' => ['Claim Revised', 'The items of your {label} have been corrected by {actor}. It still waits for approval.'],
 		'omCanceled' => ['Request Canceled', '{owner} has canceled a {label} request that was already approved by their superior.'],
 	];
 
@@ -187,6 +191,24 @@ class TransactionNotificationService
 		$this->to_owner($context, $trn, $actor_nik, 'Ditolak', 'ditolak', $reason, '', 'rejected');
 	}
 
+	/**
+	 * The final step of a medical claim, done in HRIS by [actor_nik]: [event] approved (with the amount that is paid), rejected
+	 * (with the reason) or revised (HR corrected the items, the new total). Tells its owner: inbox, push and email.
+	 */
+	public function medicalDecided(Model $trn, string $event, string $actor_nik): void
+	{
+		$rupiah = fn($amount) => 'Rp ' . number_format((float)$amount, 0, ',', '.');
+		$claimed = (float)$trn->klaim_total;
+		$paid = (float)($trn->klaim_total_penyesuaian ?? $trn->klaim_total);
+		[$title, $verb, $suffix, $details] = match ($event) {
+			'approved' => ['Disetujui', 'disetujui', ', dibayar ' . $rupiah($paid) . ($paid != $claimed ? ' dari ' . $rupiah($claimed) : ''),
+				['Claimed' => $rupiah($claimed), 'Approved Amount' => $rupiah($paid)]],
+			'rejected' => ['Ditolak', 'ditolak', '', ['Claimed' => $rupiah($claimed)]],
+			'revised' => ['Dikoreksi', 'dikoreksi', ', total menjadi ' . $rupiah($claimed), ['New Total' => $rupiah($claimed)]],
+		};
+		$this->to_owner('medical', $trn, $actor_nik, $title, $verb, $event === 'rejected' ? $trn->rejected_hrd_reason : null, $suffix, 'hr' . ucfirst($event), $details);
+	}
+
 	public function confirmed(string $context, Model $trn, string $actor_nik): void
 	{
 		$this->to_owner($context, $trn, $actor_nik, 'Dikonfirmasi', 'dikonfirmasi', null, '', 'confirmed');
@@ -210,7 +232,7 @@ class TransactionNotificationService
 	}
 
 	/** e.g. "Cuti Disetujui" / "Pengajuan cuti 14–16 Okt 2026 disetujui oleh Budi" */
-	private function to_owner(string $context, Model $trn, string $actor_nik, string $title, string $verb, ?string $reason = null, string $suffix = '', ?string $event = null): void
+	private function to_owner(string $context, Model $trn, string $actor_nik, string $title, string $verb, ?string $reason = null, string $suffix = '', ?string $event = null, array $details = []): void
 	{
 		try {
 			$actor = BiodataModel::where('nik', $actor_nik)->value('nama');
@@ -219,14 +241,14 @@ class TransactionNotificationService
 			$this->send($context, $trn, $actor_nik, [$trn->nik],
 				"$label $title",
 				trim('Pengajuan ' . strtolower($label) . ' ' . $this->dates($context, $trn)) . " $verb" . ($actor ? " oleh $actor" : '') . $suffix,
-				$reason, $event);
+				$reason, $event, $details);
 		} catch (Throwable $e) {
 			Log::error("Transaction notification not sent: {$e->getMessage()}", ['context' => $context, 'id' => $trn->getKey()]);
 		}
 	}
 
 	/** Pushes to [niks] without the actor, nothing when no one is left. */
-	private function send(string $context, Model $trn, string $actor_nik, array $niks, string $title, string $subtitle, ?string $reason, ?string $event = null): void
+	private function send(string $context, Model $trn, string $actor_nik, array $niks, string $title, string $subtitle, ?string $reason, ?string $event = null, array $details = []): void
 	{
 		$niks = array_values(array_unique(array_filter(array_map(fn($nik) => trim((string)$nik), $niks), fn($nik) => $nik !== '' && $nik !== $actor_nik)));
 		if (!$niks) return;
@@ -240,7 +262,7 @@ class TransactionNotificationService
 			'payload' => ['type' => $context, 'id' => (string)$trn->getKey()],
 		], [['nik' => $niks]], $actor_nik, push_later: true);
 
-		$this->email($context, $trn, $actor_nik, $niks, $event, $reason);
+		$this->email($context, $trn, $actor_nik, $niks, $event, $reason, $details);
 	}
 
 	/**
@@ -256,7 +278,7 @@ class TransactionNotificationService
 	 * Emails [niks] (mst_biodata.email_kantor, else email_pribadi; no address = skipped) about [event] on [trn], in English,
 	 * only for EMAIL_CONTEXTS. Never throws, a failed email must not break the transaction.
 	 */
-	private function email(string $context, Model $trn, string $actor_nik, array $niks, ?string $event, ?string $reason): void
+	private function email(string $context, Model $trn, string $actor_nik, array $niks, ?string $event, ?string $reason, array $more = []): void
 	{
 		if (!$event || !isset(self::EMAIL_EVENTS[$event]) || !in_array($context, self::EMAIL_CONTEXTS)) return;
 
@@ -281,6 +303,7 @@ class TransactionNotificationService
 				'Date' => $dates,
 				'Status' => $title,
 				'Action By' => $actor,
+				...$more,
 				'Reason' => $reason,
 			], fn($value) => $value !== null && $value !== '');
 

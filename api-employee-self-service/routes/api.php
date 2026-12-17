@@ -52,6 +52,8 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::post('/pull_final', [\App\Http\Controllers\Hris\HrisPullController::class, 'final']);
 		Route::post('/pull_gone', [\App\Http\Controllers\Hris\HrisPullController::class, 'gone']);
 		Route::post('/push', [\App\Http\Controllers\Hris\HrisPushController::class, 'push']);
+		// 17-12-2026: HRIS Medical Process approved, rejected or revised a claim: its employee is told
+		Route::post('/medical_decided', [\App\Http\Controllers\Hris\HrisPushController::class, 'medical_decided']);
 	});
 	// full-api (12-12-2026): the recruitment portal server (header X-Internal-Key = INTERNAL_API_KEY, as internal/notification), ESS data of the C&B proposal
 	Route::middleware(['portalService'])->prefix('portal')->group(function () {

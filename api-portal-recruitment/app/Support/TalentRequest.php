@@ -23,7 +23,7 @@ class TalentRequest
 	/**
 	 * Most approvals an OLDER PTK needs (one without trn_talent_request.jumlah_approver). Mirrors
 	 * TrnTalentRequestModel::REQUIRED_APPROVALS in api-employee-self-service. A PTK created since 2026-11-09 stores its own
-	 * number (the company rule, TalentRequestRuleModel) and needs exactly that: requiredCountSql().
+	 * number (the company rule, TalentRequestRule) and needs exactly that: requiredCountSql().
 	 */
 	public const REQUIRED_APPROVALS = 2;
 
@@ -476,7 +476,7 @@ class TalentRequest
 	}
 
 	/**
-	 * The company whose rule (TalentRequestRuleModel) applies to a PTK for a slot. This project has no requester, so it is the
+	 * The company whose rule (TalentRequestRule) applies to a PTK for a slot. This project has no requester, so it is the
 	 * company of the person the slot reports to: the first holder (by NIK) of the nearest slot above it that someone holds today.
 	 * Null when nobody above holds a slot or the holder has no company (the defaults then apply).
 	 */

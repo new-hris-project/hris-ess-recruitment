@@ -10,13 +10,13 @@ use App\Http\Requests\VacantPositionsRequest;
 use App\Models\BiodataModel;
 use App\Models\TipeKaryawanModel;
 use App\Models\PerusahaanModel;
-use App\Models\TalentRequestRuleModel;
 use App\Models\TrnRiwayatTingkatJabatanModel;
 use App\Models\TrnTalentRequestApproverModel;
 use App\Models\TrnTalentRequestBahasaModel;
 use App\Models\TrnTalentRequestModel;
 use App\Services\TalentRequestApproverPicker;
 use App\Services\TalentRequestNotificationService;
+use App\Support\TalentRequestRule;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -149,7 +149,7 @@ class MSSController extends BaseController
 		$kode = $riwayat?->kode_tingkat_jabatan ?: null;
 		$group = $kode ? strtoupper((string)($riwayat->tingkat_jabatan?->kode_grup_tingkat_jabatan ?: substr($kode, 0, 1))) : null;
 
-		[, $levels_above, $min_request] = TalentRequestRuleModel::forCompany(TrnTalentRequestModel::companyOf($nik));
+		[, $levels_above, $min_request] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
 		$min_approve = TalentRequestApproverPicker::targetGroup($min_request, $levels_above);
 		$is_approver = TrnTalentRequestModel::whereHas('approvers', fn($q) => $q->where('nik', $nik))->exists();
 		return [
@@ -711,7 +711,7 @@ class MSSController extends BaseController
 	private function saveTalentRequest(CreateTalentRequestRequest $request, array $fields, string $nik, int $requester_node)
 	{
 		// the rule is the requester's company's (the PTK's own kode_perusahaan is empty for a new seat)
-		[$count, $levels_above] = TalentRequestRuleModel::forCompany(TrnTalentRequestModel::companyOf($nik));
+		[$count, $levels_above] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
 		$approvers = $this->talentRequestApprovers($requester_node, $nik, $count, $levels_above);
 		if (!$approvers) return $this->jsonFalse(__('domain.ptk_no_eligible_approver_6ce3d1'), 422);
 		// the number of approvals this PTK needs is kept with it, so a later change of the rule does not touch it
@@ -843,7 +843,7 @@ class MSSController extends BaseController
 	/**
 	 * Who approves a PTK: walk up id_so_detail from the requester's node [requester_node] and take the nearest holders whose
 	 * node is [levels_above] grade-group letters or more above the requester's node, until [count] people (the requester's
-	 * company rule, TalentRequestRuleModel). Fewer when fewer exist; empty when none (saveTalentRequest then refuses the PTK).
+	 * company rule, TalentRequestRule). Fewer when fewer exist; empty when none (saveTalentRequest then refuses the PTK).
 	 * The choosing itself is TalentRequestApproverPicker (no database). One entry per NIK, nearest first; the requester is
 	 * never their own approver.
 	 *
