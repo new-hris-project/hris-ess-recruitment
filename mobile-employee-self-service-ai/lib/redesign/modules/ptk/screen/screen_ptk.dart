@@ -521,8 +521,8 @@ class ScreenPtkForm extends StatelessWidget {
           EssTextField(label: 'Other information'.tr, optional: true, controller: c.otherInfo, maxLines: 3),
           SizedBox(height: 8.sp),
           EssInfoNote(
-            ('When you send, the app finds the approvers: the levels above you in the structure, as many as your company requires (level I is not an approver). '
-            'With fewer levels above you, fewer approvals are needed; with none, the PTK can\'t be sent. Any approver can cancel it.').tr,
+            ('When you send, the app finds the approvers in the structure: the people above you from the level your company sets, one per level, as many as your company requires (levels I and J are not approvers). '
+            'With fewer of them, fewer approvals are needed; with none, the PTK is approved at once. Any approver can cancel it.').tr,
             icon: Icons.how_to_reg_outlined,
           ),
         ],
@@ -846,11 +846,11 @@ class ScreenPtkDetail extends StatelessWidget {
           PtkSection(
             title: 'Approval tracker'.tr,
             caption: n == 0
-                ? null
+                ? (p.autoApproved ? 'No one is above the requester in the structure, so it was approved at once.'.tr : null)
                 : n > p.requiredCount
                     ? (reviewer ? 'Any @requiredCount of the @n approvers must approve. Order doesn\'t matter.' : 'Any @requiredCount of the @n approvers below must approve. Order doesn\'t matter.').trWith({'requiredCount': '${p.requiredCount}', 'n': '$n'})
                     : n == 1
-                        ? (p.approvers.first.nik == p.createdBy ? 'No one is above the requester in the structure, so it was approved at once.'.tr : 'The level above the requester approves it.'.tr)
+                        ? (p.approvers.first.nik == p.createdBy ? 'No one is above the requester in the structure, so it was approved at once.'.tr : 'One level above the requester approves it.'.tr)
                         : 'The @n levels above the requester approve it. Order doesn\'t matter.'.trWith({'n': '$n'}),
             children: [for (var i = 0; i < steps.length; i++) PtkStepRow(step: steps[i], last: i == steps.length - 1)],
           ),

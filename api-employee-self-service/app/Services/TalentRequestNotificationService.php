@@ -41,7 +41,7 @@ class TalentRequestNotificationService
 		$requester = $this->name((string) $ptk->created_by) ?? 'Someone';
 		$position = $ptk->loadMissing('struktur_organisasi_detail.trn_posisi.posisi')->posisi?->nama ?? 'a position';
 		$this->send($ptk, $actor_nik, $verifiers, 'PTK Needs Your Verification',
-			"$requester requested $position ($ptk->kode). The approvers approved it. Your verification is needed.");
+			"$requester requested $position ($ptk->kode). " . ($ptk->autoApproved() ? 'No approver above the requester in the structure' : 'The approvers approved it') . '. Your verification is needed.');
 		$this->send($ptk, $actor_nik, [$ptk->created_by], 'PTK Approved', "$ptk->kode is approved by the approvers and waits for verification.");
 	}
 

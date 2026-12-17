@@ -138,10 +138,10 @@ class MSSController extends BaseController
 	/**
 	 * What the user may do with PTK:
 	 * - can_request: holds a structure node with mst_struktur_organisasi_detail.allow_request_ptk = 1 (set per node in HRIS;
-	 *   default 1 for kode_group_tingkat_jabatan E and up) AND the grade group is at least the company's min_grup_requester.
-	 * - can_approve: grade group at least min_grup_requester + the company's min_level_atas (the lowest group that can ever
-	 *   approve a PTK of the lowest requester), or listed as approver of a PTK (approvers are picked from the structure
-	 *   when the PTK is created, and the approve endpoint only checks that list).
+	 *   default 1 for kode_group_tingkat_jabatan E and up) AND the grade group is at least the company's Lowest Requester Group; never I (CEO, COO) or J (adviser).
+	 *   Each position must also be below the requester's own level (vacantNodes, internPositions).
+	 * - can_approve: grade group at least the company's Minimum Approver Group (not I or J), or listed as approver of a PTK
+	 *   (approvers are picked from the structure when the PTK is created, and the approve endpoint only checks that list).
 	 * The company is the user's own (TrnTalentRequestModel::companyOf); without a rule row the defaults apply.
 	 * The grade group is mst_tingkat_jabatan.kode_grup_tingkat_jabatan, or the first letter of the grade code.
 	 */
@@ -151,20 +151,33 @@ class MSSController extends BaseController
 		$kode = $riwayat?->kode_tingkat_jabatan ?: null;
 		$group = $kode ? strtoupper((string)($riwayat->tingkat_jabatan?->kode_grup_tingkat_jabatan ?: substr($kode, 0, 1))) : null;
 
-		[, $levels_above, $min_request] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
-		$min_approve = TalentRequestApproverPicker::targetGroup($min_request, $levels_above);
+		[, $min_request, $min_approve] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
 		// also someone who verifies PTKs of a location (PTK Verification of HRIS), today or before
 		$is_approver = TrnTalentRequestModel::whereHas('approvers', fn($q) => $q->where('nik', $nik))->orWhere('verified_by', $nik)->exists()
 			|| $this->verifierLocations($nik) !== [];
 		return [
 			'kode_tingkat_jabatan' => $kode,
 			'kode_group_tingkat_jabatan' => $group,
-			'can_request' => TalentRequestApproverPicker::groupAtLeast($group, $min_request)
-				&& collect($this->heldNodes($nik))->contains(fn($n) => (int)$n->allow_request_ptk === 1),
-			'can_approve' => TalentRequestApproverPicker::groupAtLeast($group, $min_approve) || $is_approver,
+			'can_request' => TalentRequestApproverPicker::allowed($group, $min_request) && $this->requestNodes($nik) !== [],
+			'can_approve' => TalentRequestApproverPicker::allowed($group, $min_approve) || $is_approver,
 			'min_group_request' => $min_request,
 			'min_group_approve' => $min_approve,
 		];
+	}
+
+	/** The structure nodes [nik] holds today that may request a PTK: allow_request_ptk = 1 and not a node of level I or J. @return list<int> */
+	private function requestNodes(string $nik): array
+	{
+		$nodes = $this->structureNodes();
+		return collect($this->heldNodes($nik))->filter(fn($n) => (int)$n->allow_request_ptk === 1)->pluck('id')->map(fn($id) => (int)$id)
+			->reject(fn($id) => in_array(TalentRequestApproverPicker::letter($nodes[$id]['grup'] ?? ''), TalentRequestApproverPicker::EXCLUDED, true))
+			->values()->all();
+	}
+
+	/** The level group a PTK filed from [node] counts as its requester's: the node's, else the person's own grade group. */
+	private function requesterGroup(int $node, string $nik): string
+	{
+		return ($this->structureNodes()[$node]['grup'] ?? '') ?: (string)($this->talentRequestAccess($nik)['kode_group_tingkat_jabatan'] ?? '');
 	}
 
 	/** GET /talent_request/access — whether the user may request / approve PTK, and how many PTKs wait for them. */
@@ -225,6 +238,7 @@ class MSSController extends BaseController
 	 * grandchildren, ...; the user's own nodes excluded),
 	 * with their position, department and location, ordered by department then position name. [search] matches the
 	 * position or department name, [id] limits it to one node (to check a node before a PTK is created).
+	 * Only positions below the requester's own level: an E position is requested by F or higher (the user, 17-12-2026).
 	 */
 	private function vacantNodes(string $nik, ?string $search = null, ?int $id = null): array
 	{
@@ -233,7 +247,7 @@ class MSSController extends BaseController
 		$today = Carbon::now(resolve('app_timezone'))->toDateString();
 
 		// Bindings follow the order of the placeholders in the SQL below
-		$bindings = [$nik, $today, $today, $nik, $today, $today];
+		$bindings = [$nik, $today, $today, $nik, $today, $today, $today];
 		$where = '';
 		if ($search !== null && trim($search) !== '') {
 			$like = '%' . addcslashes(mb_strtolower(trim($search)), '%_\\') . '%';
@@ -274,8 +288,11 @@ class MSSController extends BaseController
 				SELECT o.id_so_detail FROM {$hr_trn}trn_struktur_organisasi o
 				WHERE o.nik = ? AND o.start_date <= ? AND (o.end_date IS NULL OR o.end_date > ?)
 			)
+			AND (n.end_date IS NULL OR n.end_date >= ?)
 			$where
 			ORDER BY d.nama, p.nama, n.id", $bindings);
+		$nodes = array_values(array_filter($nodes, fn($n) => ($from = $this->requesterNodeFor($nik, (int)$n->id)) !== null
+			&& TalentRequestApproverPicker::above($this->requesterGroup($from, $nik), $n->grup)));
 
 		// Only nodes with at least one empty seat, each with its seats
 		return array_values(array_filter($this->withSlots($nodes), fn($node) => count($node->slots) > 0));
@@ -482,7 +499,7 @@ class MSSController extends BaseController
 		$nik = (string)$this->getNik($request->bearerToken());
 		if (!$this->talentRequestAccess($nik)['can_request']) return $this->jsonFalse(__('domain.you_are_not_allowed_to_request_ptk_b0f050'), 403);
 
-		$ids = collect($this->heldNodes($nik))->filter(fn($n) => (int)$n->allow_request_ptk === 1)->pluck('id')->map(fn($id) => (int)$id)->all();
+		$ids = $this->requestNodes($nik);
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$pick = fn($kode, $nama) => $kode === null ? null : ["kode" => $kode, "nama" => $nama];
@@ -525,21 +542,22 @@ class MSSController extends BaseController
 		if (!$unit) return $this->jsonFalse(__('domain.pick_one_of_your_units_intern_units_48f3f9'), 422);
 
 		$res['message'] = __('domain.ok_565339');
-		$res['data'] = $this->internPositions($unit);
+		$res['data'] = $this->internPositions($unit, $nik);
 		return $this->jsonTrue($res);
 	}
 
 	/** The requester's intern unit: [unit] when it is one of their nodes with allow_request_ptk = 1, else their only one, else 0. */
 	private function internUnitFor(string $nik, int $unit): int
 	{
-		$units = collect($this->heldNodes($nik))->filter(fn($n) => (int)$n->allow_request_ptk === 1)->pluck('id')->map(fn($id) => (int)$id);
+		$units = collect($this->requestNodes($nik));
 		if ($unit) return $units->contains($unit) ? $unit : 0;
 		return $units->count() === 1 ? $units->first() : 0;
 	}
 
-	/** Active nodes below [unit] (all levels, nearest first) as [{id_struktur_organisasi_detail, level, posisi, department, lokasi}]. */
-	private function internPositions(int $unit): array
+	/** Active nodes below [unit] (all levels, nearest first) that are below the level of the requester [nik], as [{id_struktur_organisasi_detail, level, posisi, department, lokasi}]. */
+	private function internPositions(int $unit, string $nik): array
 	{
+		$mine = $this->requesterGroup($unit, $nik);
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$today = Carbon::today(resolve('app_timezone'))->format('Y-m-d');
@@ -558,13 +576,14 @@ class MSSController extends BaseController
 				->whereIn('n.id_so_detail', $level)
 				->where(fn($q) => $q->whereNull('n.end_date')->orWhere('n.end_date', '>=', $today))
 				->orderBy('n.id')
-				->get(['n.id', 'n.alias', 'p.kode as posisi_kode', 'p.nama as posisi_nama', 'd.kode as department_kode', 'd.nama as department_nama', 'l.kode as lokasi_kode', 'l.nama as lokasi_nama']);
+				->get(['n.id', 'n.alias', 'n.kode_group_tingkat_jabatan as grup', 'p.kode as posisi_kode', 'p.nama as posisi_nama', 'd.kode as department_kode', 'd.nama as department_nama', 'l.kode as lokasi_kode', 'l.nama as lokasi_nama']);
 
 			$level = [];
 			foreach ($children as $c) {
 				if (isset($seen[(int)$c->id])) continue;
 				$seen[(int)$c->id] = true;
 				$level[] = (int)$c->id;
+				if (!TalentRequestApproverPicker::above($mine, $c->grup)) continue;
 				$rows[] = [
 					"id_struktur_organisasi_detail" => (int)$c->id,
 					"level" => $depth,
@@ -708,7 +727,7 @@ class MSSController extends BaseController
 		}
 
 		// the intern position is one of the positions below the unit, never typed or taken from the requester
-		$posisi = collect($this->internPositions($unit))->firstWhere('id_struktur_organisasi_detail', (int)$request->input('id_posisi_magang'));
+		$posisi = collect($this->internPositions($unit, $nik))->firstWhere('id_struktur_organisasi_detail', (int)$request->input('id_posisi_magang'));
 		if (!$posisi) {
 			return $this->jsonFalse(__('domain.pick_the_intern_position_from_the_positions_below_you_in_the_structure_inter_c3e23c'), 422);
 		}
@@ -740,17 +759,16 @@ class MSSController extends BaseController
 	}
 
 	/**
-	 * Snapshot the approvers (the requester's company rule: how many people, how many grade-group letters above the requester;
-	 * see talentRequestApprovers), save the PTK with its languages, notify, and answer with the PTK row. Nobody eligible above the
-	 * requester: the PTK is refused (422), nothing is saved.
+	 * Snapshot the approvers (the requester's company rule: how many people, from which grade group up; see talentRequestApprovers),
+	 * save the PTK with its languages, notify, and answer with the PTK row. Nobody eligible above the requester: the PTK is approved
+	 * at once (jumlah_approver = 0) and goes on to the verification of its location, when it has one, and to OD (the user, 17-12-2026).
 	 */
 	private function saveTalentRequest(CreateTalentRequestRequest $request, array $fields, string $nik, int $requester_node)
 	{
 		// the rule is the requester's company's (the PTK's own kode_perusahaan is empty for a new seat)
-		[$count, $levels_above] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
-		$approvers = $this->talentRequestApprovers($requester_node, $nik, $count, $levels_above);
-		if (!$approvers) return $this->jsonFalse(__('domain.ptk_no_eligible_approver_6ce3d1'), 422);
-		// the number of approvals this PTK needs is kept with it, so a later change of the rule does not touch it
+		[$count, , $min_approver] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
+		$approvers = $this->talentRequestApprovers($requester_node, $nik, $count, $min_approver);
+		// the number of approvals this PTK needs is kept with it, so a later change of the rule does not touch it; 0 = approved at once
 		$fields['jumlah_approver'] = count($approvers);
 		// a PTK of a listed location is verified after the approvers and before OD (PTK Verification of HRIS); kept with the PTK too
 		$fields['verified_required'] = TalentRequestVerifier::needed($this->slotLocation((int)$fields['id_struktur_organisasi_detail']), $nik);
@@ -785,7 +803,9 @@ class MSSController extends BaseController
 
 		$ptk = $this->loadTalentRequest($ptk->kode);
 		$notify = app(TalentRequestNotificationService::class);
-		$notify->created($ptk, $nik);
+		if ($ptk->state === 'approved') $notify->fullyApproved($ptk, $nik);
+		elseif ($ptk->waitsForVerification()) $notify->waitingVerification($ptk, $nik, $this->verifiersOf($ptk->lokasi?->kode));
+		else $notify->created($ptk, $nik);
 
 		$res['message'] = __('domain.ptk_created_successfully_f18e36');
 		$res['data'] = $this->talentRequestRow($ptk, $nik);
@@ -858,11 +878,15 @@ class MSSController extends BaseController
 		return $this->decideTalentRequest($kode, (string)$this->getNik($request->bearerToken()), 'canceled', trim((string)$request->input('catatan')));
 	}
 
+	/** @var array<int, array{parent: ?int, grup: string}>|null */
+	private ?array $structure = null;
+
 	/** Every structure node: [id => {parent, grup}] (small table, read once per request). */
 	private function structureNodes(): array
 	{
+		if ($this->structure !== null) return $this->structure;
 		$hr_mst = resolve('db_prefix') . resolve('db_hr_master');
-		return $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail")->get(['id', 'id_so_detail', 'kode_group_tingkat_jabatan'])
+		return $this->structure = $this->hrisDb()->table("{$hr_mst}mst_struktur_organisasi_detail")->get(['id', 'id_so_detail', 'kode_group_tingkat_jabatan'])
 			->mapWithKeys(fn($n) => [(int)$n->id => ['parent' => $n->id_so_detail ? (int)$n->id_so_detail : null, 'grup' => strtoupper((string)$n->kode_group_tingkat_jabatan)]])
 			->all();
 	}
@@ -873,7 +897,7 @@ class MSSController extends BaseController
 	 */
 	private function requesterNodeFor(string $nik, int $seat): ?int
 	{
-		$held = collect($this->heldNodes($nik))->filter(fn($n) => (int)$n->allow_request_ptk === 1)->pluck('id')->map(fn($id) => (int)$id)->all();
+		$held = $this->requestNodes($nik);
 		$nodes = $this->structureNodes();
 		for ($id = $nodes[$seat]['parent'] ?? null, $i = 0; $id !== null && $i < 50; $id = $nodes[$id]['parent'] ?? null, $i++) {
 			if (in_array($id, $held, true)) return $id;
@@ -882,15 +906,15 @@ class MSSController extends BaseController
 	}
 
 	/**
-	 * Who approves a PTK: walk up id_so_detail from the requester's node [requester_node] and take the nearest holders whose
-	 * node is [levels_above] grade-group letters or more above the requester's node, until [count] people (the requester's
-	 * company rule, TalentRequestRule). Fewer when fewer exist; empty when none (saveTalentRequest then refuses the PTK).
+	 * Who approves a PTK: walk up id_so_detail from the requester's node [requester_node] and take the nearest holder of each grade
+	 * group from [min_approver] up (above the requester's node; never I or J), one person per group, until [count] people (the
+	 * requester's company rule, TalentRequestRule). Fewer when fewer exist; empty when none (the PTK is then approved at once).
 	 * The choosing itself is TalentRequestApproverPicker (no database). One entry per NIK, nearest first; the requester is
 	 * never their own approver.
 	 *
 	 * @return array<int, array{nik: string, id_so_detail: int}>
 	 */
-	private function talentRequestApprovers(int $requester_node, string $requester_nik, int $count, int $levels_above): array
+	private function talentRequestApprovers(int $requester_node, string $requester_nik, int $count, string $min_approver): array
 	{
 		$hr_trn = resolve('db_prefix') . resolve('db_hr_transaksi');
 		$today = Carbon::now(resolve('app_timezone'))->toDateString();
@@ -902,7 +926,12 @@ class MSSController extends BaseController
 		}
 		$holders = $ids ? $this->hrisDb()->table("{$hr_trn}trn_struktur_organisasi")->whereIn('id_so_detail', $ids)
 			->where('start_date', '<=', $today)->where(fn($q) => $q->whereNull('end_date')->orWhere('end_date', '>', $today))
-			->where('nik', '!=', $requester_nik)->orderBy('nik')->get(['nik', 'id_so_detail'])->groupBy('id_so_detail') : collect();
+			->where('nik', '!=', $requester_nik)->orderBy('nik')->get(['nik', 'id_so_detail']) : collect();
+		// someone who resigned but still sits in the structure cannot approve: their seat is vacant (withSlots)
+		$gone = $holders->isEmpty() ? [] : BiodataModel::whereIn('nik', $holders->pluck('nik')->unique()->all())->get(['nik', 'tanggal_resign'])
+			->filter(fn($b) => $b->tanggal_resign !== null && !str_starts_with((string)$b->tanggal_resign, '0000') && substr((string)$b->tanggal_resign, 0, 10) <= $today)
+			->pluck('nik')->map(fn($n) => (string)$n)->all();
+		$holders = $holders->reject(fn($h) => in_array((string)$h->nik, $gone, true))->groupBy('id_so_detail');
 
 		$chain = array_map(fn($id) => [
 			'id' => $id,
@@ -910,7 +939,7 @@ class MSSController extends BaseController
 			'holders' => $holders->get($id, collect())->pluck('nik')->map(fn($n) => (string)$n)->all(),
 		], $ids);
 
-		return TalentRequestApproverPicker::pick($nodes[$requester_node]['grup'] ?? '', $chain, $count, $levels_above);
+		return TalentRequestApproverPicker::pick($this->requesterGroup($requester_node, $requester_nik), $chain, $count, $min_approver);
 	}
 
 	/** The location code of a structure node (its department's location), null when it has none. */

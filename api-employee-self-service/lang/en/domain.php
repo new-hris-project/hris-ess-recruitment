@@ -814,7 +814,6 @@ return [
     'attendance_correction_only_for_days_before_today' => 'Attendance correction is only for days before today',
     'attendance_correction_cannot_be_approved_payroll_posted' => 'This attendance correction can no longer be approved because the salary for that month has been posted',
     'attendance_cannot_be_canceled_payroll_posted' => 'This attendance can no longer be canceled because the salary for that month has been posted',
-    'ptk_no_eligible_approver_6ce3d1' => 'No one in your reporting line is senior enough to approve this PTK. Contact HR.',
     'dinas_destination_locked_booked' => 'This destination already has a booking. Use Reschedule to change it.',
     'dinas_destination_locked_trip_started' => 'This business trip has already started, so its destinations can no longer be changed.',
     'room_cost_per_day_is_required_a9d3bd' => 'Room cost per day is required',

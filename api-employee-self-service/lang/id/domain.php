@@ -810,7 +810,6 @@ return [
     'dinas_the_employee_s_business_trip_value_is_not_finished_yet_finish' => 'Perjalanan dinas karyawan :arg1 belum ditutup. Office Management harus menutupnya sebelum perjalanan sesudahnya bisa diajukan.',
     'dinas_the_employee_already_has_business_trip_value_value_value_on' => 'Karyawan sudah memiliki perjalanan dinas :arg1 (:arg2 - :arg3) pada tanggal ini.',
     'dinas_trip_already_approved' => 'Perjalanan dinas sudah disetujui oleh atasan',
-    'ptk_no_eligible_approver_6ce3d1' => 'Tidak ada atasan dalam jalur pelaporan Anda yang cukup senior untuk menyetujui PTK ini. Hubungi HR.',
     'attendance_correction_setting_loaded' => 'Setting koreksi kehadiran berhasil dimuat',
     'attendance_correction_only_for_days_before_today' => 'Koreksi kehadiran hanya untuk hari sebelum hari ini',
     'attendance_correction_cannot_be_approved_payroll_posted' => 'Koreksi kehadiran ini tidak bisa disetujui lagi karena gaji bulan tersebut sudah diposting',

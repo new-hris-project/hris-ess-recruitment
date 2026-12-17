@@ -96,12 +96,12 @@ class TrnTalentRequestModel extends ParentModel
 
     /**
      * Approvals this PTK needs. A PTK created under the per-company rule stores the number in jumlah_approver (all its
-     * approvers must approve). An older PTK has none stored: all its approvers, never more than REQUIRED_APPROVALS (older ones
+     * approvers must approve; 0 = nobody eligible above the requester, approved at once). An older PTK has none stored: all its approvers, never more than REQUIRED_APPROVALS (older ones
      * may list more approvers: any REQUIRED_APPROVALS of them, as before).
      */
     public function requiredApprovals(): int
     {
-        if ($this->jumlah_approver !== null) return max(1, (int)$this->jumlah_approver);
+        if ($this->jumlah_approver !== null) return max(0, (int)$this->jumlah_approver);
         return max(1, min(self::REQUIRED_APPROVALS, $this->approvers->count()));
     }
 
@@ -110,6 +110,12 @@ class TrnTalentRequestModel extends ParentModel
     {
         $approver = (new TrnTalentRequestApproverModel())->getTable();
         return "(SELECT COUNT(*) FROM $approver ap WHERE ap.kode_talent_request = $table.kode" . ($approvedOnly ? ' AND ap.approved_at IS NOT NULL' : '') . ')';
+    }
+
+    /** Nobody in the structure could approve it: it was approved when it was made. */
+    public function autoApproved(): bool
+    {
+        return $this->jumlah_approver === 0;
     }
 
     public function approvalsComplete(): bool

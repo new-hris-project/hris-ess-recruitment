@@ -134,7 +134,7 @@ class ControllerPtk extends GetxController {
     if (p.canVerify) {
       final ok = await ConfirmDialog.show(
         title: 'Verify this PTK?'.tr,
-        message: "@title. The approvers have approved it. OD checks it next. You can't undo this."
+        message: (p.autoApproved ? "@title. It has no approver in the structure. OD checks it next. You can't undo this." : "@title. The approvers have approved it. OD checks it next. You can't undo this.")
             .trWith({'title': '${p.title}${p.location?.name == null ? '' : ' · ${p.location!.name}'}'}),
         confirmText: 'Verify'.tr,
         cancelText: 'Not now'.tr,
@@ -581,7 +581,7 @@ class ControllerPtkForm extends GetxController {
     ].join(', ');
     final ok = await ConfirmDialog.show(
       title: 'Send this PTK?'.tr,
-      message: '@details, needed by @date. The levels above you in the structure approve it.'.trWith({
+      message: '@details, needed by @date. The approvers above you in the structure approve it.'.trWith({
         'details': details,
         'date': DateFormat('EEE d MMM').format(neededBy.value!),
       }),
@@ -596,12 +596,12 @@ class ControllerPtkForm extends GetxController {
       LoadingDialog.hide();
       // Dialog, bukan toast: Get.back() saat toast (snackbar) terbuka di GetX 4 hanya menutup toast-nya, sehingga form
       // tidak tertutup dan seolah tidak terjadi apa-apa.
-      // Server menolak (422) kalau tidak ada approver; PTK yang baru dibuat selalu pending.
+      // Tanpa approver di struktur, PTK langsung disetujui: berikutnya verifikasi lokasi atau OD.
       final approvers = r.approvers.map((a) => a.name ?? a.nik).toList();
       final who = approvers.length < 2 ? approvers.join() : '@value and @last'.trWith({'value': approvers.sublist(0, approvers.length - 1).join(', '), 'last': approvers.last});
       await ConfirmDialog.info(
         title: 'PTK sent'.tr,
-        message: who.isEmpty ? '@code · @positionName is waiting for approval.'.trWith({'code': r.code, 'positionName': r.positionName}) : '@code · @positionName is waiting for approval from @who.'.trWith({'code': r.code, 'positionName': r.positionName, 'who': who}),
+        message: who.isEmpty ? (r.waitingVerification ? '@code · @positionName was approved at once: no approver is above you in the structure. It is waiting for verification.' : '@code · @positionName was approved at once: no approver is above you in the structure. OD checks it next.').trWith({'code': r.code, 'positionName': r.positionName}) : '@code · @positionName is waiting for approval from @who.'.trWith({'code': r.code, 'positionName': r.positionName, 'who': who}),
         type: ConfirmType.success,
         icon: Icons.check_circle_outline_rounded,
       );

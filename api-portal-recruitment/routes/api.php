@@ -274,6 +274,7 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		#### PTK (created and approved in ESS, read here) and its job vacancy ####
 		Route::get('talent-requests/recruiters', [TalentRequestController::class, 'recruiters']);
 		Route::get('talent-requests/prefill',[TalentRequestController::class, 'prefill']);
+		Route::get('talent-requests/slots', [TalentRequestController::class, 'slots']);
 		Route::post('talent-requests', [TalentRequestController::class, 'store']);
 		Route::get('talent-requests', [TalentRequestController::class, 'index']);
 		Route::get('talent-requests/{kode}', [TalentRequestController::class, 'show'])->where('kode', '[A-Za-z0-9]+');

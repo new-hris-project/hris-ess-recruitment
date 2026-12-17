@@ -35,7 +35,7 @@ class PtkProgressBar extends StatelessWidget {
     Color color(int i) => switch (p.state) {
           PtkState.approved || PtkState.closed => appSuccess,
           PtkState.canceled => appLineStrong,
-          PtkState.pending => i < p.approvedCount ? appInk : appLine,
+          PtkState.pending => p.autoApproved || i < p.approvedCount ? appInk : appLine,
         };
     return Semantics(
       label: '@approvedCount of @n approvals'.trWith({'approvedCount': '${p.approvedCount}', 'n': '$n'}),
@@ -69,7 +69,7 @@ class PtkCard extends StatelessWidget {
     switch (p.state) {
       case PtkState.approved:
         return _join([
-          '@n of @n2 approvals'.trWith({'n': '$n', 'n2': '$n'}),
+          p.autoApproved ? 'Auto approved'.tr : '@n of @n2 approvals'.trWith({'n': '$n', 'n2': '$n'}),
           p.approvedAt == null ? null : 'approved @value'.trWith({'value': ptkDay(p.approvedAt!)}),
           if (p.waitingOd) 'waiting for OD'.tr,
         ]);
@@ -85,7 +85,7 @@ class PtkCard extends StatelessWidget {
       case PtkState.pending when p.waitingVerification:
         final who = p.verification!.verifiers;
         return _join([
-          '@n of @n2 approvals'.trWith({'n': '${p.approvedCount}', 'n2': '$n'}),
+          p.autoApproved ? 'Auto approved'.tr : '@n of @n2 approvals'.trWith({'n': '${p.approvedCount}', 'n2': '$n'}),
           p.canVerify
               ? 'waiting for your verification'.tr
               : who.isEmpty
@@ -447,6 +447,13 @@ class PtkStep {
         caption: p.createdAt == null ? '' : ptkStamp(p.createdAt!),
         state: PtkStepState.done,
       ),
+      if (p.autoApproved)
+        PtkStep(
+          name: 'Auto approved',
+          role: 'No approver in the structure'.tr,
+          caption: p.createdAt == null ? '' : ptkStamp(p.createdAt!),
+          state: PtkStepState.done,
+        ),
       for (final a in p.approvers)
         PtkStep(
           name: a.isMe ? 'You'.tr : (a.name ?? 'NIK ${a.nik}'),
@@ -483,7 +490,7 @@ class PtkStep {
           ),
         PtkState.approved when p.od == null => PtkStep(
             name: 'Approved',
-            role: '@requiredCount of @requiredCount2 approvals'.trWith({'requiredCount': '${p.requiredCount}', 'requiredCount2': '${p.requiredCount}'}),
+            role: p.autoApproved ? 'No approver in the structure'.tr : '@requiredCount of @requiredCount2 approvals'.trWith({'requiredCount': '${p.requiredCount}', 'requiredCount2': '${p.requiredCount}'}),
             caption: p.approvedAt == null ? 'HR can start recruiting'.tr : '@value · HR can start recruiting'.trWith({'value': ptkStamp(p.approvedAt!)}),
             state: PtkStepState.done,
           ),
@@ -530,7 +537,7 @@ class PtkStep {
   /// Langkah "Approved" saat ada verifikasi OD: HR baru bisa merekrut setelah OD memverifikasi.
   static PtkStep _approved(ModelPtk p) => PtkStep(
         name: 'Approved',
-        role: '@requiredCount of @requiredCount2 approvals'.trWith({'requiredCount': '${p.requiredCount}', 'requiredCount2': '${p.requiredCount}'}),
+        role: p.autoApproved ? 'No approver in the structure'.tr : '@requiredCount of @requiredCount2 approvals'.trWith({'requiredCount': '${p.requiredCount}', 'requiredCount2': '${p.requiredCount}'}),
         caption: p.approvedAt == null ? 'Then OD verifies it'.tr : '@value · Then OD verifies it'.trWith({'value': ptkStamp(p.approvedAt!)}),
         state: PtkStepState.done,
       );

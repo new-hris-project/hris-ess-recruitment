@@ -229,6 +229,9 @@ class ModelPtk {
   final bool canVerify;
 
   /// Semua atasan sudah menyetujui, menunggu verifikasi (state masih pending).
+  /// Tidak ada penyetuju di atas requester dalam struktur (PTK Rule HRIS): disetujui saat dibuat.
+  bool get autoApproved => requiredCount == 0;
+
   bool get waitingVerification => state == PtkState.pending && verification?.status == PtkVerifyStatus.waiting;
 
   /// Ditolak saat verifikasi (PTK berakhir, state canceled).

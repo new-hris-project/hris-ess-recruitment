@@ -49,6 +49,11 @@ class EnsureRecruiterOwnsTest extends TestCase
 			{
 				return ['PTK1'];
 			}
+
+			public function filedPtk(Request $request, ?string $kodeTalentRequest): bool
+			{
+				return $kodeTalentRequest === 'PTK3';
+			}
 		};
 
 		return (new EnsureRecruiterOwns($scope))->handle($request, fn() => response('passed'));
@@ -121,6 +126,12 @@ class EnsureRecruiterOwnsTest extends TestCase
 		$this->assertSame('passed', $this->guard('talent-requests/{kode}', ['kode' => 'PTK1'])->getContent());
 		$this->assertSame(403, $this->guard('talent-requests/{kode}', ['kode' => 'PTK2'])->getStatusCode());
 		$this->assertSame('passed', $this->guard('talent-requests/{kode}', ['kode' => 'PTK2'], ['hris_web.recruitment.recruitment_employee_request.view_all'])->getContent());
+	}
+
+	public function test_a_ptk_the_caller_filed_can_only_be_read(): void
+	{
+		$this->assertSame('passed', $this->guard('talent-requests/{kode}', ['kode' => 'PTK3'])->getContent());
+		$this->assertSame(403, $this->guard('talent-requests/{kode}/cancel', ['kode' => 'PTK3'], [], [], [], 'PATCH')->getStatusCode());
 	}
 
 	public function test_a_ptk_code_in_the_body_is_the_ptk_itself(): void

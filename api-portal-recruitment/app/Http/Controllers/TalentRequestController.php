@@ -25,6 +25,7 @@ use App\Support\RecruiterScope;
 use App\Support\ScreeningReview;
 use App\Support\TalentRequest;
 use App\Support\TalentRequestRule;
+use App\Support\TalentRequestSlots;
 use App\Support\TalentRequestVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -52,7 +53,9 @@ class TalentRequestController extends BaseController
 		$query = TalentRequest::query()
 			// a recruiter sees the PTKs they are assigned to only
 			// (OD, who verifies every approved PTK, sees them all too)
-			->when(!$scope->seesAll($request, 'recruitment_employee_request') && !$scope->verifiesOd($request), fn($q) => $q->whereIn('r.kode', $scope->ownPtkCodes($request)))
+			->when(!$scope->seesAll($request, 'recruitment_employee_request') && !$scope->verifiesOd($request), fn($q) => $q->where(fn($w) => $w->whereIn('r.kode', $scope->ownPtkCodes($request))
+				// and the ones they filed themselves (Add PTK)
+				->orWhere('r.created_by', $this->nik($request))))
 			->when(trim((string) $request->query('text')) !== '', fn($q) => TalentRequest::search($q, trim((string) $request->query('text'))));
 		$statusCount = TalentRequest::statusCount($query);
 		// before paginate: it adds the page's limit / offset (and the status filter) to the builder it is given
@@ -148,6 +151,16 @@ class TalentRequestController extends BaseController
 	}
 
 	/**
+	 * GET /talent-requests/slots?search= — the positions Add PTK of HRIS offers: vacant, and nobody above them in the structure can
+	 * request them in MSS (TalentRequestSlots). [{id_struktur_organisasi_detail, posisi, department, lokasi, kode_group_tingkat_jabatan,
+	 * kosong, last_holder}]; last_holder null = a new seat.
+	 */
+	public function slots(Request $request)
+	{
+		return $this->jsonTrue(['data' => array_slice(TalentRequestSlots::requestable($request->query('search')), 0, 100)]);
+	}
+
+	/**
 	 * GET /talent-requests/prefill?id_struktur_organisasi_detail=&nik_digantikan= — the starting text of the PTK form for the position
 	 * of a slot, from the master (mst_posisi_detail): deskripsi_pekerjaan, kompetensi_wajib, kompetensi_tambahan, plus the raw
 	 * uraian_pekerjaan rows (for a "reset to master"). The requester edits the three texts; the master is never changed.
@@ -173,6 +186,9 @@ class TalentRequestController extends BaseController
 
 		return $this->jsonTrue(['data' => [
 			'id_struktur_organisasi_detail' => $slot, 'posisi_kode' => $kodePosisi, ...TalentRequest::prefill($kodePosisi),
+			// who will approve the PTK (empty: approved at once) and who verifies it after that (empty: no verification)
+			'approvers' => $this->named(array_column($this->approversFor($slot), 'nik')),
+			'verifiers' => $this->named(TalentRequestVerifier::of(\App\Support\HrisOrg::slot($slot)['location_code'] ?? null)),
 			// read-only preview: the default process; the PTK gets its recruiter's template (else this one) when the recruiter is assigned
 			'recruitment_process' => $template?->process(),
 			// the templates HR may choose for the PTK (kode_recruitment_template on POST /talent-requests); is_default marks the preselected one
@@ -182,12 +198,12 @@ class TalentRequestController extends BaseController
 	}
 
 	/**
-	 * POST /talent-requests — files a PTK (the form, see TalentRequestStoreRequest). Checks, in this order: the slot (new position:
-	 * the one sent; replacement: the one the person leaving holds) exists and is open; a new position needs a free seat (holders <
-	 * budget; a replacement targets a held slot, so it skips this); no other PTK of the slot waits for approval (409); the slot has
-	 * at least one eligible approver above it by the company rule (TalentRequestRule, 422). Then the PTK, its approvers and its languages in one transaction. The PTK
-	 * gets its recruitment template later, when its recruiter is assigned (assignRecruiter).
-	 * The texts are stored as sent: the master text is only a prefill. TODO: which HR logins may file (any for now).
+	 * POST /talent-requests — files a PTK in HRIS (Add PTK; the form, see TalentRequestStoreRequest). Only for a position nobody above it
+	 * can request in MSS (the user, 17-12-2026). Checks, in this order: the slot (new position: the one sent; replacement: the one the
+	 * person sat on) exists and is open; it has a free seat not taken by another PTK (422); no superior can request it (422). Then the
+	 * PTK, its approvers (PTK Rule; nobody eligible above the slot = approved at once, jumlah_approver 0) and its languages in one
+	 * transaction. The PTK gets its recruitment template later, when its recruiter is assigned (assignRecruiter).
+	 * The texts are stored as sent: the master text is only a prefill. HRIS lets in who has Add on Employee Request.
 	 */
 	public function store(TalentRequestStoreRequest $request)
 	{
@@ -207,20 +223,18 @@ class TalentRequestController extends BaseController
 		// the slot must leave a job level for the C&B (level group of the slot x range of the position, 10-12-2026)
 		if ($problem = \App\Support\SlotLevelFit::problem($slot)) return $this->jsonFalse(['message' => $problem, 'data' => ['field' => 'id_struktur_organisasi_detail']], 422);
 
-		if (!$replacement) {
-			$held = count(OrgChain::holdersOf([$slot]));
-			if ($held >= (int) $info->budget) return $this->jsonFalse("The slot has no free seat ($held of {$info->budget} taken).", 422);
+		if (TalentRequestSlots::free($slot) < 1) {
+			$open = implode(', ', array_column(TalentRequestSlots::openPtks()[$slot] ?? [], 'kode'));
+
+			return $this->jsonFalse($open === '' ? 'This position has no free seat.' : "This position has no free seat left: $open already takes it.", 422);
+		}
+		if ($superior = TalentRequestSlots::requester($slot)) {
+			$name = \App\Support\HrisPeople::name($superior) ?? $superior;
+
+			return $this->jsonFalse("$name is above this position and can request the PTK in MSS.", 422);
 		}
 
-		$waiting = TalentRequest::pendingOnSlot($slot);
-		if ($waiting) return $this->jsonFalse("$waiting is already waiting for approval for this slot.", 409);
-
-		// the company rule: how many approvers, how many grade-group letters above the slot's parent (ESS applies the same rule)
-		[$approverCount, $levelsAbove] = TalentRequestRule::forCompany(TalentRequest::ruleCompanyFor($slot));
-		$approvers = TalentRequest::approversFor($slot, $approverCount, $levelsAbove);
-		if (!$approvers) {
-			return $this->jsonFalse("No one above the slot is senior enough to approve a PTK ($levelsAbove or more grade-group letters above its parent).", 422);
-		}
+		$approvers = $this->approversFor($slot);
 
 		$nik = $this->nik($request);
 		$verify = TalentRequestVerifier::needed(\App\Support\HrisOrg::slot($slot)['location_code'] ?? null, $nik);
@@ -233,7 +247,7 @@ class TalentRequestController extends BaseController
 			$ptk = TrnTalentRequestModel::createWithKode([
 				...$fields,
 				'id_struktur_organisasi_detail' => $slot,
-				// kept with the PTK so a later change of the rule does not touch it (ESS requiredApprovals())
+				// kept with the PTK so a later change of the rule does not touch it (ESS requiredApprovals()); 0 = approved at once
 				'jumlah_approver' => count($approvers),
 				// verified in MSS after the approvers and before OD when the location is listed (PTK Verification of HRIS; ESS does the same)
 				'verified_required' => $verify,
@@ -251,8 +265,35 @@ class TalentRequestController extends BaseController
 
 			return $ptk->kode;
 		});
+		$this->pushNew($kode, $nik, array_column($approvers, 'nik'), $verify ? TalentRequestVerifier::of(\App\Support\HrisOrg::slot($slot)['location_code'] ?? null) : []);
 
 		return $this->jsonTrue(['data' => TalentRequest::detail(TalentRequest::find($kode), TalentRequest::approversOf([$kode])->get($kode)), 'message' => 'PTK created successfully.']);
+	}
+
+	/** Who approves a PTK of the slot, by the rule of the company above it (TalentRequest::ruleCompanyFor). */
+	private function approversFor(int $slot): array
+	{
+		[$count, , $minApprover] = TalentRequestRule::forCompany(TalentRequest::ruleCompanyFor($slot));
+
+		return TalentRequestSlots::approvers($slot, $count, $minApprover);
+	}
+
+	/** @return list<array{nik: string, nama: ?string}> */
+	private function named(array $niks): array
+	{
+		return array_map(fn($nik) => ['nik' => (string) $nik, 'nama' => \App\Support\HrisPeople::name((string) $nik)], array_values($niks));
+	}
+
+	/** Asks the approvers, or the people who verify when there is nobody to approve, in MSS. Tapping it opens the PTK. */
+	private function pushNew(string $kode, string $nik, array $approvers, array $verifiers): void
+	{
+		$niks = array_values(array_diff(array_map('strval', $approvers ?: $verifiers), [$nik]));
+		if (!$niks) return;
+		$name = \App\Support\HrisPeople::name($nik) ?? 'HR';
+		$position = TalentRequest::find($kode)->posisi_nama ?? 'a position';
+		[$title, $text] = $approvers ? ['New PTK', "$name requested $position ($kode). Your approval is needed."]
+			: ['PTK Needs Your Verification', "$name requested $position ($kode). No approver above it in the structure. Your verification is needed."];
+		AfterResponse::dispatch(new SendEssPush($niks, $title, $text, ['type' => 'ptk', 'id' => $kode], $nik));
 	}
 
 	/**

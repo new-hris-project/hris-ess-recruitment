@@ -54,6 +54,8 @@ class EnsureRecruiterOwns
 			if ($this->scope->seesAll($request, $feature) || $this->scope->ownsPtk($request, $kodeTalentRequest)) continue;
 			if ($this->readsOffering($request, $feature, $candidateOf) || $this->worksOffering($request, $feature, $candidateOf)) continue;
 			if ($this->editsPersonalData($request, $feature)) continue;
+			// reading a PTK they filed themselves (Add PTK), before or after it is assigned to someone else
+			if ($feature === 'recruitment_employee_request' && $request->isMethod('GET') && $this->scope->filedPtk($request, $kodeTalentRequest)) continue;
 
 			return response()->json(['success' => false, 'data' => [], 'message' => 'This record belongs to another recruiter.'], 403);
 		}

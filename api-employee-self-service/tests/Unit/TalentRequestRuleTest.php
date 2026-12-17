@@ -14,11 +14,13 @@ class TalentRequestRuleTest extends TestCase
 	{
 		parent::setUp();
 		TalentRequestApproverPicker::$ranks = ['STF' => 'C'];
+		TalentRequestRule::forget();
 	}
 
 	protected function tearDown(): void
 	{
 		TalentRequestApproverPicker::$ranks = null;
+		TalentRequestRule::forget();
 		parent::tearDown();
 	}
 
@@ -34,28 +36,30 @@ class TalentRequestRuleTest extends TestCase
 
 	public function test_the_numbers_of_hris_are_used(): void
 	{
-		$this->hris([self::row('J05', ['approvers_needed' => '3', 'levels_above_requester' => 1, 'lowest_requester_group' => 'D'])]);
-		$this->assertSame([3, 1, 'D'], TalentRequestRule::forCompany('J05'));
+		$this->hris([self::row('J05', ['approvers_needed' => '3', 'levels_above_requester' => 1, 'lowest_requester_group' => 'D', 'lowest_approver_group' => 'H'])]);
+		$this->assertSame([3, 'D', 'H'], TalentRequestRule::forCompany('J05'));
 		Http::assertSent(fn ($r) => str_contains($r->url(), 'codes=J05') && str_contains($r->url(), 'names=ptk-rules'));
 	}
 
-	public function test_a_group_counts_by_its_letter_and_an_unknown_one_is_e(): void
+	public function test_a_group_counts_by_its_letter_and_an_unknown_one_is_the_default(): void
 	{
 		foreach (['STF' => 'C', 'Group G' => 'G', 'MGR' => 'E', '' => 'E'] as $group => $letter) {
 			Http::swap(new \Illuminate\Http\Client\Factory());
-			$this->hris([self::row('B01', ['approvers_needed' => '1', 'levels_above_requester' => '1', 'lowest_requester_group' => $group])]);
-			$this->assertSame([1, 1, $letter], TalentRequestRule::forCompany('B01'), (string) $group);
+			$this->hris([self::row('B01', ['approvers_needed' => '1', 'lowest_requester_group' => $group, 'lowest_approver_group' => $group])]);
+			TalentRequestRule::forget();
+			// an unknown approver group is G, the default
+			$this->assertSame([1, $letter, in_array($group, ['MGR', ''], true) ? 'G' : $letter], TalentRequestRule::forCompany('B01'), (string) $group);
 		}
 	}
 
 	public function test_no_rule_an_inactive_rule_or_a_bad_number_gives_the_defaults(): void
 	{
-		$this->hris([self::row('X1', ['approvers_needed' => '1', 'levels_above_requester' => '1', 'lowest_requester_group' => 'D'], false),
-			self::row('X2', ['approvers_needed' => '0', 'levels_above_requester' => '', 'lowest_requester_group' => 'D'])]);
-		$this->assertSame([2, 2, 'E'], TalentRequestRule::forCompany('X1'));
-		$this->assertSame([2, 2, 'D'], TalentRequestRule::forCompany('X2'));
-		$this->assertSame([2, 2, 'E'], TalentRequestRule::forCompany('X3'));
-		$this->assertSame([2, 2, 'E'], TalentRequestRule::forCompany(null));
+		$this->hris([self::row('X1', ['approvers_needed' => '1', 'lowest_requester_group' => 'D'], false),
+			self::row('X2', ['approvers_needed' => '0', 'lowest_requester_group' => 'D'])]);
+		$this->assertSame([2, 'E', 'G'], TalentRequestRule::forCompany('X1'));
+		$this->assertSame([2, 'D', 'G'], TalentRequestRule::forCompany('X2'));
+		$this->assertSame([2, 'E', 'G'], TalentRequestRule::forCompany('X3'));
+		$this->assertSame([2, 'E', 'G'], TalentRequestRule::forCompany(null));
 	}
 
 	public function test_hris_not_reachable_is_an_error_not_a_guess(): void

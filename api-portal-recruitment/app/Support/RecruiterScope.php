@@ -129,6 +129,14 @@ class RecruiterScope
 		return $kodeTalentRequest !== null && $kodeTalentRequest !== '' && in_array($kodeTalentRequest, $this->ownPtkCodes($request), true);
 	}
 
+	/** Did the caller file this PTK (Add PTK of HRIS)? */
+	public function filedPtk(Request $request, ?string $kodeTalentRequest): bool
+	{
+		$nik = (string) $request->attributes->get('nik');
+
+		return $nik !== '' && $kodeTalentRequest && \Illuminate\Support\Facades\DB::table(TalentRequest::table())->where('kode', $kodeTalentRequest)->where('created_by', $nik)->exists();
+	}
+
 	/**
 	 * May the caller act as the recruiter of a PTK (Accept, the bulk PKWTT)? Yes when the PTK has no recruiter, when they are that
 	 * recruiter, or when they hold recruitment_process.post_any (managers). $recruiter is the PTK's nik_recruiter.

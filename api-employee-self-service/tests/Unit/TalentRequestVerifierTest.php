@@ -63,4 +63,19 @@ class TalentRequestVerifierTest extends TestCase
 			$this->assertSame([$state, $shown, $waits], [$ptk->state, $ptk->verification()['status'] ?? null, $ptk->waitsForVerification()]);
 		}
 	}
+
+	/** Nobody in the structure could approve it (jumlah_approver 0, 17-12-2026): approved when made, the verification still runs. */
+	public function test_a_ptk_without_an_approver_is_approved_at_once(): void
+	{
+		foreach ([[false, null, 'approved', false], [true, null, 'pending', true], [true, 'verified', 'approved', false]] as [$required, $status, $state, $waits]) {
+			$ptk = new TrnTalentRequestModel();
+			$ptk->forceFill(['kode' => 'PTK-1', 'jumlah_approver' => 0, 'verified_required' => $required, 'verified_status' => $status]);
+			$ptk->setRelation('approvers', collect());
+			$ptk->setRelation('verified_by_biodata', null);
+			$this->assertSame(0, $ptk->requiredApprovals());
+			$this->assertTrue($ptk->autoApproved());
+			$this->assertSame($state, $ptk->state);
+			$this->assertSame($waits, $ptk->waitsForVerification());
+		}
+	}
 }

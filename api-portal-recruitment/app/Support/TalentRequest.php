@@ -281,10 +281,13 @@ class TalentRequest
 			->selectRaw('r.kode, ' . self::approvedAtSql() . ' AS at')->pluck('at', 'kode')->filter()->all();
 	}
 
-	/** The moment row r got every approval in MSS: its verification, else the last approval. The SLA clock starts there. */
+	/**
+	 * The moment row r got every approval in MSS: its verification, else the last approval, else (nobody could approve it, jumlah_approver
+	 * = 0) when it was filed. The SLA clock starts there.
+	 */
 	public static function approvedAtSql(): string
 	{
-		return 'COALESCE(r.verified_at, (SELECT MAX(ax.approved_at) FROM ' . self::approverTable() . ' ax WHERE ax.kode_talent_request = r.kode))';
+		return 'COALESCE(r.verified_at, (SELECT MAX(ax.approved_at) FROM ' . self::approverTable() . ' ax WHERE ax.kode_talent_request = r.kode), CASE WHEN r.jumlah_approver = 0 THEN r.created_at END)';
 	}
 
 	/** The people who may approve the PTKs, by kode: [kode => [{nik, nama, approved_at}]]. */
@@ -498,19 +501,27 @@ class TalentRequest
 	}
 
 	/**
-	 * The slot a replacement PTK is for: the slot the person leaving holds today. Returns [slot id, null], or [null, error message]
-	 * when the person holds none, or several and $chosen (the slot the FE sent) is missing or not one of them.
+	 * The slot a replacement PTK is for: the slot the person sat on last (today, or the latest one they left). Returns [slot id, null], or
+	 * [null, error message] when the person held none, or $chosen (the slot the FE sent) is not one of theirs, or they hold several today.
 	 */
 	public static function replacementSlot(string $nik, ?int $chosen): array
 	{
-		$slots = OrgChain::slotsOf($nik);
-		if (!$slots) return [null, "$nik holds no position today, so there is no slot to file the replacement for."];
-		if ($chosen !== null) {
-			return in_array($chosen, $slots, true) ? [$chosen, null] : [null, "$nik does not hold slot $chosen."];
+		$today = now(resolve('app_timezone'))->toDateString();
+		$left = [];
+		foreach (HrisOrg::slots() as $id => $s) {
+			foreach ($s['holders'] ?? [] as $h) {
+				if ((string) $h['employee_no'] === $nik && ($h['start_date'] ?? null) !== null && $h['start_date'] <= $today) $left[$id] = max($left[$id] ?? '', $h['end_date'] ?? '9999-12-31');
+			}
 		}
+		if (!$left) return [null, "$nik never held a position in the structure, so there is no slot to file the replacement for."];
+		if ($chosen !== null) {
+			return isset($left[$chosen]) ? [$chosen, null] : [null, "$nik did not hold slot $chosen."];
+		}
+		$slots = OrgChain::slotsOf($nik);
+		if (count($slots) > 1) return [null, "$nik holds several positions: send id_struktur_organisasi_detail, one of " . implode(', ', $slots) . '.'];
+		arsort($left);
 
-		return count($slots) === 1 ? [$slots[0], null]
-			: [null, "$nik holds several positions: send id_struktur_organisasi_detail, one of " . implode(', ', $slots) . '.'];
+		return [$slots[0] ?? array_key_first($left), null];
 	}
 
 	/**
@@ -528,34 +539,6 @@ class TalentRequest
 		}
 
 		return null;
-	}
-
-	/**
-	 * Who may approve a PTK for a slot, by the company rule ([count] people, [levels_above] grade-group letters above the
-	 * requester): the same choice as api-employee-self-service (talentRequestApprovers), which approves. There is no requester
-	 * here, so the slot's parent stands in for the requester's node: its group is the reference and the chain starts above it.
-	 * [{nik, id_struktur_organisasi_detail}], nearest first, one entry per NIK. Empty when nobody is eligible.
-	 */
-	public static function approversFor(int $slot, int $count, int $levels_above): array
-	{
-		$chain = OrgChain::climb(OrgChain::parentMap(), $slot, 50);
-		$requesterNode = $chain[1] ?? null;
-		if ($requesterNode === null) return [];
-
-		$above = array_values(array_slice($chain, 1, null, true));
-		$groups = [];
-		foreach ($chain as $id) $groups[$id] = HrisOrg::slot((int) $id)['job_level_group_code'] ?? null;
-		$holders = collect(OrgChain::holdersOf($above))->groupBy('slot');
-
-		$nodes = array_map(fn($id) => [
-			'id' => $id,
-			'grup' => (string) ($groups[$id] ?? ''),
-			'holders' => $holders->get($id, collect())->pluck('nik')->all(),
-		], $above);
-
-		$picked = TalentRequestApproverPicker::pick((string) ($groups[$requesterNode] ?? ''), $nodes, $count, $levels_above);
-
-		return array_map(fn($a) => ['nik' => $a['nik'], 'id_struktur_organisasi_detail' => $a['id_so_detail']], $picked);
 	}
 
 	/**
@@ -596,21 +579,6 @@ class TalentRequest
 		}
 
 		return $out;
-	}
-
-	/**
-	 * The code of a PTK of the slot that is still waiting for approval or verification in MSS (not cancelled), or null.
-	 * Only a PTK whose kind of hire takes a seat (mst_tipe_karyawan.check_so = 1) counts: one outside the structure budget sits on
-	 * a position node but takes no seat, so it never blocks a PTK of the slot.
-	 */
-	public static function pendingOnSlot(int $slot): ?string
-	{
-		return DB::table(self::table() . ' as r')
-			->joinSub(SqlRows::master('mst_tipe_karyawan', ['kode', 'check_so']), 'tks', 'tks.kode', '=', 'r.kode_tipe_karyawan')
-			->where('tks.check_so', 1)
-			->where('r.id_struktur_organisasi_detail', $slot)->whereNull('r.canceled_at')
-			->whereRaw('((' . self::approvedCountSql() . ') < ' . self::requiredCountSql() . ' OR ' . self::VERIFY_SQL . ')')
-			->orderBy('r.kode')->value('r.kode');
 	}
 
 	/**
