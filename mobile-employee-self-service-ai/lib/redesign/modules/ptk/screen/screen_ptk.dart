@@ -191,7 +191,7 @@ class ScreenPtkList extends StatelessWidget {
               EssSectionLabel(structure.isEmpty ? 'From your structure'.tr : 'From your structure · @structureCount'.trWith({'structureCount': '${structure.length}'}), caps: true),
               Padding(
                 padding: EdgeInsets.only(bottom: 10.sp),
-                child: Text('PTKs you approve as one of the levels above the requester, or verify for their location.'.tr, style: AppText.caption),
+                child: Text('PTKs you approve as a superior of the requester, or verify for their location.'.tr, style: AppText.caption),
               ),
               if (structure.isEmpty)
                 Text('No PTK from your structure with this status.'.tr, style: AppText.caption)
@@ -850,8 +850,8 @@ class ScreenPtkDetail extends StatelessWidget {
                 : n > p.requiredCount
                     ? (reviewer ? 'Any @requiredCount of the @n approvers must approve. Order doesn\'t matter.' : 'Any @requiredCount of the @n approvers below must approve. Order doesn\'t matter.').trWith({'requiredCount': '${p.requiredCount}', 'n': '$n'})
                     : n == 1
-                        ? (p.approvers.first.nik == p.createdBy ? 'No one is above the requester in the structure, so it was approved at once.'.tr : 'One level above the requester approves it.'.tr)
-                        : 'The @n levels above the requester approve it. Order doesn\'t matter.'.trWith({'n': '$n'}),
+                        ? (p.approvers.first.nik == p.createdBy ? 'No one is above the requester in the structure, so it was approved at once.'.tr : 'One approver above the requester approves it.'.tr)
+                        : 'The @n approvers above the requester approve it. Order doesn\'t matter.'.trWith({'n': '$n'}),
             children: [for (var i = 0; i < steps.length; i++) PtkStepRow(step: steps[i], last: i == steps.length - 1)],
           ),
           if (p.rejectedAtVerification)

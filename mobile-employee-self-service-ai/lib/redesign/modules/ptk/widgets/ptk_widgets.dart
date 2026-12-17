@@ -485,7 +485,7 @@ class PtkStep {
                     ? (p.remaining == 1 ? '1 approval needed' : '@remaining approvals needed')
                     : (p.remaining == 1 ? '1 more approval needed' : '@remaining more approvals needed'))
                 .trWith({'remaining': '${p.remaining}'}),
-            caption: 'Then HR can start recruiting'.tr,
+            caption: 'Then OD verifies it'.tr,
             state: PtkStepState.notYet,
           ),
         PtkState.approved when p.od == null => PtkStep(
