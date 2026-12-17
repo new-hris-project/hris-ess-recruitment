@@ -131,11 +131,23 @@ class ControllerPtk extends GetxController {
 
   /// Approve dengan konfirmasi (canvas PtkApproveConfirm). Mengembalikan baris baru atau null.
   Future<ModelPtk?> approve(ModelPtk p) async {
+    if (p.canVerify) {
+      final ok = await ConfirmDialog.show(
+        title: 'Verify this PTK?'.tr,
+        message: "@title. The approvers have approved it. OD checks it next. You can't undo this."
+            .trWith({'title': '${p.title}${p.location?.name == null ? '' : ' · ${p.location!.name}'}'}),
+        confirmText: 'Verify'.tr,
+        cancelText: 'Not now'.tr,
+        type: ConfirmType.success,
+      );
+      if (!ok) return null;
+      return _decide(() => _api.approve(p.code), 'Verifying...'.tr, 'PTK verified'.tr);
+    }
     final last = p.remaining <= 1;
     final ok = await ConfirmDialog.show(
       title: 'Approve this PTK?'.tr,
       message: '${p.title}${p.location?.name == null ? '' : ' for ${p.location!.name}'}. '
-          "@value You can't undo this.".trWith({'value': last ? "It's approved with your approval.".tr : "It's approved once one more approver says yes.".tr}),
+          "@value You can't undo this.".trWith({'value': last ? (p.verification == null ? "It's approved with your approval.".tr : 'After your approval it is verified, then OD checks it.'.tr) : "It's approved once one more approver says yes.".tr}),
       confirmText: 'Approve'.tr,
       cancelText: 'Not now'.tr,
       type: ConfirmType.success,
@@ -146,6 +158,19 @@ class ControllerPtk extends GetxController {
 
   /// Cancel dengan konfirmasi (canvas PtkCancelConfirm). Mengembalikan baris baru atau null.
   Future<ModelPtk?> cancel(ModelPtk p) async {
+    if (p.canVerify) {
+      final reason = await ReasonDialog.reject(
+        title: 'Reject this PTK?'.tr,
+        subtitle: "It stops for everyone and can't be reopened.".tr,
+        note: 'The requester and the approvers see your reason.'.tr,
+      );
+      if (reason == null) return null;
+      if (reason.trim().length < 5) {
+        CustomToast.error('Write a reason of at least 5 characters'.tr);
+        return null;
+      }
+      return _decide(() => _api.cancel(p.code, reason: reason.trim()), 'Rejecting...'.tr, 'PTK rejected'.tr);
+    }
     final ok = await ConfirmDialog.show(
       title: 'Cancel this PTK?'.tr,
       message: "It stops for everyone and can't be reopened. @value and the other approvers see it as cancelled.".trWith({'value': p.createdByName ?? 'The requester'.tr}),

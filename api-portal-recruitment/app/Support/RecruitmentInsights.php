@@ -283,7 +283,7 @@ class RecruitmentInsights
 	public function demand(): array
 	{
 		$ptks = RecruitmentDashboard::ptkRows($this->department)
-			->filter(fn($p) => !in_array($p->status, ['rejected', 'rejected_od'], true) && $this->within($p->approved_at))->values();
+			->filter(fn($p) => !in_array($p->status, ['waiting_verification', ...TalentRequest::REFUSED], true) && $this->within($p->approved_at))->values();
 		$group = fn(string $key, string $label) => $ptks->groupBy(fn($p) => (string) $p->$key)->map(fn(Collection $g) => [
 			'nama' => $g->first()->$label ?? '-',
 			'total' => $g->count(),

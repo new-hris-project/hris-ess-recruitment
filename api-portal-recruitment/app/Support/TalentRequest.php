@@ -27,10 +27,16 @@ class TalentRequest
 	 */
 	public const REQUIRED_APPROVALS = 2;
 
-	public const STATUSES = ['waiting_approval', 'waiting_od', 'rejected', 'rejected_od', 'cancelled', 'approved', 'posted', 'closed'];
+	public const STATUSES = ['waiting_approval', 'waiting_verification', 'waiting_od', 'rejected', 'rejected_verification', 'rejected_od', 'cancelled', 'approved', 'posted', 'closed'];
 
 	/** The statuses a PTK does not leave by the recruitment side: no more candidates are picked into it, it cannot be cancelled. */
-	public const FINISHED = ['rejected', 'rejected_od', 'cancelled', 'closed'];
+	public const FINISHED = ['rejected', 'rejected_verification', 'rejected_od', 'cancelled', 'closed'];
+
+	/** Ended before its approvals (and verification) were complete: no SLA clock, not counted as approved. */
+	public const REFUSED = ['rejected', 'rejected_verification', 'rejected_od'];
+
+	/** Row r needs the verification of its location and has none yet (same rule as ESS awaitsVerification()). */
+	private const VERIFY_SQL = '(r.verified_required = 1 AND COALESCE(r.verified_status, \'\') <> \'verified\')';
 
 	/** trn_talent_request.od_status: OD's decision on an approved PTK (null = not decided yet). */
 	public const OD_VERIFIED = 'verified';
@@ -55,17 +61,20 @@ class TalentRequest
 	}
 
 	/**
-	 * canceled with a reason -> cancelled (by the recruiter here); rejected by OD -> rejected_od; canceled without -> rejected (by an
-	 * approver in MSS); a posted onboarding -> closed; too few approvals -> waiting_approval; approved in MSS but not verified by OD
+	 * canceled with a reason -> cancelled (by the recruiter here); rejected at the verification in MSS -> rejected_verification; rejected by OD -> rejected_od; canceled without -> rejected (by an
+	 * approver in MSS); a posted onboarding -> closed; too few approvals -> waiting_approval; a PTK of a
+	 * location with a verification (verified_required, TalentRequestVerifier) not verified yet -> waiting_verification; approved in MSS but not verified by OD
 	 * yet -> waiting_od (UAT 2026-11-30: OD verifies before a recruiter is assigned); a posted vacancy -> posted; else approved.
 	 */
 	private static function statusSql(): string
 	{
 		return 'CASE WHEN r.canceled_at IS NOT NULL AND r.kode_alasan_cancel IS NOT NULL THEN \'cancelled\''
+			. ' WHEN r.canceled_at IS NOT NULL AND r.verified_status = \'rejected\' THEN \'rejected_verification\''
 			. ' WHEN r.canceled_at IS NOT NULL AND r.od_status = \'' . self::OD_REJECTED . '\' THEN \'rejected_od\''
 			. ' WHEN r.canceled_at IS NOT NULL THEN \'rejected\''
 			. ' WHEN r.closed_at IS NOT NULL THEN \'closed\''
 			. ' WHEN (' . self::approvedCountSql() . ') < ' . self::requiredCountSql() . ' THEN \'waiting_approval\''
+			. ' WHEN ' . self::VERIFY_SQL . ' THEN \'waiting_verification\''
 			. ' WHEN r.od_status IS NULL OR r.od_status <> \'' . self::OD_VERIFIED . '\' THEN \'waiting_od\''
 			. ' WHEN v.posted_at IS NOT NULL THEN \'posted\' ELSE \'approved\' END';
 	}
@@ -176,6 +185,7 @@ class TalentRequest
 	{
 		return $query->selectRaw('r.kode, r.aktif, r.kode_recruitment_template, r.tanggal_dibutuhkan, r.kategori_kebutuhan, r.alasan_permohonan, r.jumlah_kebutuhan,'
 			. ' r.canceled_at, r.canceled_by, NULL AS canceled_by_nama, r.kode_alasan_cancel, ca.nama AS alasan_cancel_nama, r.catatan_cancel, r.closed_at,'
+			. ' r.verified_required, r.verified_status, r.verified_at, r.verified_by, r.verified_catatan,'
 			. ' r.od_status, r.od_at, r.od_by, NULL AS od_by_nama, r.od_catatan,'
 			. ' r.created_at, r.created_by, NULL AS requester_nama, d.kode_group_tingkat_jabatan AS grup_jabatan_kode, gtj.nama AS grup_jabatan_nama,'
 			. " mp.kode AS posisi_kode, mp.nama AS posisi_nama, md.kode AS department_kode, md.nama AS department_nama,"
@@ -262,13 +272,19 @@ class TalentRequest
 		})->all();
 	}
 
-	/** When the PTKs got their last approval in MSS: [kode => Y-m-d H:i:s], PTKs without one left out. */
+	/** When the PTKs got their last approval in MSS, or their verification when they have one: [kode => Y-m-d H:i:s], PTKs without one left out. */
 	public static function approvedAt(array $kodes): array
 	{
 		if (!$kodes) return [];
 
-		return DB::table(self::approverTable())->whereIn('kode_talent_request', $kodes)->whereNotNull('approved_at')
-			->groupBy('kode_talent_request')->selectRaw('kode_talent_request AS kode, MAX(approved_at) AS at')->pluck('at', 'kode')->all();
+		return DB::table(self::table() . ' as r')->whereIn('r.kode', $kodes)
+			->selectRaw('r.kode, ' . self::approvedAtSql() . ' AS at')->pluck('at', 'kode')->filter()->all();
+	}
+
+	/** The moment row r got every approval in MSS: its verification, else the last approval. The SLA clock starts there. */
+	public static function approvedAtSql(): string
+	{
+		return 'COALESCE(r.verified_at, (SELECT MAX(ax.approved_at) FROM ' . self::approverTable() . ' ax WHERE ax.kode_talent_request = r.kode))';
 	}
 
 	/** The people who may approve the PTKs, by kode: [kode => [{nik, nama, approved_at}]]. */
@@ -323,6 +339,7 @@ class TalentRequest
 				'at' => $talentRequest->canceled_at,
 			] : null,
 			'closed_at' => $talentRequest->closed_at,
+			'verification' => self::verification($talentRequest),
 			'od' => self::od($talentRequest),
 			'recruiter' => $talentRequest->nik_recruiter === null ? null : [
 				'nik' => $talentRequest->nik_recruiter, 'nama' => HrisPeople::name($talentRequest->nik_recruiter),
@@ -339,8 +356,29 @@ class TalentRequest
 	}
 
 	/**
+	 * The verification between the approvers in MSS and OD: {status: not_yet|waiting|verified|rejected, oleh {nik, nama}, at, catatan,
+	 * verifiers [{nik, nama}]}. verifiers = who may do it today (PTK Verification of HRIS), only while it is not decided. null when the
+	 * PTK needs none, or when it ended before anyone decided.
+	 */
+	public static function verification(object $talentRequest): ?array
+	{
+		if (!$talentRequest->verified_required) return null;
+		$status = $talentRequest->verified_status;
+		if ($status === null && !in_array($talentRequest->status, ['waiting_approval', 'waiting_verification'], true)) return null;
+		$person = fn($nik) => ['nik' => (string) $nik, 'nama' => HrisPeople::name($nik)];
+
+		return [
+			'status' => $status ?? ($talentRequest->status === 'waiting_verification' ? 'waiting' : 'not_yet'),
+			'oleh' => $talentRequest->verified_by === null ? null : $person($talentRequest->verified_by),
+			'at' => $talentRequest->verified_at,
+			'catatan' => $talentRequest->verified_catatan,
+			'verifiers' => $status !== null ? [] : array_map($person, TalentRequestVerifier::forScreen()[(string) $talentRequest->lokasi_kode] ?? []),
+		];
+	}
+
+	/**
 	 * OD's verification of the PTK: {status: waiting|verified|rejected, oleh {nik, nama}, at, catatan}. null while the PTK still waits
-	 * for its approvers in MSS, or when it ended before OD decided (rejected by an approver, cancelled).
+	 * for its approvers (and verification) in MSS, or when it ended before OD decided (rejected by an approver, cancelled).
 	 */
 	public static function od(object $talentRequest): ?array
 	{
@@ -561,7 +599,7 @@ class TalentRequest
 	}
 
 	/**
-	 * The code of a PTK of the slot that is still waiting for approval (not cancelled, fewer than the required approvals), or null.
+	 * The code of a PTK of the slot that is still waiting for approval or verification in MSS (not cancelled), or null.
 	 * Only a PTK whose kind of hire takes a seat (mst_tipe_karyawan.check_so = 1) counts: one outside the structure budget sits on
 	 * a position node but takes no seat, so it never blocks a PTK of the slot.
 	 */
@@ -571,7 +609,7 @@ class TalentRequest
 			->joinSub(SqlRows::master('mst_tipe_karyawan', ['kode', 'check_so']), 'tks', 'tks.kode', '=', 'r.kode_tipe_karyawan')
 			->where('tks.check_so', 1)
 			->where('r.id_struktur_organisasi_detail', $slot)->whereNull('r.canceled_at')
-			->whereRaw('(' . self::approvedCountSql() . ') < ' . self::requiredCountSql())
+			->whereRaw('((' . self::approvedCountSql() . ') < ' . self::requiredCountSql() . ' OR ' . self::VERIFY_SQL . ')')
 			->orderBy('r.kode')->value('r.kode');
 	}
 

@@ -53,7 +53,8 @@ enum PtkCategory {
   }
 }
 
-enum PtkRole { requester, approver }
+/// verifier: memverifikasi PTK lokasi ini setelah atasan menyetujui (PTK Verification di HRIS), bukan atasannya.
+enum PtkRole { requester, approver, verifier }
 
 /// `od.status`: verifikasi OD di HRIS setelah semua approver menyetujui (UAT 2026-11-30).
 enum PtkOdStatus {
@@ -89,6 +90,55 @@ class PtkOd {
     final status = PtkOdStatus.fromApi(json['status']);
     if (status == null) return null;
     return PtkOd(status: status, nik: _text(json['nik']), name: _text(json['nama']), at: _date(json['at']), note: _text(json['catatan']));
+  }
+}
+
+/// `verification.status`: verifikasi PTK per lokasi, setelah semua atasan menyetujui dan sebelum OD (17-12-2026).
+enum PtkVerifyStatus {
+  notYet('not_yet'),
+  waiting('waiting'),
+  verified('verified'),
+  rejected('rejected');
+
+  const PtkVerifyStatus(this.api);
+  final String api;
+
+  static PtkVerifyStatus? fromApi(dynamic value) {
+    final v = (asString(value) ?? '').trim().toLowerCase();
+    for (final s in values) {
+      if (s.api == v) return s;
+    }
+    return null;
+  }
+}
+
+/// `verification` di api-ess; null = lokasi PTK ini tidak perlu verifikasi. [verifiers] = siapa yang bisa memverifikasi sekarang
+/// (salah satu cukup), hanya selama belum diputuskan. Reject juga mengakhiri PTK dengan alasan di [note].
+class PtkVerification {
+  const PtkVerification({required this.status, this.nik, this.name, this.at, this.note, this.verifiers = const []});
+
+  final PtkVerifyStatus status;
+  final String? nik;
+  final String? name;
+  final DateTime? at;
+  final String? note;
+  final List<String> verifiers;
+
+  static PtkVerification? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final status = PtkVerifyStatus.fromApi(json['status']);
+    if (status == null) return null;
+    return PtkVerification(
+      status: status,
+      nik: _text(json['nik']),
+      name: _text(json['nama']),
+      at: _date(json['at']),
+      note: _text(json['catatan']),
+      verifiers: [
+        for (final v in json['verifiers'] is List ? json['verifiers'] as List : const [])
+          if (v is Map) _text(v['nama']) ?? 'NIK ${asString(v['nik']) ?? ''}',
+      ],
+    );
   }
 }
 
@@ -168,7 +218,21 @@ class ModelPtk {
     this.recruiter,
     this.candidates = const [],
     this.od,
+    this.verification,
+    this.canVerify = false,
   });
+
+  /// Verifikasi per lokasi antara atasan dan OD; null = tidak perlu.
+  final PtkVerification? verification;
+
+  /// Saya yang memverifikasi PTK ini sekarang: Approve = verifikasi, Cancel = tolak dengan alasan.
+  final bool canVerify;
+
+  /// Semua atasan sudah menyetujui, menunggu verifikasi (state masih pending).
+  bool get waitingVerification => state == PtkState.pending && verification?.status == PtkVerifyStatus.waiting;
+
+  /// Ditolak saat verifikasi (PTK berakhir, state canceled).
+  bool get rejectedAtVerification => verification?.status == PtkVerifyStatus.rejected;
 
   /// Verifikasi OD setelah approved; null sebelum approved, atau kalau PTK berakhir sebelum OD memutuskan.
   final PtkOd? od;
@@ -182,13 +246,17 @@ class ModelPtk {
   /// Label badge: status PTK, atau langkah OD saat menunggu / ditolak OD.
   String get statusLabel => waitingOd
       ? 'Waiting OD verification'.tr
+      : waitingVerification
+          ? 'Waiting verification'.tr
+      : rejectedAtVerification
+          ? 'Rejected'.tr
       : rejectedByOd
           ? 'Rejected by OD'.tr
           : state.label;
 
   AppStatus get statusColor => waitingOd
       ? AppStatus.pending
-      : rejectedByOd
+      : rejectedByOd || rejectedAtVerification
           ? AppStatus.rejected
           : state.status;
 
@@ -256,6 +324,8 @@ class ModelPtk {
 
   /// Tanggal approval terakhir (PTK approved).
   DateTime? get approvedAt {
+    // PTK yang diverifikasi baru approved saat verifikasinya
+    if (verification?.status == PtkVerifyStatus.verified && verification!.at != null) return verification!.at;
     final dates = approvedBy.map((a) => a.approvedAt!).toList()..sort();
     return dates.isEmpty ? null : dates.last;
   }
@@ -292,6 +362,7 @@ class ModelPtk {
     final role = switch (_text(json['my_role'])?.toLowerCase()) {
       'approver' => PtkRole.approver,
       'requester' => PtkRole.requester,
+      'verifier' => PtkRole.verifier,
       _ => mine != null ? PtkRole.approver : (isMine ? PtkRole.requester : null),
     };
     return ModelPtk(
@@ -330,6 +401,8 @@ class ModelPtk {
       recruiter: json['recruiter'] is Map ? PtkRecruiter.fromJson(json['recruiter'] as Map) : null,
       candidates: [for (final k in json['kandidat'] is List ? json['kandidat'] as List : const []) if (k is Map) PtkCandidate.fromJson(k)],
       od: PtkOd.fromJson(json['od']),
+      verification: PtkVerification.fromJson(json['verification']),
+      canVerify: _bool(json['can_verify']) ?? false,
     );
   }
 }

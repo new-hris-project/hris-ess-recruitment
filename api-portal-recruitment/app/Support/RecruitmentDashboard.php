@@ -109,10 +109,8 @@ class RecruitmentDashboard
 	/** Every PTK of the department (null: all) as TalentRequest::row reads it, plus approved_at (the latest approval) and grup. */
 	public static function ptkRows(?string $department): Collection
 	{
-		$approver = TalentRequest::table() . '_approver';
-
 		return TalentRequest::select(TalentRequest::query())
-			->selectRaw("(SELECT MAX(ax.approved_at) FROM $approver ax WHERE ax.kode_talent_request = r.kode) AS approved_at, d.kode_group_tingkat_jabatan AS grup")
+			->selectRaw(TalentRequest::approvedAtSql() . ' AS approved_at, d.kode_group_tingkat_jabatan AS grup')
 			->when($department, fn($q) => $q->where('md.kode', $department))
 			->get();
 	}

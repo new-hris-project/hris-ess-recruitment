@@ -53,7 +53,7 @@ class ApprovalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sent = item.sentAt;
-    final rejectLabel = item.group == ApprovalGroup.ptk ? 'Cancel'.tr : 'Reject'.tr;
+    final rejectLabel = item.group == ApprovalGroup.ptk && !item.ptk!.canVerify ? 'Cancel'.tr : 'Reject'.tr;
     return Container(
       decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: appSurfaceMuted))),
       padding: EdgeInsets.symmetric(vertical: 10.sp),

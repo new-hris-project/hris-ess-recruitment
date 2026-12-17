@@ -23,6 +23,8 @@ class TrnTalentRequestModel extends ParentModel
 		'kode', 'id_struktur_organisasi_detail', 'kode_recruitment_template', 'kode_perusahaan', 'tanggal_dibutuhkan', 'kategori_kebutuhan', 'alasan_permohonan', 'jumlah_kebutuhan', 'jumlah_approver',
 		'kode_tipe_karyawan', 'durasi_bulan', 'alasan_kebutuhan', 'nik_digantikan', 'keterangan_penggantian', 'tanggal_terakhir_bekerja',
 		'is_dianggarkan', 'is_rahasia', 'is_diiklankan', 'deskripsi_pekerjaan', 'kompetensi_wajib', 'kompetensi_tambahan',
+		// verification of the PTK's location in MSS, before OD (decided in api-employee-self-service)
+		'verified_required', 'verified_status', 'verified_at', 'verified_by', 'verified_catatan',
 		'od_status', 'od_at', 'od_by', 'od_catatan',
 		'pendidikan_minimum', 'jurusan', 'pengalaman_minimum_tahun', 'status_pernikahan', 'usia_min', 'usia_maks',
 		'preferensi_industri', 'preferensi_wilayah', 'preferensi_perusahaan_universitas', 'informasi_lain',

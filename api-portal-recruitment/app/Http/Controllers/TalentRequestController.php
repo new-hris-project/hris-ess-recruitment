@@ -25,6 +25,7 @@ use App\Support\RecruiterScope;
 use App\Support\ScreeningReview;
 use App\Support\TalentRequest;
 use App\Support\TalentRequestRule;
+use App\Support\TalentRequestVerifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -87,7 +88,7 @@ class TalentRequestController extends BaseController
 	}
 
 	/**
-	 * card=waiting_approval|waiting_od|no_recruiter|not_posted|needed_soon|closed_this_month: the PTKs one summary card counts (a click on
+	 * card=waiting_approval|waiting_verification|waiting_od|no_recruiter|not_posted|needed_soon|closed_this_month: the PTKs one summary card counts (a click on
 	 * the card filters the list). An unknown card filters nothing.
 	 */
 	private function whereCard(\Illuminate\Database\Query\Builder $q, string $card): \Illuminate\Database\Query\Builder
@@ -96,6 +97,7 @@ class TalentRequestController extends BaseController
 
 		return match ($card) {
 			'waiting_approval' => TalentRequest::whereStatus($q, 'waiting_approval'),
+			'waiting_verification' => TalentRequest::whereStatus($q, 'waiting_verification'),
 			'waiting_od' => TalentRequest::whereStatus($q, 'waiting_od'),
 			'no_recruiter' => TalentRequest::whereStatus($q, 'approved')->whereNull('v.nik_recruiter'),
 			// confidential or not advertised PTKs are never posted, so they are not "not posted yet"
@@ -111,7 +113,8 @@ class TalentRequestController extends BaseController
 
 	/**
 	 * The cards on top of the PTK list (recruitment redesign 2026-11-29), over every PTK the caller may see (not only the page):
-	 * waiting approval (and the oldest, in days since filed), waiting for OD (and the oldest, in days since approved), approved
+	 * waiting approval (and the oldest, in days since filed), waiting for the verification of its location (and the oldest, in days
+	 * since the last approval), waiting for OD (and the oldest, in days since approved), approved
 	 * (verified by OD) without a recruiter, approved with a recruiter but not
 	 * posted, approved or posted and needed within 14 days (and how many of those have no candidate in process), closed this month.
 	 */
@@ -126,13 +129,16 @@ class TalentRequestController extends BaseController
 		$counts = TalentRequest::counts($soon->pluck('kode')->all());
 		$closed = $rows->where('status', 'closed')->filter(fn($r) => $r->closed_at !== null && substr($r->closed_at, 0, 7) === $today->format('Y-m'));
 		$oldest = $waiting->pluck('created_at')->filter()->min();
-		// waiting for OD since the last approval in MSS
+		$verifying = $rows->where('status', 'waiting_verification');
+		$verifyOldest = collect(TalentRequest::approvedAt($verifying->pluck('kode')->all()))->filter()->min();
+		// waiting for OD since the last approval (or verification) in MSS
 		$waitingOd = $rows->where('status', 'waiting_od');
 		$odSince = TalentRequest::approvedAt($waitingOd->pluck('kode')->all());
 		$odOldest = collect($odSince)->filter()->min();
 
 		return [
 			'waiting_approval' => ['count' => $waiting->count(), 'oldest_days' => $oldest ? (int) abs(\Carbon\Carbon::parse($oldest)->startOfDay()->diffInDays($today)) : null],
+			'waiting_verification' => ['count' => $verifying->count(), 'oldest_days' => $verifyOldest ? (int) abs(\Carbon\Carbon::parse($verifyOldest)->startOfDay()->diffInDays($today)) : null],
 			'waiting_od' => ['count' => $waitingOd->count(), 'oldest_days' => $odOldest ? (int) abs(\Carbon\Carbon::parse($odOldest)->startOfDay()->diffInDays($today)) : null],
 			'no_recruiter' => $approved->whereNull('nik_recruiter')->count(),
 			'not_posted' => $approved->whereNotNull('nik_recruiter')->filter(fn($r) => !$r->is_rahasia && $r->is_diiklankan !== 0 && $r->is_diiklankan !== false)->count(),
@@ -217,17 +223,20 @@ class TalentRequestController extends BaseController
 		}
 
 		$nik = $this->nik($request);
+		$verify = TalentRequestVerifier::needed(\App\Support\HrisOrg::slot($slot)['location_code'] ?? null, $nik);
 		$fields = Arr::except($data, ['bahasa', 'id_struktur_organisasi_detail']);
 		if (!$replacement) $fields = array_merge($fields, ['nik_digantikan' => null, 'keterangan_penggantian' => null, 'tanggal_terakhir_bekerja' => null]);
 		// a replacement joins the company of the person replaced; a new seat is left empty (chosen at the offering)
 		$fields['kode_perusahaan'] = $replacement ? TalentRequest::companyOf($fields['nik_digantikan'], $fields['tanggal_terakhir_bekerja'] ?? null) : null;
 
-		$kode = DB::transaction(function () use ($fields, $slot, $approvers, $data, $nik) {
+		$kode = DB::transaction(function () use ($fields, $slot, $approvers, $data, $nik, $verify) {
 			$ptk = TrnTalentRequestModel::createWithKode([
 				...$fields,
 				'id_struktur_organisasi_detail' => $slot,
 				// kept with the PTK so a later change of the rule does not touch it (ESS requiredApprovals())
 				'jumlah_approver' => count($approvers),
+				// verified in MSS after the approvers and before OD when the location is listed (PTK Verification of HRIS; ESS does the same)
+				'verified_required' => $verify,
 				'jumlah_kebutuhan' => TalentRequest::HEADCOUNT,
 				'aktif' => true,
 				'created_by' => $nik,
@@ -367,8 +376,8 @@ class TalentRequestController extends BaseController
 			// read under the lock: another OD decision, an approver's rejection or a cancel may have come in between
 			$status = TalentRequest::find($kode)->status;
 			if ($status !== 'waiting_od') {
-				return $status === 'waiting_approval'
-					? 'The PTK still waits for its approvers in MSS: OD verifies it once it is approved.'
+				return in_array($status, ['waiting_approval', 'waiting_verification'], true)
+					? 'The PTK still waits for its ' . ($status === 'waiting_approval' ? 'approvers' : 'verification') . ' in MSS: OD verifies it after that.'
 					: "The PTK is $status: it is not waiting for OD.";
 			}
 
@@ -483,6 +492,9 @@ class TalentRequestController extends BaseController
 	{
 		$talentRequest = TalentRequest::find($kode);
 		if (!$talentRequest) return $this->jsonFalse('PTK not found.', 404);
+		if ($talentRequest->status === 'waiting_verification') {
+			return $this->jsonFalse(['message' => 'This PTK still waits for its verification in MSS: a recruiter can be assigned after that and after OD verifies it.', 'data' => ['reason' => 'waiting_verification']], 409);
+		}
 		if ($talentRequest->status === 'waiting_od') {
 			return $this->jsonFalse(['message' => 'OD has not verified this PTK yet: a recruiter can be assigned once OD verifies it.', 'data' => ['reason' => 'waiting_od']], 409);
 		}

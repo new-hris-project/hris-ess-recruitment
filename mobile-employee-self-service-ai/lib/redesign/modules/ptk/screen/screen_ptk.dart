@@ -191,7 +191,7 @@ class ScreenPtkList extends StatelessWidget {
               EssSectionLabel(structure.isEmpty ? 'From your structure'.tr : 'From your structure · @structureCount'.trWith({'structureCount': '${structure.length}'}), caps: true),
               Padding(
                 padding: EdgeInsets.only(bottom: 10.sp),
-                child: Text('PTKs from people below you in the structure, where you are one of the approvers.'.tr, style: AppText.caption),
+                child: Text('PTKs you approve as one of the levels above the requester, or verify for their location.'.tr, style: AppText.caption),
               ),
               if (structure.isEmpty)
                 Text('No PTK from your structure with this status.'.tr, style: AppText.caption)
@@ -206,7 +206,7 @@ class ScreenPtkList extends StatelessWidget {
                     onCancel: () => c.cancel(p),
                   ),
             ] else
-              EssInfoNote('From your structure shows the PTKs you approve: you are one of the levels above the requester.'.tr),
+              EssInfoNote('From your structure shows the PTKs you approve or verify.'.tr),
           ],
         ],
       );
@@ -803,7 +803,7 @@ class ScreenPtkDetail extends StatelessWidget {
           ],
         );
       }
-      final reviewer = p.myRole == PtkRole.approver || (p.iAmApprover && !p.isMine);
+      final reviewer = p.myRole == PtkRole.approver || p.myRole == PtkRole.verifier || (p.iAmApprover && !p.isMine);
       final sent = p.createdAt == null ? null : ptkDay(p.createdAt!);
       final subtitle = [
         if (p.location?.name != null) p.location!.name!,
@@ -837,8 +837,8 @@ class ScreenPtkDetail extends StatelessWidget {
         ),
         bottomBar: actions
             ? EssBottomBar(children: [
-                if (p.canCancel) EssButton(label: 'Cancel PTK'.tr, variant: EssButtonVariant.dangerOutline, onPressed: c.cancel),
-                if (p.canApprove) EssButton(label: 'Approve'.tr, onPressed: c.approve),
+                if (p.canCancel) EssButton(label: p.canVerify ? 'Reject'.tr : 'Cancel PTK'.tr, variant: EssButtonVariant.dangerOutline, onPressed: c.cancel),
+                if (p.canApprove) EssButton(label: p.canVerify ? 'Verify'.tr : 'Approve'.tr, onPressed: c.approve),
               ])
             : null,
         children: [
@@ -854,6 +854,11 @@ class ScreenPtkDetail extends StatelessWidget {
                         : 'The @n levels above the requester approve it. Order doesn\'t matter.'.trWith({'n': '$n'}),
             children: [for (var i = 0; i < steps.length; i++) PtkStepRow(step: steps[i], last: i == steps.length - 1)],
           ),
+          if (p.rejectedAtVerification)
+            PtkSection(title: 'Rejected at verification'.tr, children: [
+              PtkInfoRow(label: 'By'.tr, value: p.verification!.name ?? p.verification!.nik ?? '-', divider: true),
+              PtkInfoRow(label: 'Reason'.tr, value: p.verification!.note ?? '-', divider: false),
+            ]),
           if (p.rejectedByOd)
             PtkSection(title: 'Rejected by OD'.tr, children: [
               PtkInfoRow(label: 'By'.tr, value: p.od!.name ?? p.od!.nik ?? 'OD'.tr, divider: true),
@@ -899,9 +904,10 @@ class ScreenPtkDetail extends StatelessWidget {
                 child: Text(p.reason, style: AppText.body.copyWith(fontSize: 13.5.sp, color: appInkSoft)),
               ),
           ]),
-          if ((p.form.jobDescription ?? '').isNotEmpty)
-            PtkSection(title: 'Scope of work'.tr, children: [
-              Text(p.form.jobDescription!, style: AppText.body.copyWith(fontSize: 13.5.sp, color: appInkSoft)),
+          // Isian opsional: PTK dari form baru tetap menampilkan bagian ini saat kosong, agar approver tahu memang tidak diisi.
+          if ((p.form.jobDescription ?? '').isNotEmpty || p.form.needReason != null)
+            PtkSection(title: 'Tasks and responsibilities'.tr, children: [
+              Text((p.form.jobDescription ?? '').isEmpty ? 'Not filled in.'.tr : p.form.jobDescription!, style: AppText.body.copyWith(fontSize: 13.5.sp, color: appInkSoft)),
             ]),
           if (competencies.isNotEmpty)
             PtkSection(title: 'Competencies'.tr, children: [

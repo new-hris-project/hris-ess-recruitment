@@ -35,15 +35,32 @@ class TalentRequestNotificationService
 			($this->name($actor_nik) ?? 'An approver') . " approved $ptk->kode ({$ptk->approvalCount()} of " . $ptk->requiredApprovals() . ').');
 	}
 
+	/** Every approver approved and the PTK's location has a verification: asks the people who verify, and tells the requester. */
+	public function waitingVerification(TrnTalentRequestModel $ptk, string $actor_nik, array $verifiers): void
+	{
+		$requester = $this->name((string) $ptk->created_by) ?? 'Someone';
+		$position = $ptk->loadMissing('struktur_organisasi_detail.trn_posisi.posisi')->posisi?->nama ?? 'a position';
+		$this->send($ptk, $actor_nik, $verifiers, 'PTK Needs Your Verification',
+			"$requester requested $position ($ptk->kode). The approvers approved it. Your verification is needed.");
+		$this->send($ptk, $actor_nik, [$ptk->created_by], 'PTK Approved', "$ptk->kode is approved by the approvers and waits for verification.");
+	}
+
 	/** The last approval came in: tells the requester and the approvers. */
 	public function fullyApproved(TrnTalentRequestModel $ptk, string $actor_nik): void
 	{
-		$this->send($ptk, $actor_nik, [$ptk->created_by, ...$ptk->approvers->pluck('nik')->all()], 'PTK Approved', "$ptk->kode is approved.");
+		$verified = $ptk->verified_required && $ptk->verified_status === 'verified';
+		$this->send($ptk, $actor_nik, [$ptk->created_by, ...$ptk->approvers->pluck('nik')->all()], $verified ? 'PTK Verified' : 'PTK Approved',
+			$verified ? "$ptk->kode is approved and verified. OD checks it next." : "$ptk->kode is approved.");
 	}
 
-	/** Canceled by an approver: tells the requester and the other approvers. */
+	/** Canceled by an approver, or rejected at the verification (with a reason): tells the requester and the other approvers. */
 	public function canceled(TrnTalentRequestModel $ptk, string $actor_nik): void
 	{
+		if ($ptk->verified_status === 'rejected') {
+			$this->send($ptk, $actor_nik, [$ptk->created_by, ...$ptk->approvers->pluck('nik')->all()], 'PTK Rejected',
+				"$ptk->kode was rejected by " . ($this->name($actor_nik) ?? 'the verifier') . ". Reason: $ptk->verified_catatan");
+			return;
+		}
 		$this->send($ptk, $actor_nik, [$ptk->created_by, ...$ptk->approvers->pluck('nik')->all()], 'PTK Canceled',
 			"$ptk->kode was cancelled by " . ($this->name($actor_nik) ?? 'an approver') . '.');
 	}

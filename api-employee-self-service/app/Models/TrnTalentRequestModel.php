@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * Department / location / job position are not stored: they come from the structure position.
  * Who approves is in trn_talent_request_approver (snapshot taken when the PTK is created).
  * There is no status column: state is canceled (canceled_at set), closed (closed_at set by api-portal-recruitment when a
- * candidate's onboarding is posted), approved (requiredApprovals() approvers approved) or pending.
+ * candidate's onboarding is posted), approved (requiredApprovals() approvers approved, and verified when the PTK needs the
+ * verification of its location: verified_required) or pending.
  */
 class TrnTalentRequestModel extends ParentModel
 {
@@ -51,6 +52,8 @@ class TrnTalentRequestModel extends ParentModel
         'kompetensi_wajib', 'kompetensi_tambahan', 'pendidikan_minimum', 'jurusan', 'pengalaman_minimum_tahun',
         'status_pernikahan', 'usia_min', 'usia_maks', 'preferensi_industri', 'preferensi_wilayah',
         'preferensi_perusahaan_universitas', 'informasi_lain',
+        // verification between the approvals and OD (App\Support\TalentRequestVerifier)
+        'verified_required', 'verified_status', 'verified_at', 'verified_by', 'verified_catatan',
         // OD's verification after the approvals (set by api-portal-recruitment, read here)
         'od_status', 'od_at', 'od_by', 'od_catatan',
     ];
@@ -62,6 +65,8 @@ class TrnTalentRequestModel extends ParentModel
         'aktif' => 'boolean',
         'canceled_at' => 'datetime',
         'closed_at' => 'datetime',
+        'verified_required' => 'boolean',
+        'verified_at' => 'datetime',
         'od_at' => 'datetime',
         'tanggal_terakhir_bekerja' => 'date',
         'durasi_bulan' => 'integer',
@@ -107,13 +112,30 @@ class TrnTalentRequestModel extends ParentModel
         return "(SELECT COUNT(*) FROM $approver ap WHERE ap.kode_talent_request = $table.kode" . ($approvedOnly ? ' AND ap.approved_at IS NOT NULL' : '') . ')';
     }
 
+    public function approvalsComplete(): bool
+    {
+        return $this->approvalCount() >= $this->requiredApprovals();
+    }
+
+    /** The PTK needs the verification of its location and nobody verified it yet (its approvers may still have to approve first). */
+    public function awaitsVerification(): bool
+    {
+        return (bool) $this->verified_required && $this->verified_status !== 'verified';
+    }
+
+    /** Pending only for the verification: every approver approved. */
+    public function waitsForVerification(): bool
+    {
+        return $this->state === 'pending' && $this->approvalsComplete();
+    }
+
     /** pending, approved, closed or canceled. Uses the approvers relation (eager load it to avoid a query per PTK). */
     protected function state(): Attribute
     {
         return Attribute::get(fn() => match (true) {
             $this->canceled_at !== null => 'canceled',
             $this->closed_at !== null => 'closed',
-            $this->approvalCount() >= $this->requiredApprovals() => 'approved',
+            $this->approvalsComplete() && !$this->awaitsVerification() => 'approved',
             default => 'pending',
         });
     }
@@ -126,9 +148,14 @@ class TrnTalentRequestModel extends ParentModel
         // same rule as requiredApprovals(): the stored number, else the older cap
         $required = "COALESCE($table.jumlah_approver, GREATEST(1, LEAST(" . self::REQUIRED_APPROVALS . ', ' . self::approvalCountSql($table, false) . ')))';
 
+        // same rule as awaitsVerification()
+        $verify = "($table.verified_required = 1 AND COALESCE($table.verified_status, '') <> 'verified')";
+
         return match ($state) {
-            'pending' => $query->whereNull('canceled_at')->whereNull('closed_at')->whereRaw("$approved < $required"),
-            'approved' => $query->whereNull('canceled_at')->whereNull('closed_at')->whereRaw("$approved >= $required"),
+            'pending' => $query->whereNull('canceled_at')->whereNull('closed_at')->where(fn($q) => $q->whereRaw("$approved < $required")->orWhereRaw($verify)),
+            'approved' => $query->whereNull('canceled_at')->whereNull('closed_at')->whereRaw("$approved >= $required")->whereRaw("NOT $verify"),
+            // not a state of its own (pending): every approver approved, only the verification is left
+            'verification' => $query->whereNull('canceled_at')->whereNull('closed_at')->whereRaw("$approved >= $required")->whereRaw($verify),
             'closed' => $query->whereNull('canceled_at')->whereNotNull('closed_at'),
             'canceled' => $query->whereNotNull('canceled_at'),
             default => $query,
@@ -164,6 +191,32 @@ class TrnTalentRequestModel extends ParentModel
     public function od_by_biodata(): BelongsTo
     {
         return $this->belongsTo(BiodataModel::class, 'od_by', 'nik');
+    }
+
+    public function verified_by_biodata(): BelongsTo
+    {
+        return $this->belongsTo(BiodataModel::class, 'verified_by', 'nik');
+    }
+
+    /**
+     * The verification between the approvers and OD: {status: not_yet|waiting|verified|rejected, nik, nama, at, catatan}. null when the
+     * PTK needs none, or when it ended before anyone decided. A reject also cancels the PTK. Uses verified_by_biodata (eager load it).
+     */
+    public function verification(): ?array
+    {
+        if (!$this->verified_required) return null;
+        if ($this->verified_status === null) {
+            return $this->state !== 'pending' ? null
+                : ['status' => $this->approvalsComplete() ? 'waiting' : 'not_yet', 'nik' => null, 'nama' => null, 'at' => null, 'catatan' => null];
+        }
+
+        return [
+            'status' => $this->verified_status,
+            'nik' => $this->verified_by,
+            'nama' => $this->verified_by_biodata?->nama,
+            'at' => $this->verified_at?->format('Y-m-d H:i:s'),
+            'catatan' => $this->verified_catatan,
+        ];
     }
 
     /**

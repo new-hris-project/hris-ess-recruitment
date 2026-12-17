@@ -75,11 +75,23 @@ class PtkCard extends StatelessWidget {
         ]);
       case PtkState.closed:
         return _join(['Closed'.tr, p.closedAt == null ? null : ptkDay(p.closedAt!)]);
+      case PtkState.canceled when p.rejectedAtVerification:
+        return _join(['Rejected at verification'.tr, p.verification?.at == null ? null : ptkDay(p.verification!.at!)]);
       case PtkState.canceled when p.rejectedByOd:
         return _join(['Rejected by OD'.tr, p.od?.at == null ? null : ptkDay(p.od!.at!)]);
       case PtkState.canceled:
         final who = p.cancelerName;
         return _join([who == null ? 'Cancelled'.tr : 'Cancelled by @who'.trWith({'who': who}), p.canceledAt == null ? null : ptkDay(p.canceledAt!)]);
+      case PtkState.pending when p.waitingVerification:
+        final who = p.verification!.verifiers;
+        return _join([
+          '@n of @n2 approvals'.trWith({'n': '${p.approvedCount}', 'n2': '$n'}),
+          p.canVerify
+              ? 'waiting for your verification'.tr
+              : who.isEmpty
+                  ? 'waiting for verification'.tr
+                  : 'waiting for verification by @who'.trWith({'who': who.join(' / ')}),
+        ]);
       case PtkState.pending:
         final me = p.me;
         if (fromStructure && me != null) {
@@ -146,9 +158,9 @@ class PtkCard extends StatelessWidget {
             padding: EdgeInsets.only(top: 10.sp, bottom: 14.sp),
             decoration: const BoxDecoration(border: Border(top: BorderSide(color: appSurfaceMuted))),
             child: Row(children: [
-              if (p.canCancel) Expanded(child: EssButton(label: 'Cancel PTK'.tr, size: EssButtonSize.small, variant: EssButtonVariant.dangerOutline, onPressed: onCancel)),
+              if (p.canCancel) Expanded(child: EssButton(label: p.canVerify ? 'Reject'.tr : 'Cancel PTK'.tr, size: EssButtonSize.small, variant: EssButtonVariant.dangerOutline, onPressed: onCancel)),
               if (p.canCancel && p.canApprove) SizedBox(width: 8.sp),
-              if (p.canApprove) Expanded(child: EssButton(label: 'Approve'.tr, size: EssButtonSize.small, onPressed: onApprove)),
+              if (p.canApprove) Expanded(child: EssButton(label: p.canVerify ? 'Verify'.tr : 'Approve'.tr, size: EssButtonSize.small, onPressed: onApprove)),
             ]),
           ),
       ]),
@@ -452,7 +464,14 @@ class PtkStep {
                       ? PtkStepState.waiting
                       : PtkStepState.notYet,
         ),
-      switch (p.state) {
+      if (p.verification != null) _verifyStep(p),
+      if (!p.rejectedAtVerification) switch (p.state) {
+        PtkState.pending when p.waitingVerification => PtkStep(
+            name: 'Approved',
+            role: 'After the verification'.tr,
+            caption: 'Then OD verifies it'.tr,
+            state: PtkStepState.notYet,
+          ),
         PtkState.pending => PtkStep(
             name: 'Approved',
             role: (p.approvedCount == 0
@@ -487,6 +506,25 @@ class PtkStep {
     // Verifikasi OD setelah Approved; pada PTK yang sudah Closed, sebelum langkah Closed
     if (p.od != null) steps.insert(p.state == PtkState.closed ? steps.length - 1 : steps.length, _odStep(p.od!));
     return steps;
+  }
+
+  /// Verifikasi per lokasi: di antara atasan dan Approved.
+  static PtkStep _verifyStep(ModelPtk p) {
+    final v = p.verification!;
+    final by = v.name ?? (v.nik == null ? null : 'NIK ${v.nik}');
+    final when = v.at == null ? '' : ptkStamp(v.at!);
+    final who = p.canVerify ? 'You'.tr : (v.verifiers.isEmpty ? 'No verifier is set for this location'.tr : v.verifiers.join(' / '));
+    return switch (v.status) {
+      PtkVerifyStatus.notYet => PtkStep(name: 'Verification'.tr, role: who, caption: 'After the approvers approve it'.tr, state: PtkStepState.notYet),
+      PtkVerifyStatus.waiting => PtkStep(name: 'Verification'.tr, role: who, caption: 'Waiting for verification'.tr, state: PtkStepState.waiting),
+      PtkVerifyStatus.verified => PtkStep(name: 'Verified'.tr, role: by == null ? '' : 'By @name'.trWith({'name': by}), caption: when, state: PtkStepState.done),
+      PtkVerifyStatus.rejected => PtkStep(
+          name: 'Rejected at verification'.tr,
+          role: by == null ? '' : 'By @name'.trWith({'name': by}),
+          caption: _join([when, if (v.note != null) 'Reason: @reason'.trWith({'reason': v.note!})]),
+          state: PtkStepState.canceled,
+        ),
+    };
   }
 
   /// Langkah "Approved" saat ada verifikasi OD: HR baru bisa merekrut setelah OD memverifikasi.

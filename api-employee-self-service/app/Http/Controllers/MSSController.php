@@ -17,6 +17,7 @@ use App\Models\TrnTalentRequestModel;
 use App\Services\TalentRequestApproverPicker;
 use App\Services\TalentRequestNotificationService;
 use App\Support\TalentRequestRule;
+use App\Support\TalentRequestVerifier;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -103,6 +104,7 @@ class MSSController extends BaseController
 		'created_by_biodata.riwayat_posisi.trn_posisi.posisi',
 		'canceled_by_biodata',
 		'od_by_biodata',
+		'verified_by_biodata',
 		'bahasa',
 		'tipe_karyawan',
 		'digantikan_biodata',
@@ -151,7 +153,9 @@ class MSSController extends BaseController
 
 		[, $levels_above, $min_request] = TalentRequestRule::forCompany(TrnTalentRequestModel::companyOf($nik));
 		$min_approve = TalentRequestApproverPicker::targetGroup($min_request, $levels_above);
-		$is_approver = TrnTalentRequestModel::whereHas('approvers', fn($q) => $q->where('nik', $nik))->exists();
+		// also someone who verifies PTKs of a location (PTK Verification of HRIS), today or before
+		$is_approver = TrnTalentRequestModel::whereHas('approvers', fn($q) => $q->where('nik', $nik))->orWhere('verified_by', $nik)->exists()
+			|| $this->verifierLocations($nik) !== [];
 		return [
 			'kode_tingkat_jabatan' => $kode,
 			'kode_group_tingkat_jabatan' => $group,
@@ -170,7 +174,7 @@ class MSSController extends BaseController
 		$access = $this->talentRequestAccess($nik);
 
 		$waiting_me = $access['can_approve']
-			? $this->waitingForApprover(TrnTalentRequestModel::inState('pending'), $nik)->count()
+			? TrnTalentRequestModel::inState('pending')->where(fn($q) => $this->waitingForApprover($q, $nik))->count()
 			: 0;
 
 		$res['message'] = __('domain.ok_565339');
@@ -178,10 +182,42 @@ class MSSController extends BaseController
 		return $this->jsonTrue($res);
 	}
 
-	/** PTKs where [nik] is an approver and has not approved yet. */
+	/** PTKs where [nik] is an approver and has not approved yet, or that wait for the verification of [nik]. */
 	private function waitingForApprover($query, string $nik)
 	{
-		return $query->whereHas('approvers', fn($q) => $q->where('nik', $nik)->whereNull('approved_at'));
+		return $query->where(fn($q) => $q->whereHas('approvers', fn($a) => $a->where('nik', $nik)->whereNull('approved_at'))
+			->orWhereIn('kode', $this->waitingVerificationOf($nik)));
+	}
+
+	/** @var array<string, list<string>>|null PTK Verification of HRIS, read once per request */
+	private ?array $verifiers = null;
+
+	/** The NIKs that verify a PTK of a location (App\Support\TalentRequestVerifier). */
+	private function verifiersOf(?string $location): array
+	{
+		return ($this->verifiers ??= TalentRequestVerifier::all())[(string)$location] ?? [];
+	}
+
+	/** The locations whose PTKs [nik] verifies. */
+	private function verifierLocations(string $nik): array
+	{
+		$this->verifiers ??= TalentRequestVerifier::all();
+		return array_map('strval', array_keys(array_filter($this->verifiers, fn($niks) => in_array($nik, $niks, true))));
+	}
+
+	/** The kode of the PTKs every approver approved that wait for the verification of [nik] (the location comes from the structure). */
+	private function waitingVerificationOf(string $nik): array
+	{
+		$locations = $this->verifierLocations($nik);
+		if (!$locations) return [];
+		return TrnTalentRequestModel::with(['struktur_organisasi_detail.trn_posisi.trn_department.lokasi'])->inState('verification')->get()
+			->filter(fn($ptk) => in_array((string)$ptk->lokasi?->kode, $locations, true))->pluck('kode')->values()->all();
+	}
+
+	/** Does [nik] verify this PTK, today by the setting? */
+	private function isVerifier(TrnTalentRequestModel $ptk, string $nik): bool
+	{
+		return $ptk->verified_required && in_array($nik, $this->verifiersOf($ptk->lokasi?->kode), true);
 	}
 
 	/**
@@ -272,7 +308,7 @@ class MSSController extends BaseController
 		$pending = TrnTalentRequestModel::with('approvers')->whereNull('canceled_at')->whereNull('closed_at')
 			->whereIn('kode_tipe_karyawan', TipeKaryawanModel::where('check_so', 1)->pluck('kode'))
 			->whereIn('id_struktur_organisasi_detail', $ids)->orderBy('kode')
-			->get(['kode', 'id_struktur_organisasi_detail', 'jumlah_kebutuhan', 'jumlah_approver', 'canceled_at', 'closed_at'])->groupBy('id_struktur_organisasi_detail');
+			->get(['kode', 'id_struktur_organisasi_detail', 'jumlah_kebutuhan', 'jumlah_approver', 'verified_required', 'verified_status', 'canceled_at', 'closed_at'])->groupBy('id_struktur_organisasi_detail');
 		$posted = $pending->isEmpty() ? [] : DB::table(resolve('db_prefix') . resolve('db_talent_recruitment') . 'trn_job_vacancy')
 			->whereIn('kode_talent_request', $pending->flatten(1)->pluck('kode')->all())->whereNotNull('posted_at')
 			->pluck('kode_talent_request')->flip()->all();
@@ -716,6 +752,8 @@ class MSSController extends BaseController
 		if (!$approvers) return $this->jsonFalse(__('domain.ptk_no_eligible_approver_6ce3d1'), 422);
 		// the number of approvals this PTK needs is kept with it, so a later change of the rule does not touch it
 		$fields['jumlah_approver'] = count($approvers);
+		// a PTK of a listed location is verified after the approvers and before OD (PTK Verification of HRIS); kept with the PTK too
+		$fields['verified_required'] = TalentRequestVerifier::needed($this->slotLocation((int)$fields['id_struktur_organisasi_detail']), $nik);
 
 		$ptk = DB::transaction(function () use ($request, $fields, $nik, $approvers) {
 			$ptk = TrnTalentRequestModel::createWithKode([
@@ -772,7 +810,7 @@ class MSSController extends BaseController
 				$state = 'pending';
 				$this->waitingForApprover($query, $nik);
 			} else {
-				$query->whereHas('approvers', fn($q) => $q->where('nik', $nik));
+				$query->where(fn($w) => $w->whereHas('approvers', fn($q) => $q->where('nik', $nik))->orWhere('verified_by', $nik)->orWhereIn('kode', $this->waitingVerificationOf($nik)));
 			}
 		} else {
 			$query->where('created_by', $nik);
@@ -792,29 +830,32 @@ class MSSController extends BaseController
 		]);
 	}
 
-	/** GET /talent_request/{kode} — one PTK, only for its requester and approvers. 404 when the kode does not exist. */
+	/** GET /talent_request/{kode} — one PTK, only for its requester, its approvers and who verifies it. 404 when the kode does not exist. */
 	public function showTalentRequest(Request $request, string $kode)
 	{
 		$nik = (string)$this->getNik($request->bearerToken());
 		$ptk = TrnTalentRequestModel::with(self::TALENT_REQUEST_RELATIONS)->find($kode);
 		if (!$ptk) return $this->jsonFalse(__('domain.ptk_value_not_found_cb4902', ['arg1' => ($kode)]), 404);
-		if ($ptk->created_by !== $nik && !$ptk->approvers->contains('nik', $nik)) return $this->jsonFalse(__('domain.you_can_t_view_this_ptk_f19493'), 403);
+		if ($ptk->created_by !== $nik && !$ptk->approvers->contains('nik', $nik) && $ptk->verified_by !== $nik && !$this->isVerifier($ptk, $nik)) return $this->jsonFalse(__('domain.you_can_t_view_this_ptk_f19493'), 403);
 
 		$res['message'] = __('domain.ok_565339');
 		$res['data'] = [...$this->talentRequestRow($ptk, $nik), ...$this->talentRequestRecruitment($ptk->kode)];
 		return $this->jsonTrue($res);
 	}
 
-	/** PUT /talent_request/{kode}/approve — one of the PTK's approvers, once, while the PTK is pending. */
+	/** PUT /talent_request/{kode}/approve — one of the PTK's approvers, once, while the PTK is pending; then one of its verifiers. */
 	public function approveTalentRequest(Request $request, string $kode)
 	{
 		return $this->decideTalentRequest($kode, (string)$this->getNik($request->bearerToken()), 'approved');
 	}
 
-	/** PUT /talent_request/{kode}/cancel — any one of the PTK's approvers, while the PTK is pending. */
+	/**
+	 * PUT /talent_request/{kode}/cancel {catatan?} — any one of the PTK's approvers, until all of them approved; after that one of
+	 * its verifiers, who must give the reason (catatan, 5-1000 characters).
+	 */
 	public function cancelTalentRequest(Request $request, string $kode)
 	{
-		return $this->decideTalentRequest($kode, (string)$this->getNik($request->bearerToken()), 'canceled');
+		return $this->decideTalentRequest($kode, (string)$this->getNik($request->bearerToken()), 'canceled', trim((string)$request->input('catatan')));
 	}
 
 	/** Every structure node: [id => {parent, grup}] (small table, read once per request). */
@@ -872,30 +913,58 @@ class MSSController extends BaseController
 		return TalentRequestApproverPicker::pick($nodes[$requester_node]['grup'] ?? '', $chain, $count, $levels_above);
 	}
 
+	/** The location code of a structure node (its department's location), null when it has none. */
+	private function slotLocation(int $id): ?string
+	{
+		return \App\Models\StrukturOrganisasiDetailModel::with('trn_posisi.trn_department.lokasi')->find($id)?->trn_posisi?->trn_department?->lokasi?->kode;
+	}
+
 	private function loadTalentRequest(string $kode): TrnTalentRequestModel
 	{
 		return TrnTalentRequestModel::with(self::TALENT_REQUEST_RELATIONS)->findOrFail($kode);
 	}
 
 	/**
-	 * Approve (this person's own approver row) or cancel (the whole PTK) while the PTK is pending.
+	 * Approve (this person's own approver row) or cancel (the whole PTK) while the PTK is pending. Once every approver approved a
+	 * PTK that needs the verification of its location, one of its verifiers decides: approve = verified, cancel = rejected with a
+	 * reason. An approver who also verifies does both with the approval that completes the PTK.
 	 * The PTK row is locked first, so approvals and cancels on the same PTK run one after another and
 	 * cannot both win (for example a cancel and the second approval at the same time).
 	 */
-	private function decideTalentRequest(string $kode, string $nik, string $to)
+	private function decideTalentRequest(string $kode, string $nik, string $to, string $catatan = '')
 	{
-		$failed = DB::transaction(function () use ($kode, $nik, $to) {
+		$verifiers = ($found = TrnTalentRequestModel::find($kode)) && $found->verified_required ? $this->verifiersOf($found->lokasi?->kode) : [];
+		$failed = DB::transaction(function () use ($kode, $nik, $to, $catatan, $verifiers) {
 			$ptk = TrnTalentRequestModel::lockForUpdate()->find($kode);
 			if (!$ptk) return [__('domain.ptk_not_found_0c7986'), 404];
 
 			$mine = $ptk->approvers->firstWhere('nik', $nik);
-			if (!$mine) return [__('domain.you_are_not_an_approver_of_this_ptk_c55dbf'), 403];
+			$verifies = in_array($nik, $verifiers, true);
+			if (!$mine && !$verifies) return [__('domain.you_are_not_an_approver_of_this_ptk_c55dbf'), 403];
 			if ($ptk->state !== 'pending') return [__('domain.ptk_is_already_value_78df61', ['arg1' => ($ptk->state)]), 409];
 
 			$now = Carbon::now(resolve('app_timezone'));
+			if ($ptk->waitsForVerification()) {
+				if (!$verifies) return [__('domain.ptk_waits_for_verification'), 409];
+				if ($to === 'approved') {
+					$ptk->update(['verified_status' => 'verified', 'verified_at' => $now, 'verified_by' => $nik, 'updated_by' => $nik]);
+				} else {
+					if (mb_strlen($catatan) < 5 || mb_strlen($catatan) > 1000) return [__('domain.ptk_verification_reason_required'), 422];
+					$ptk->update(['verified_status' => 'rejected', 'verified_at' => $now, 'verified_by' => $nik, 'verified_catatan' => $catatan,
+						'canceled_by' => $nik, 'canceled_at' => $now, 'updated_by' => $nik]);
+				}
+				return null;
+			}
+
+			if (!$mine) return [__('domain.ptk_verification_after_approvers'), 409];
 			if ($to === 'approved') {
 				if ($mine->approved_at !== null) return [__('domain.you_have_already_approved_this_ptk_6e436d'), 409];
 				$mine->update(['approved_at' => $now, 'updated_by' => $nik]);
+				// the last approval of someone who also verifies, or an earlier approver who does: no second step for them
+				$by = $verifies ? $nik : $ptk->approvers->whereNotNull('approved_at')->first(fn($a) => in_array((string)$a->nik, $verifiers, true))?->nik;
+				if ($by !== null && $ptk->verified_required && $ptk->approvalsComplete()) {
+					$ptk->update(['verified_status' => 'verified', 'verified_at' => $now, 'verified_by' => $by, 'updated_by' => $nik]);
+				}
 			} else {
 				$ptk->update(['canceled_by' => $nik, 'canceled_at' => $now, 'updated_by' => $nik]);
 			}
@@ -907,6 +976,7 @@ class MSSController extends BaseController
 		$notify = app(TalentRequestNotificationService::class);
 		if ($to === 'canceled') $notify->canceled($ptk, $nik);
 		elseif ($ptk->state === 'approved') $notify->fullyApproved($ptk, $nik);
+		elseif ($ptk->waitsForVerification()) $notify->waitingVerification($ptk, $nik, $verifiers);
 		else $notify->approved($ptk, $nik);
 
 		$res['message'] = $to === 'approved' ? __('domain.ptk_approved_successfully_9d8ead') : __('domain.ptk_canceled_successfully_4927cd');
@@ -964,6 +1034,17 @@ class MSSController extends BaseController
 		];
 	}
 
+	/** @var array<string, ?string> names read in this request */
+	private array $names = [];
+
+	/** [{nik, nama}] of NIKs, the names read once per request. */
+	private function people(array $niks): array
+	{
+		$new = array_values(array_diff($niks, array_map('strval', array_keys($this->names))));
+		if ($new) $this->names += BiodataModel::whereIn('nik', $new)->pluck('nama', 'nik')->all() + array_fill_keys($new, null);
+		return array_map(fn($nik) => ["nik" => (string)$nik, "nama" => $this->names[$nik] ?? null], $niks);
+	}
+
 	private function talentRequestRow(TrnTalentRequestModel $ptk, string $nik): array
 	{
 		$pick = fn($row) => $row ? ["kode" => $row->kode, "nama" => $row->nama] : null;
@@ -971,6 +1052,8 @@ class MSSController extends BaseController
 
 		$mine = $ptk->approvers->firstWhere('nik', $nik);
 		$pending = $ptk->state === 'pending';
+		$to_verify = $ptk->waitsForVerification();
+		$verifies = $ptk->verified_required && $this->isVerifier($ptk, $nik);
 
 		return [
 			"kode" => $ptk->kode,
@@ -1035,13 +1118,19 @@ class MSSController extends BaseController
 			// OD's verification in HRIS after the approvals: a recruiter is assigned only once OD verified (state stays approved);
 			// OD's reject cancels the PTK (state canceled, canceled_by = OD) and carries OD's reason here
 			"od" => $ptk->odVerification(),
+			// the verification of the PTK's location between the approvers and OD (state stays pending until verified); null = not
+			// needed. verifiers: who may do it today, any one of them
+			"verification" => ($verification = $ptk->verification()) === null ? null : [...$verification,
+				"verifiers" => in_array($verification['status'], ['not_yet', 'waiting'], true) ? $this->people($this->verifiersOf($ptk->lokasi?->kode)) : []],
 			"created_by" => $ptk->created_by,
 			"created_by_nama" => $ptk->created_by_biodata?->nama,
 			"created_by_posisi" => $pick($ptk->created_by_biodata?->riwayat_posisi?->trn_posisi?->posisi),
 			"created_at" => $time($ptk->created_at),
-			"my_role" => $mine ? 'approver' : ($ptk->created_by === $nik ? 'requester' : null),
-			"can_approve" => $pending && $mine !== null && $mine->approved_at === null,
-			"can_cancel" => $pending && $mine !== null,
+			"my_role" => $mine ? 'approver' : ($ptk->created_by === $nik ? 'requester' : ($verifies || $ptk->verified_by === $nik ? 'verifier' : null)),
+			"can_approve" => $to_verify ? $verifies : $pending && $mine !== null && $mine->approved_at === null,
+			"can_cancel" => $to_verify ? $verifies : $pending && $mine !== null,
+			// true: this person verifies the PTK now (approve = verify, cancel = reject with a reason in catatan)
+			"can_verify" => $to_verify && $verifies,
 		];
 	}
 }

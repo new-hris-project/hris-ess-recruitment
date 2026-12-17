@@ -2,11 +2,9 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
-
 /**
  * The SLA clock of PTKs for the lists (recruitment redesign 2026-11-29), the same rule as the dashboard's PTKs at risk
- * (RecruitmentInsights::ptkRisk): working days of the location from the last approval to the first Offering Pass (else today),
+ * (RecruitmentInsights::ptkRisk): working days of the location from the last approval (or the verification) to the first Offering Pass (else today),
  * against the location's SLA (mst_recruitment_sla). status: on_track, at_risk (75% used), overdue, offer_passed,
  * offer_passed_late. PTKs without every approval have no clock (null).
  */
@@ -22,14 +20,13 @@ class PtkSla
 		$kodes = $rows->pluck('kode')->all();
 		if (!$kodes) return [];
 
-		$approvedAt = DB::table(TalentRequest::table() . '_approver')->whereIn('kode_talent_request', $kodes)
-			->groupBy('kode_talent_request')->selectRaw('kode_talent_request AS kode, MAX(approved_at) AS at')->pluck('at', 'kode');
+		$approvedAt = TalentRequest::approvedAt($kodes);
 		$passes = RecruitmentDashboard::offeringPasses($kodes);
 		$today = now(resolve('app_timezone'))->toDateString();
 
 		return $rows->mapWithKeys(function ($p) use ($approvedAt, $passes, $today) {
 			$approved = $approvedAt[$p->kode] ?? null;
-			if ($approved === null || in_array($p->status, ['waiting_approval', 'rejected', 'rejected_od'], true)) return [$p->kode => null];
+			if ($approved === null || in_array($p->status, ['waiting_approval', 'waiting_verification', ...TalentRequest::REFUSED], true)) return [$p->kode => null];
 
 			$passed = $passes[$p->kode] ?? null;
 			$days = WorkingDays::between(substr($approved, 0, 10), $passed ? substr($passed, 0, 10) : $today, $p->lokasi_kode);

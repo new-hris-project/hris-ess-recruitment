@@ -115,8 +115,9 @@ class ServicePtk {
   /// PUT /talent_request/{kode}/approve.
   Future<ModelPtk> approve(String code) => _row(() => ClientApi().dio.put('/talent_request/$code/approve', options: _json));
 
-  /// PUT /talent_request/{kode}/cancel (tanpa alasan).
-  Future<ModelPtk> cancel(String code) => _row(() => ClientApi().dio.put('/talent_request/$code/cancel', options: _json));
+  /// PUT /talent_request/{kode}/cancel. Atasan: tanpa alasan; yang memverifikasi: [reason] wajib (`catatan`).
+  Future<ModelPtk> cancel(String code, {String? reason}) =>
+      _row(() => ClientApi().dio.put('/talent_request/$code/cancel', data: reason == null ? null : jsonEncode({'catatan': reason}), options: _json));
 
   /// GET /talent_request/vacant_positions?search=, semua halaman. Null = endpoint belum ada di server (404).
   Future<List<ModelPtkVacant>?> vacantPositions({String? search}) async {
@@ -178,7 +179,7 @@ class ServicePtk {
       if (!seen.add(p.code)) return false;
       if (state != null && p.state != state) return false;
       if (me == null || me.isEmpty) return true;
-      return scope == PtkScope.mine ? p.isMine : p.iAmApprover;
+      return scope == PtkScope.mine ? p.isMine : p.iAmApprover || p.canVerify || p.myRole == PtkRole.verifier;
     }).toList();
   }
 }

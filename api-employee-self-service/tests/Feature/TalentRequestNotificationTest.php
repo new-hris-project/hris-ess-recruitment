@@ -67,4 +67,17 @@ class TalentRequestNotificationTest extends DinasDatabaseTestCase
 
         $this->addToAssertionCount(1);
     }
+
+    public function test_a_rejection_at_the_verification_tells_the_reason_to_the_requester_and_every_approver(): void
+    {
+        $this->people();
+        Mail::fake();
+        $notifications = \Mockery::mock(NotificationService::class);
+        $notifications->shouldReceive('send')->once()->withArgs(fn (array $push, array $targets): bool => $targets === [['nik' => ['REQ', 'APP1', 'APP2']]]);
+        $ptk = $this->ptk()->forceFill(['verified_status' => 'rejected', 'verified_catatan' => 'Not in the plan']);
+
+        (new TalentRequestNotificationService($notifications))->canceled($ptk, 'VER');
+
+        Mail::assertSent(ESSEmail::class, fn (ESSEmail $mail): bool => $mail->subjectLine === 'PTK Rejected' && str_contains($mail->body, 'Not in the plan'));
+    }
 }
