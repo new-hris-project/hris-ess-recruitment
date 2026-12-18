@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Hris;
 
 use App\Http\Controllers\BaseController;
 use App\Models\TrnMedicalModel;
+use App\Services\NotificationService;
 use App\Services\PushNotificationService;
 use App\Services\TransactionNotificationService;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class HrisPushController extends BaseController
 {
-	/** POST hris/push {niks: [..], title, body, data: {context, context_id}} -> {data: {nik: status}} */
+	/** POST hris/push {niks: [..], title, body, data: {context, context_id}, inbox?, by?} -> {data: {nik: status}} (inbox: {data: {id, recipients, push}}) */
 	public function push(Request $request)
 	{
 		$niks = $request->input('niks');
@@ -28,6 +29,18 @@ class HrisPushController extends BaseController
 		}
 		$niks = array_values(array_filter(array_map(fn ($n) => is_scalar($n) ? trim((string) $n) : '', $niks), fn ($n) => $n !== ''));
 		$data = array_intersect_key($data, ['context' => 1, 'context_id' => 1]);
+		// inbox: true (Mobil Pool, 18-12-2026): the event is also a row of the employee's notification list, not only a push
+		if (filter_var($request->input('inbox'), FILTER_VALIDATE_BOOLEAN)) {
+			$by = $request->input('by');
+			$result = app(NotificationService::class)->send([
+				'type' => 'push',
+				'title' => mb_substr($title, 0, 150),
+				'subtitle' => mb_substr($body, 0, 1000),
+				'payload' => isset($data['context']) ? ['type' => (string) $data['context'], 'id' => $data['context_id'] ?? null] : null,
+			], [['nik' => $niks]], is_scalar($by) && trim((string) $by) !== '' ? trim((string) $by) : 'system');
+
+			return $result === null ? $this->jsonFalse(['message' => 'The notification was not saved']) : $this->jsonTrue(['data' => $result]);
+		}
 		$status = app(PushNotificationService::class)->sendToNiks($niks, mb_substr($title, 0, 150), mb_substr($body, 0, 1000), null, $data);
 
 		return $this->jsonTrue(['data' => array_map(fn ($s) => $s->value, $status)]);

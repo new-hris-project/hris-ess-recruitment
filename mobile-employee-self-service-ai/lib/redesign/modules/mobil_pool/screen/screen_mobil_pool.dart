@@ -74,7 +74,7 @@ class MobilPoolCard extends StatelessWidget {
       rows: [
         ('Destination'.tr, r.destination),
         ('Passengers'.tr, '${r.passengers}'),
-        ('Cars requested'.tr, '${r.carsAsked}'),
+        ('Cars'.tr, '@n requested'.trWith({'n': '${r.carsAsked}'})),
         for (final (i, m) in r.cars.indexed)
           ('${'Car'.tr}${r.cars.length > 1 ? ' ${i + 1}' : ''}', [m.plate, if (m.type != null) m.type!, if (m.description != null) m.description!].join(' · ')),
       ],
@@ -167,6 +167,7 @@ class ScreenMobilPoolForm extends StatelessWidget {
     if (v != null) {
       c.location.value = v.code;
       c.errors.remove('location');
+      c.errors.remove('cars'); // the limit of cars follows the location
     }
   }
 
@@ -179,6 +180,7 @@ class ScreenMobilPoolForm extends StatelessWidget {
     if (d != null) {
       c.date.value = d;
       c.errors.remove('date');
+      c.errors.remove('start'); // "already passed" follows the date
     }
   }
 
@@ -189,6 +191,7 @@ class ScreenMobilPoolForm extends StatelessWidget {
     if (t == null) return;
     (start ? c.start : c.end).value = t;
     c.errors.remove(start ? 'start' : 'end');
+    if (start) c.errors.remove('end'); // "after the start time" follows the start
   }
 
   @override
