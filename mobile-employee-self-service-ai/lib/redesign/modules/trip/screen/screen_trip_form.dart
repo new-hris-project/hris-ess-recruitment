@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
+import 'package:mobile_employee_self_service/redesign/modules/mobil_pool/screen/screen_mobil_pool.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_city_picker.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/widgets/trip_location_sheet.dart';
 import 'package:mobile_employee_self_service/redesign/modules/trip/controller/controller_trip_dinas_detail.dart';
@@ -1444,7 +1445,18 @@ class ScreenTripDinasDetail extends StatelessWidget {
       if (cards.isEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 16.sp), child: Text(hotel ? 'No hotel on this trip.'.tr : 'No transport on this trip.'.tr, style: AppText.caption, textAlign: TextAlign.center)),
       ...cards,
       ..._addButtons(c, t, transport: !hotel, hotel: hotel),
+      // Mobil Pool selama trip (18-12-2026): beberapa pengajuan, tanggal di dalam trip; OM melihatnya sesudah trip disetujui.
+      if (!hotel) MobilPoolTripSection(tripId: t.id, canAdd: _poolOpen(t)),
     ];
+  }
+
+  /// Pengajuan Mobil Pool baru: trip masih berjalan (tidak dibatalkan, ditolak atau ditutup) dan belum lewat.
+  bool _poolOpen(DinasDetail t) {
+    final s = t.status.toLowerCase();
+    if (t.isFinished || s.contains('cancel') || s.contains('reject')) return false;
+    final end = DateTime.tryParse(t.endDate);
+    final now = DateTime.now();
+    return end == null || !end.isBefore(DateTime(now.year, now.month, now.day));
   }
 
   /// Tombol Add transport / Add hotel di bawah tab. Lebih dari satu tujuan: pilih tujuannya dulu.

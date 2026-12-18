@@ -1,3 +1,4 @@
+import 'package:get/get.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -9,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:mobile_employee_self_service/redesign/helper/client_api.dart';
 import 'package:mobile_employee_self_service/redesign/helper/session.dart';
+import 'package:mobile_employee_self_service/redesign/modules/mobil_pool/screen/screen_mobil_pool.dart';
 import 'package:mobile_employee_self_service/redesign/modules/notification/controller/controller_notification.dart';
 import 'package:mobile_employee_self_service/redesign/modules/notification/model/model_notification.dart';
 import 'package:mobile_employee_self_service/redesign/modules/ptk/screen/screen_screening_review.dart';
@@ -122,6 +124,8 @@ class ServicePush {
       await openTripEvent(trip);
     } else if (review != null) {
       openScreeningReview(review);
+    } else if (data['context'] == 'mobil_pool') {
+      Get.to(() => ScreenMobilPool(), preventDuplicates: false);
     }
   }
 

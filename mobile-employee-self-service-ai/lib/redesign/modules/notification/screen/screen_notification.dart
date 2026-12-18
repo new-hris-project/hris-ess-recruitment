@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_employee_self_service/redesign/config/app_routes.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
+import 'package:mobile_employee_self_service/redesign/modules/mobil_pool/screen/screen_mobil_pool.dart';
 import 'package:mobile_employee_self_service/redesign/modules/mss/controller/controller_mss.dart';
 import 'package:mobile_employee_self_service/redesign/modules/mss/screen/screen_mss.dart';
 import 'package:mobile_employee_self_service/redesign/modules/mss/screen/screen_team_requests.dart';
@@ -52,6 +53,11 @@ Future<void> openNotification(ModelNotification n) async {
   // Event business trip: payload-nya id trip → detailnya, yang mengecek akses lagi di server.
   if (n.context == ModelNotification.trip) {
     if (n.contextId != null) await openTripEvent(n.contextId!);
+    return;
+  }
+  // Mobil Pool tanpa trip diproses / ditolak OM → menu Mobil Pool (yang dari trip memakai konteks trip).
+  if (n.context == 'mobil_pool') {
+    Get.to(() => ScreenMobilPool(), preventDuplicates: false);
     return;
   }
   final route = _routeOf(n.context);

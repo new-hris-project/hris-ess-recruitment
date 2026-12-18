@@ -8,6 +8,7 @@ import 'package:mobile_employee_self_service/redesign/modules/holiday/screen/scr
 import 'package:mobile_employee_self_service/redesign/modules/home/controller/controller_home.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/controller/controller_development.dart';
 import 'package:mobile_employee_self_service/redesign/modules/informance/development/model/model_development.dart';
+import 'package:mobile_employee_self_service/redesign/modules/mobil_pool/screen/screen_mobil_pool.dart';
 import 'package:mobile_employee_self_service/redesign/modules/my_info/screen/screen_my_info.dart';
 import 'package:mobile_employee_self_service/redesign/modules/navigation/screen/screen_main.dart';
 import 'package:mobile_employee_self_service/redesign/modules/notification/controller/controller_notification.dart';
@@ -51,6 +52,8 @@ class _ScreenAllServicesState extends State<ScreenAllServices> {
         // Transport dan Hotel sekarang bagian dari Business trip (keputusan tim 2026-10-31). Disimpan, tidak dihapus.
         // _Item(Icons.directions_bus_outlined, 'Transport', appSky, appSkySoft, () => Get.toNamed(AppRoutes.transport)),
         // _Item(Icons.hotel_outlined, 'Hotel', appOrange, appOrangeSoft, () => Get.toNamed(AppRoutes.hotel)),
+        // mobil pool tanpa perjalanan dinas: tanpa approval atasan, diproses OM di HRIS (18-12-2026)
+        _Item(Icons.directions_car_outlined, 'Mobil Pool'.tr, appSky, appSkySoft, () => Get.to(() => ScreenMobilPool())),
         _Item(Icons.medical_services_outlined, 'Medical Claim'.tr, appDanger, appDangerSoft, () => Get.toNamed(AppRoutes.medical)),
         // perubahan PTKP: langsung ke HR (HRIS Personal Data Change), tanpa atasan
         _Item(Icons.family_restroom_rounded, 'PTKP change'.tr, appTeal, appTealSoft, () => Get.to(() => ScreenPtkp())),

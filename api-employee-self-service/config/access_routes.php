@@ -169,6 +169,11 @@ return [
     'GET team_member_summary' => 'ess_mobile.team.team.view',
     // HRIS decides whom the employee may see (Facecard menu: everyone; otherwise the own team)
     // the employee's own PTKP (HR decides it in HRIS)
+    'GET mobil_pool/form' => null,
+    'GET mobil_pool' => null,
+    'GET mobil_pool/detail' => null,
+    'POST mobil_pool' => null,
+    'PATCH mobil_pool/cancel' => null,
     'GET ptkp_change' => null,
     'POST ptkp_change' => null,
     'GET face_card' => null,

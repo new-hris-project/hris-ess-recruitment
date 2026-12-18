@@ -218,6 +218,12 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		#### My Team ####
 		// Face Card from HRIS, no longer the informance database (the user, 10-12-2026)
 		// PTKP change asked by the employee: to HRIS > Personal Data Change, decided by HR
+		#### Mobil Pool (18-12-2026) ####
+		Route::get('/mobil_pool/form', [MobilPoolController::class, 'form']);
+		Route::get('/mobil_pool', [MobilPoolController::class, 'list']);
+		Route::get('/mobil_pool/detail', [MobilPoolController::class, 'detail']);
+		Route::post('/mobil_pool', [MobilPoolController::class, 'create']);
+		Route::patch('/mobil_pool/cancel', [MobilPoolController::class, 'cancel']);
 		Route::get('/ptkp_change', [\App\Http\Controllers\PtkpChangeController::class, 'index']);
 		Route::post('/ptkp_change', [\App\Http\Controllers\PtkpChangeController::class, 'store']);
 		Route::get('/face_card', [\App\Http\Controllers\FaceCardController::class, 'index']);
