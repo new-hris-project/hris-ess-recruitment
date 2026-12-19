@@ -127,13 +127,19 @@ class ControllerLeaveForm extends GetxController {
       startTime.value = null;
       endTime.value = null;
     }
+    // jenis dengan batas lebih pendek: hari yang sudah di luar batas dilepas, kalender kembali ke bulan terakhir yang boleh
+    dates.removeWhere((d) => !isDateAllowed(d));
+    if (DateTime(month.value.year, month.value.month).isAfter(lastDate)) month.value = lastDate;
   }
 
   /// Tanggal cuti paling awal: maksimal 14 hari ke belakang dari hari ini.
   DateTime get firstDate => dateOnly(DateTime.now()).subtract(const Duration(days: 14));
 
-  /// Tanggal cuti paling akhir: maksimal 30 hari ke depan dari hari ini.
-  DateTime get lastDate => dateOnly(DateTime.now()).add(const Duration(days: 30));
+  /// Tanggal cuti paling akhir: 30 hari ke depan dari hari ini; lebih jauh untuk cuti panjang (days_ahead dari server).
+  DateTime get lastDate {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + (type.value?.daysAhead ?? 30));
+  }
 
   bool isDateAllowed(DateTime day) {
     final d = dateOnly(day);

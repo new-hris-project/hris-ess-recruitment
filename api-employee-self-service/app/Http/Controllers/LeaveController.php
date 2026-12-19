@@ -591,6 +591,7 @@ class LeaveController extends BaseController
             $item->id = (string) $item->kode;
             $item->max_cuti_pinjam = $item->is_plafon_cuti == 1 ? $saldo["borrow_left"] : 0;
             $item->can_unpaid_leave = $can_unpaid_leave;
+            $item->days_ahead = ActivityModel::daysAhead((int) $item->max_day, $item->is_plafon_cuti == 1);
             return $item;
         });
 
