@@ -48,7 +48,7 @@ class AppRoutes {
 
   static final pages = <GetPage>[
     GetPage(name: splash, page: () => const ScreenSplash()),
-    GetPage(name: login, page: () => ScreenLogin()),
+    GetPage(name: login, page: () => const ScreenLogin()),
     GetPage(name: forgotPassword, page: () => ScreenForgotPassword()),
     GetPage(name: resetSent, page: () => ScreenResetSent()),
     GetPage(name: changePassword, page: () => ScreenChangePassword()),

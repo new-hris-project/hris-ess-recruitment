@@ -7,13 +7,25 @@ import 'package:mobile_employee_self_service/redesign/config/app_routes.dart';
 import 'package:mobile_employee_self_service/redesign/config/environment.dart';
 import 'package:mobile_employee_self_service/redesign/global/widget/widgets.dart';
 import 'package:mobile_employee_self_service/redesign/modules/auth/controller/controller_auth.dart';
-import 'package:mobile_employee_self_service/redesign/utils/controller_utils.dart';
 
 /// Login (canvas Login, LoginError): header navy dengan logo dan sapaan, form putih melengkung di bawahnya.
-class ScreenLogin extends StatelessWidget {
-  ScreenLogin({super.key});
+class ScreenLogin extends StatefulWidget {
+  const ScreenLogin({super.key});
 
-  final controller = findOrPutController(() => ControllerLogin());
+  @override
+  State<ScreenLogin> createState() => _ScreenLoginState();
+}
+
+class _ScreenLoginState extends State<ScreenLogin> {
+  // Milik halaman ini sendiri, tidak lewat Get: "Back to login" membuka halaman login baru lalu menutup yang lama, dan GetX ikut
+  // menghapus controller yang dipakai bersama (UAT 17-12-2026: "TextEditingController was used after being disposed").
+  final controller = ControllerLogin();
+
+  @override
+  void dispose() {
+    controller.onDelete();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
