@@ -259,7 +259,16 @@ class ControllerLeaveForm extends GetxController {
     return [t?.name, range, length].where((s) => s != null && s.isNotEmpty).join(' · ');
   }
 
+  /// Atasan belum diisi di HRIS (`superior_missing` dari GET /leave_type): pengajuan ditolak server, jadi dijelaskan lebih dulu.
+  bool get superiorMissing => types.any((t) => t.superiorMissing);
+
+  static String get superiorMissingText => 'Your superior has not been set, so leave cannot be requested. Please contact HRD to complete your employee data.'.tr;
+
   Future<void> submit() async {
+    if (superiorMissing) {
+      await ConfirmDialog.info(title: 'Leave cannot be requested yet'.tr, message: superiorMissingText, type: ConfirmType.warning, icon: Icons.support_agent_outlined);
+      return;
+    }
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
       jumpToError([typeError.value, dateError.value, timeError.value, reasonError.value, attachmentError.value]);

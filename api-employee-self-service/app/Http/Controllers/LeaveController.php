@@ -20,6 +20,7 @@ use App\Services\ApprovalEmailService;
 use App\Services\GoldenTicketService;
 use App\Services\LeaveApprovalService;
 use App\Services\LeaveSaldoService;
+use App\Services\RequestDecisionService;
 use App\Services\MassLeaveService;
 use App\Services\ShiftService;
 use App\Services\TransactionNotificationService;
@@ -41,6 +42,11 @@ class LeaveController extends BaseController
 
         // Golden ticket: pengajuan langsung disetujui semua tahap (termasuk potong gaji), tanpa atasan dan tanpa penyetuju potong gaji
         $ticket = app(GoldenTicketService::class)->has_ticket((string)$nik, 'leave');
+
+        // U-22 (keputusan pengguna 19-12-2026): tanpa atasan tidak ada yang menyetujui, jadi cuti / izin tidak bisa diajukan
+        if (!$ticket && !app(RequestDecisionService::class)->has_superior((string)$nik)) {
+            $this->superiorMissing();
+        }
 
         // Cek Validitas Activity
         $activity = ActivityModel::where('kode', $input["kode_activity"])->first();
@@ -536,6 +542,15 @@ class LeaveController extends BaseController
         ]);
     }
 
+    // Atasan karyawan belum diisi di HRIS; code dipakai mobile / HRIS bila perlu
+    private function superiorMissing()
+    {
+        $this->jsonFalse([
+            "message" => __('domain.leave_superior_missing'),
+            "code" => "superior_missing"
+        ]);
+    }
+
     // Penyetuju cuti potong gaji belum di-setting untuk perusahaan / lokasi karyawan; code dipakai mobile untuk pesan "hubungi HR"
     private function potongGajiNotSet()
     {
@@ -565,8 +580,10 @@ class LeaveController extends BaseController
         $saldo = app(LeaveSaldoService::class)->summary((string)$nik);
         // false = penyetuju cuti potong gaji belum di-setting, mobile menampilkan "hubungi HR" sebelum mengirim
         $can_unpaid_leave = app(LeaveSaldoService::class)->potongGajiApprover((string)$nik) !== null;
+        // true = atasan belum diisi (dan tidak punya golden ticket): form menampilkan "hubungi HRD" dan tidak mengirim (U-22)
+        $superior_missing = !app(GoldenTicketService::class)->has_ticket((string)$nik, 'leave') && !app(RequestDecisionService::class)->has_superior((string)$nik);
 
-        $cuti = ActivityModel::where('kategori', 'cuti')->orWhere('kategori', 'izin')->get()->map(function ($item) use ($saldo, $can_unpaid_leave, $biodata) {
+        $cuti = ActivityModel::where('kategori', 'cuti')->orWhere('kategori', 'izin')->get()->map(function ($item) use ($saldo, $can_unpaid_leave, $superior_missing, $biodata) {
             if ($item->is_plafon_cuti == 1) {
                 $item->max_day = (string) max($saldo["available"], 0);
             }
@@ -591,6 +608,7 @@ class LeaveController extends BaseController
             $item->id = (string) $item->kode;
             $item->max_cuti_pinjam = $item->is_plafon_cuti == 1 ? $saldo["borrow_left"] : 0;
             $item->can_unpaid_leave = $can_unpaid_leave;
+            $item->superior_missing = $superior_missing;
             $item->days_ahead = ActivityModel::daysAhead((int) $item->max_day, $item->is_plafon_cuti == 1);
             return $item;
         });
@@ -936,6 +954,11 @@ class LeaveController extends BaseController
 
         // Sudah di-approve: atasan harus menyetujui pembatalannya
         if ($approved) {
+            // tanpa atasan permintaan pembatalan menunggu selamanya (U-22)
+            if (!app(RequestDecisionService::class)->has_superior($nik)) {
+                $this->superiorMissing();
+            }
+
             $trn_leave->cancel_requested_at = Carbon::now();
             $trn_leave->cancel_requested_by = $nik;
             $trn_leave->cancel_request_reason = $reason;

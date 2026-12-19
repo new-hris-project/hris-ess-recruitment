@@ -29,6 +29,14 @@ class RequestDecisionService
         return $text === $key ? (self::LABELS[$type] ?? ucfirst($type)) : $text;
     }
 
+    /** Whether the employee has a superior other than themself (nik_superior_01 / _02): without one nobody can decide a request. */
+    public function has_superior(string $nik): bool
+    {
+        $owner = BiodataModel::where('nik', $nik)->first(['nik', 'nik_superior_01', 'nik_superior_02']);
+
+        return array_filter([(string) $owner?->nik_superior_01, (string) $owner?->nik_superior_02], fn (string $n): bool => $n !== '' && $n !== $nik) !== [];
+    }
+
     /** Whether $nik is a direct superior of the owner of $trn (mst_biodata.nik_superior_01 / _02). */
     public function is_superior_of(object $trn, string $nik): bool
     {

@@ -650,6 +650,8 @@ const Map<String, String> id = {
   'Your leave exceeds your available balance, including what you can borrow. 1 day is unpaid.': 'Cuti Anda melebihi saldo yang tersedia, termasuk yang dapat dipinjam. 1 hari tidak dibayar.',
   'Your leave exceeds your available balance, including what you can borrow. @deduction days are unpaid.': 'Cuti Anda melebihi saldo yang tersedia, termasuk yang dapat dipinjam. @deduction hari tidak dibayar.',
   'Unpaid leave is not available': 'Cuti tidak dibayar tidak tersedia',
+  'Leave cannot be requested yet': 'Cuti belum bisa diajukan',
+  'Your superior has not been set, so leave cannot be requested. Please contact HRD to complete your employee data.': 'Atasan Anda belum diatur, jadi cuti belum bisa diajukan. Silakan hubungi HRD untuk melengkapi data Anda.',
   'This request needs unpaid leave, but no approver has been set for your company and location. Please contact HR, or change your dates.': 'Permintaan ini memerlukan cuti tidak dibayar, tetapi belum ada penyetuju untuk perusahaan dan lokasi Anda. Silakan hubungi HR, atau ubah tanggal Anda.',
   'Submit this leave request?': 'Kirim permintaan cuti ini?',
   'Yes, submit': 'Ya, kirim',

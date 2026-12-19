@@ -99,6 +99,7 @@ class ScreenLeaveForm extends StatelessWidget {
           if (controller.isLoading.value)
             const LoadingView(count: 4, itemHeight: 60)
           else ...[
+            if (controller.superiorMissing) EssInfoNote(ControllerLeaveForm.superiorMissingText, icon: Icons.support_agent_outlined, top: 0, bottom: 6.sp),
             EssPickerRow(
               label: 'Leave type'.tr,
               required: true,
@@ -179,7 +180,7 @@ class ScreenLeaveForm extends StatelessWidget {
               onOpen: (i) => FileService.openBase64(controller.images, index: i),
             ),
             if (controller.attachmentError.value != null) Padding(padding: EdgeInsets.only(top: 6.sp), child: Text(controller.attachmentError.value!, style: AppText.caption.copyWith(color: appDanger))),
-            ApproverNote(unpaid: controller.hasUnpaidDays, suffix: 'They are notified as soon as you submit.'.tr),
+            if (!controller.superiorMissing) ApproverNote(unpaid: controller.hasUnpaidDays, suffix: 'They are notified as soon as you submit.'.tr),
           ],
         ],
       );

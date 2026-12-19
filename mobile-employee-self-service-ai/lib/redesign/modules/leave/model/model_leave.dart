@@ -107,7 +107,7 @@ class ModelLeave {
 
 /// Jenis cuti/izin dari GET /leave_type.
 class ModelLeaveType {
-  ModelLeaveType({this.id, this.name, this.category, this.maxDay, this.gender, this.isMarried, this.isPlafonCuti, this.isIzinTime, this.maxPinjamCuti, this.isAttachment, this.isUnpaid = false, this.canUnpaidLeave = true, this.daysAhead});
+  ModelLeaveType({this.id, this.name, this.category, this.maxDay, this.gender, this.isMarried, this.isPlafonCuti, this.isIzinTime, this.maxPinjamCuti, this.isAttachment, this.isUnpaid = false, this.canUnpaidLeave = true, this.superiorMissing = false, this.daysAhead});
 
   final String? id;
   final String? name;
@@ -129,6 +129,9 @@ class ModelLeaveType {
   /// karyawan diminta menghubungi HR.
   final bool canUnpaidLeave;
 
+  /// true = atasan karyawan belum diisi di HRIS: cuti dan izin tidak bisa diajukan, karyawan diminta menghubungi HRD.
+  final bool superiorMissing;
+
   /// Hari ke depan yang boleh dipilih (days_ahead): lebih dari 30 untuk cuti panjang (haji, melahirkan). null = server lama.
   final int? daysAhead;
 
@@ -145,6 +148,7 @@ class ModelLeaveType {
         isAttachment: asString(json['is_attachment']),
         isUnpaid: asString(json['is_cuti_tidak_dibayar']) == '1',
         canUnpaidLeave: json['can_unpaid_leave'] != false,
+        superiorMissing: json['superior_missing'] == true,
         daysAhead: asInt(json['days_ahead']),
       );
 

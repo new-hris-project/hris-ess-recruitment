@@ -42,6 +42,12 @@ Route::middleware(['corsAuth', 'captureUA'])->group(function () {
 		Route::post('/leave_balances', [LeaveController::class, 'hris_leave_balances']);
 		// Adjust Leave Entitlement (HRIS Post / Unpost): penyesuaian jatah cuti satu tahun
 		Route::post('/leave_adjust', [LeaveController::class, 'hris_leave_adjust']);
+		// Extend Annual Leave (A5-52, 19-12-2026): perpanjang exp_date satu periode cuti
+		Route::post('/leave_periods', [\App\Http\Controllers\Hris\HrisLeaveExtensionController::class, 'periods']);
+		Route::post('/leave_extensions', [\App\Http\Controllers\Hris\HrisLeaveExtensionController::class, 'index']);
+		Route::post('/leave_extend', [\App\Http\Controllers\Hris\HrisLeaveExtensionController::class, 'extend']);
+		Route::post('/leave_extension_change', [\App\Http\Controllers\Hris\HrisLeaveExtensionController::class, 'change']);
+		Route::post('/leave_extension_delete', [\App\Http\Controllers\Hris\HrisLeaveExtensionController::class, 'remove']);
 		// full-api (12-12-2026): HRIS Time Management reads the shifts and daily activities of ESS here, not in the ESS databases
 		Route::get('/time_masters', [\App\Http\Controllers\Hris\HrisTimeController::class, 'masters']);
 		Route::post('/time_rows', [\App\Http\Controllers\Hris\HrisTimeController::class, 'rows']);

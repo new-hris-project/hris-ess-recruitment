@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\BaseController;
+use App\Models\TrnBatasPlafonCutiModel;
+use App\Services\CutiPlafonService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -40,7 +42,7 @@ class PortalDataController extends BaseController
     }
 
     /**
-     * GET portal/leave_quota?company=: the leave quota headers of the company (trn_batas_plafon_cuti, newest first) with their detail
+     * GET portal/leave_quota?company=: the leave quota headers of the company, then of its business group (trn_batas_plafon_cuti, each newest first) with their detail
      * rows (trn_batas_plafon_cuti_detail).
      */
     public function leave_quota(Request $request)
@@ -49,7 +51,8 @@ class PortalDataController extends BaseController
         if ($company === '') return $this->jsonFalse('company is required.', 400);
         $et = resolve('db_prefix') . resolve('db_ess_trn');
 
-        $headers = DB::table($et . 'trn_batas_plafon_cuti')->where('kode_perusahaan', $company)->orderByDesc('tanggal_awal')->get();
+        $headers = TrnBatasPlafonCutiModel::query()->forCompany($company, app(CutiPlafonService::class)->businessGroup($company))
+            ->orderByDesc('tanggal_awal')->orderByDesc('id')->toBase()->get();
         $details = DB::table($et . 'trn_batas_plafon_cuti_detail')->whereIn('id_batas_plafon_cuti', $headers->pluck('id')->all())->get()->groupBy('id_batas_plafon_cuti');
 
         return $this->jsonTrue(['data' => $headers->map(fn($h) => [...(array) $h, 'detail' => ($details[$h->id] ?? collect())->map(fn($d) => (array) $d)->values()->all()])->all()]);
