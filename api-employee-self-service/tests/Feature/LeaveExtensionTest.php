@@ -153,5 +153,13 @@ class LeaveExtensionTest extends TestCase
         $types = $answer(fn () => $controller->get_leave_type(Request::create('/', 'GET')));
         $this->assertNotEmpty($types['data']);
         $this->assertTrue($types['data'][0]['superior_missing']);
+
+        // an approved leave: the cancellation would wait for nobody
+        $kode = (string) \App\Models\ActivityModel::where('kategori', 'cuti')->value('kode');
+        $id = DB::table('trn_cuti')->insertGetId(['nik' => $nik, 'reason' => 'x', 'approved_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table((new TrnCutiDetailModel())->getTable())->insert(['id_header' => $id, 'date' => '2037-03-03', 'tipe' => 'plafon', 'kode_activity' => $kode]);
+        $no = $answer(fn () => $controller->cancel_leave(Request::create('/', 'PATCH', ['id' => $id, 'type' => 'cuti', 'kode_activity' => $kode, 'reason' => 'x'])));
+        $this->assertSame([false, __('domain.leave_cancel_superior_missing')], [$no['ok'], $no['message']]);
+        $this->assertNull(DB::table('trn_cuti')->where('id', $id)->value('cancel_requested_at'));
     }
 }

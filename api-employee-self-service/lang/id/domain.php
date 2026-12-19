@@ -218,6 +218,7 @@ return [
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Jumlah hari yang diizinkan adalah :arg1. Silakan kurangi jumlah tanggal yang dimasukkan',
     'leave_time_range_invalid' => 'Jam selesai harus setelah jam mulai',
     'leave_backdate_limit' => 'Cuti hanya dapat diajukan hingga :arg1 hari kerja ke belakang (:arg2 sudah berlalu :arg3 hari kerja)',
+    'leave_cancel_superior_missing' => 'Atasan Anda belum diatur, jadi cuti ini belum bisa dibatalkan. Silakan hubungi HRD untuk melengkapi data Anda.',
     'leave_superior_missing' => 'Atasan Anda belum diatur, jadi cuti belum bisa diajukan. Silakan hubungi HRD untuk melengkapi data Anda.',
     'leave_extend_not_found' => 'Perpanjangan ini tidak ditemukan.',
     'leave_extend_not_latest' => 'Periode ini sudah diperpanjang lagi sesudahnya. Ubah atau hapus dulu perpanjangan yang terakhir.',

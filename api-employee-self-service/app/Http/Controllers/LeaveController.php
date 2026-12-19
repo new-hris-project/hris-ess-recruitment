@@ -543,10 +543,10 @@ class LeaveController extends BaseController
     }
 
     // Atasan karyawan belum diisi di HRIS; code dipakai mobile / HRIS bila perlu
-    private function superiorMissing()
+    private function superiorMissing(string $message = 'leave_superior_missing')
     {
         $this->jsonFalse([
-            "message" => __('domain.leave_superior_missing'),
+            "message" => __('domain.' . $message),
             "code" => "superior_missing"
         ]);
     }
@@ -956,7 +956,7 @@ class LeaveController extends BaseController
         if ($approved) {
             // tanpa atasan permintaan pembatalan menunggu selamanya (U-22)
             if (!app(RequestDecisionService::class)->has_superior($nik)) {
-                $this->superiorMissing();
+                $this->superiorMissing('leave_cancel_superior_missing');
             }
 
             $trn_leave->cancel_requested_at = Carbon::now();

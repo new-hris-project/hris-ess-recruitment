@@ -218,6 +218,7 @@ return [
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Total days allowed equal to :arg1. Please reduce the amount of date entered',
     'leave_time_range_invalid' => 'The end time must be after the start time',
     'leave_backdate_limit' => 'Leave can only be applied up to :arg1 working days back (:arg2 is :arg3 working days ago)',
+    'leave_cancel_superior_missing' => 'Your superior has not been set, so this leave cannot be canceled yet. Please contact HRD to complete your employee data.',
     'leave_superior_missing' => 'Your superior has not been set, so leave cannot be requested. Please contact HRD to complete your employee data.',
     'leave_extend_not_found' => 'This extension is not found.',
     'leave_extend_not_latest' => 'This period was extended again later. Change or delete the latest extension first.',
