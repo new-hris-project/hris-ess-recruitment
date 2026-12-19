@@ -218,6 +218,7 @@ return [
     'total_days_allowed_equal_to_value_please_reduce_the_amount_of_date_entered_e06e83' => 'Total days allowed equal to :arg1. Please reduce the amount of date entered',
     'leave_time_range_invalid' => 'The end time must be after the start time',
     'leave_backdate_limit' => 'Leave can only be applied up to :arg1 working days back (:arg2 is :arg3 working days ago)',
+    'leave_only_once' => 'This leave can be taken only once during employment.',
     'leave_not_for_your_religion' => ':arg1 is not available for your religion',
     'leave_only_for_married_individual_311b7e' => 'Leave only for married Individual',
     'leave_only_permitted_for_gender_value_766503' => 'Leave only permitted for gender :arg1',

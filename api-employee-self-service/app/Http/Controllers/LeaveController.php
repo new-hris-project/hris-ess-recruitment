@@ -62,6 +62,12 @@ class LeaveController extends BaseController
             $this->jsonFalse($res);
         }
 
+        // Only Once (A5-48): e.g. the hajj leave, one request since the join date; a rejected or canceled one does not count
+        if (($activity->is_only_once ?? 0) == 1 && app(\App\Services\LeaveOnceService::class)->taken((string)$nik, (string)$activity->kode)) {
+            $res["message"] = __('domain.leave_only_once');
+            $this->jsonFalse($res);
+        }
+
         // Backdate: a day in the past is allowed up to the same number of working days back as the attendance correction
         // setting (user 13-12-2026); a golden ticket skips it
         if (!$ticket && is_array($input["date"] ?? null)) {
