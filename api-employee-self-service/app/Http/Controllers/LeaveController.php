@@ -45,7 +45,7 @@ class LeaveController extends BaseController
 
         // U-22 (keputusan pengguna 19-12-2026): tanpa atasan tidak ada yang menyetujui, jadi cuti / izin tidak bisa diajukan
         if (!$ticket && !app(RequestDecisionService::class)->has_superior((string)$nik)) {
-            $this->superiorMissing();
+            $this->superiorMissing('leave_superior_missing');
         }
 
         // Cek Validitas Activity
@@ -539,15 +539,6 @@ class LeaveController extends BaseController
                 'arg2' => implode(', ', array_unique(array_values($hit))),
             ]),
             "code" => "mass_leave_date",
-        ]);
-    }
-
-    // Atasan karyawan belum diisi di HRIS; code dipakai mobile / HRIS bila perlu
-    private function superiorMissing(string $message = 'leave_superior_missing')
-    {
-        $this->jsonFalse([
-            "message" => __('domain.' . $message),
-            "code" => "superior_missing"
         ]);
     }
 

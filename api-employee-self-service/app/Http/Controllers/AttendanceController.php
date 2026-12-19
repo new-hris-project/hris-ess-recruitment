@@ -12,6 +12,7 @@ use App\Models\TrnDinasNewModel;
 use App\Models\TrnIzinDetailModel;
 use App\Services\ApprovalEmailService;
 use App\Services\AttendanceCorrectionService;
+use App\Services\RequestDecisionService;
 use App\Services\ShiftService;
 use App\Models\User;
 use App\Services\LeaveSaldoService;
@@ -28,7 +29,9 @@ class AttendanceController extends BaseController
     {
         $nik = $this->getNik($request->bearerToken());
         $res["message"] = __('domain.attendance_correction_setting_loaded');
-        $res["data"] = (new AttendanceCorrectionService())->summary((string)$nik);
+        // superior_missing = atasan belum diisi: form menampilkan "hubungi HRD" dan tidak mengirim (U-22)
+        $res["data"] = (new AttendanceCorrectionService())->summary((string)$nik)
+            + ['superior_missing' => !app(RequestDecisionService::class)->has_superior((string)$nik)];
         $this->jsonTrue($res);
     }
 
@@ -57,6 +60,11 @@ class AttendanceController extends BaseController
         $input = $request->all();
         $token = $request->bearerToken();
         $nik = $this->getNik($token);
+
+        // Tanpa atasan tidak ada yang menyetujui, koreksi menunggu selamanya (U-22, sama dengan cuti)
+        if (!app(RequestDecisionService::class)->has_superior((string)$nik)) {
+            $this->superiorMissing('attendance_superior_missing');
+        }
 
         // Karyawan harus punya shift kerja (sama dengan validasi cuti / izin)
         if (!(new ShiftService())->has_shift((string)$nik)) {
@@ -251,6 +259,10 @@ class AttendanceController extends BaseController
             if ((new AttendanceCorrectionService())->isPosted($nik, Carbon::parse($trn_attendance->date))) {
                 $res["message"] = __('domain.attendance_cannot_be_canceled_payroll_posted');
                 $this->jsonFalse($res);
+            }
+
+            if (!app(RequestDecisionService::class)->has_superior($nik)) {
+                $this->superiorMissing('attendance_cancel_superior_missing');
             }
 
             $trn_attendance->cancel_requested_at = Carbon::now();

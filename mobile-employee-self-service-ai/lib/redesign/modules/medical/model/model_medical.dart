@@ -164,7 +164,11 @@ class ModelMedicalType {
     this.maxKlaim,
     this.maxAnak,
     this.intervalBulan,
+    this.superiorMissing = false,
   });
+
+  /// Atasan belum diisi di HRIS (superior_missing API): klaim tidak bisa diajukan, hubungi HRD.
+  final bool superiorMissing;
 
   /// Saldo dari medical template: aturan klaim ikut baris template saldonya (bukan mst_medical_type).
   final bool isTemplate;
@@ -248,6 +252,7 @@ class ModelMedicalType {
         maxKlaim: asInt(json['max_klaim']),
         maxAnak: asInt(json['max_anak']),
         intervalBulan: asInt(json['interval_bulan']),
+        superiorMissing: json['superior_missing'] == true,
       );
 
   /// Rawat inap (aplikasi lama: nama persis "Rawat Inap").

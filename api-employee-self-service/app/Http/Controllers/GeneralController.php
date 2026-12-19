@@ -1754,7 +1754,8 @@ class GeneralController extends BaseController
 			'biodata'
 		])->where('nik', $nik)->get()->map(function ($item) {
 
-			$status = LeaveSaldoService::status($item);
+			// pembatalan yang sudah diajukan tampil sebagai "Cancel Requested", sama dengan layar History (U-22)
+			$status = LeaveSaldoService::cancelPending($item) ? "Cancel Requested" : LeaveSaldoService::status($item);
 
 			$date = $item->cuti_detail->pluck('date');
 			$activity_name = array_unique($item->cuti_detail->pluck('activity.nama')->toArray());
@@ -1816,6 +1817,8 @@ class GeneralController extends BaseController
 				$status = "Canceled";
 			} else if (isset($item->rejected_at)) {
 				$status = "Rejected";
+			} else if (LeaveSaldoService::cancelPending($item)) {
+				$status = "Cancel Requested";
 			} else if (isset($item->approved_at)) {
 				$status = "Approved";
 			}
@@ -1924,7 +1927,7 @@ class GeneralController extends BaseController
 
 		// Trip alur baru milik karyawan ini (juga yang dibuat atasannya), sama bentuknya, type dinas_request
 		$trn_dinas_all = array_merge($trn_dinas_all, $this->dinas_request_query()->where('nik', $nik)->get()
-			->map(fn($trip) => $this->dinas_request_row($trip) + ["status" => $this->dinas_request_basic_status($trip),
+			->map(fn($trip) => $this->dinas_request_row($trip) + ["status" => $trip->pending_cancellation ? "Cancel Requested" : $this->dinas_request_basic_status($trip),
 				// a trip closed before its planned end (actual return date) is over on that day: Home and the calendar stop saying "On trip" (QA 11-12-2026)
 				"active_end" => isset($trip->finished_at) && filled($trip->actual_return_date) ? $trip->actual_return_date : $trip->end_date])->values()->toArray());
 
@@ -1944,6 +1947,8 @@ class GeneralController extends BaseController
 				$status = "Rejected by HR";
 			} else if (isset($item->rejected_superior_at)) {
 				$status = "Rejected";
+			} else if (LeaveSaldoService::cancelPending($item)) {
+				$status = "Cancel Requested";
 			} else if (isset($item->approved_hrd_at)) {
 				$status = "Approved by HR";
 			} else if (isset($item->approved_superior_at)) {
@@ -2179,6 +2184,7 @@ class GeneralController extends BaseController
 		$basic = fn($t) => match (true) {
 			isset($t->canceled_at) => "Canceled",
 			isset($t->rejected_at) => "Rejected",
+			LeaveSaldoService::cancelPending($t) => "Cancel Requested",
 			isset($t->approved_at) => "Approved",
 			default => "Pending",
 		};
@@ -2192,7 +2198,7 @@ class GeneralController extends BaseController
 		};
 
 		TrnCutiDetailModel::with('cuti')->whereBetween('date', [$from, $until])->whereHas('cuti', fn($q) => $q->where('nik', $nik))->get()
-			->each(fn($d) => $add($d->date, "cuti", $d->cuti->reason, LeaveSaldoService::status($d->cuti)));
+			->each(fn($d) => $add($d->date, "cuti", $d->cuti->reason, LeaveSaldoService::cancelPending($d->cuti) ? "Cancel Requested" : LeaveSaldoService::status($d->cuti)));
 
 		TrnIzinDetailModel::with('izin')->whereBetween('date', [$from, $until])->whereHas('izin', fn($q) => $q->where('nik', $nik))->get()
 			->each(fn($d) => $add($d->date, "izin", $d->izin->reason, $basic($d->izin)));
@@ -2202,13 +2208,14 @@ class GeneralController extends BaseController
 
 		// Trip alur baru milik karyawan ini (juga yang dibuat atasannya), sampai hari absen terakhirnya
 		TrnDinasNewModel::where('nik', $nik)->whereDate('start_date', '<=', $until)->whereDate('end_date', '>=', $from)->get()
-			->each(fn($t) => $range($t->start_date, $t->attendance_end ?? $t->end_date, "dinas_request", $t->purpose, $this->dinas_request_basic_status($t)));
+			->each(fn($t) => $range($t->start_date, $t->attendance_end ?? $t->end_date, "dinas_request", $t->purpose, $t->pending_cancellation ? "Cancel Requested" : $this->dinas_request_basic_status($t)));
 
 		TrnMedicalModel::where('nik', $nik)->whereBetween(DB::raw('DATE(created_at)'), [$from, $until])->get()
 			->each(fn($m) => $add($m->created_at, "medical", $m->diagnosa, match (true) {
 				isset($m->canceled_at) => "Canceled",
 				isset($m->rejected_hrd_at) => "Rejected by HR",
 				isset($m->rejected_superior_at) => "Rejected",
+				LeaveSaldoService::cancelPending($m) => "Cancel Requested",
 				isset($m->approved_hrd_at) => "Approved by HR",
 				isset($m->approved_superior_at) => "Approved",
 				default => "Pending",
@@ -2222,10 +2229,11 @@ class GeneralController extends BaseController
 
 		// Pengajuan koreksi absen (yang disetujui atasan juga mengubah baris kehadiran di daily_activity)
 		TrnAttendanceModel::where('nik', $nik)->whereBetween('date', [$from, $until])->get()
-			->each(fn($a) => $add($a->date, "attendance_correction", "Correction " . substr((string)$a->time_in, 0, 5) . " - " . substr((string)$a->time_out, 0, 5), match (true) {
+			->each(fn($a) => $add($a->date, "attendance_correction", __('domain.day_correction') . " " . substr((string)$a->time_in, 0, 5) . " - " . substr((string)$a->time_out, 0, 5), match (true) {
 				isset($a->canceled_at) => "Canceled",
 				isset($a->rejected_hrd_at) => "Rejected by HR",
 				isset($a->rejected_superior_at) => "Rejected",
+				LeaveSaldoService::cancelPending($a) => "Cancel Requested",
 				isset($a->approved_superior_at) => "Approved",
 				default => "Pending",
 			}));
@@ -2269,15 +2277,22 @@ class GeneralController extends BaseController
 			// Terlambat / pulang cepat terhadap shift yang berlaku di tanggal itu
 			$lateness = $name == "mangkir" ? ['late' => 0, 'early' => 0] : ShiftService::lateness($day_shift, $trn_activity->time_in, $trn_activity->time_out);
 			$notes = array_filter([
-				$lateness['late'] > 0 ? "late " . $lateness['late'] . " min" : null,
-				$lateness['early'] > 0 ? "left early " . $lateness['early'] . " min" : null,
+				$lateness['late'] > 0 ? __('domain.day_minutes_late', ['minutes' => $lateness['late']]) : null,
+				$lateness['early'] > 0 ? __('domain.day_minutes_early', ['minutes' => $lateness['early']]) : null,
 			]);
 
+			// nama di kurung ikut bahasa aplikasi; status tetap nama master (dicocokkan mobile)
+			$label = match ($name) {
+				"hadir" => __('domain.day_present'),
+				"terlambat" => __('domain.day_late'),
+				"mangkir" => __('domain.day_absent'),
+				default => $name,
+			};
 			$merge[] = [
 				"type" => "attendance",
 				"deskripsi" => $name == "mangkir"
-					? "--:-- (mangkir)"
-					: $hm($trn_activity->time_in) . " - " . $hm($trn_activity->time_out) . " (" . $name . ")" . (count($notes) ? " · " . implode(", ", $notes) : ""),
+					? "--:-- (" . $label . ")"
+					: $hm($trn_activity->time_in) . " - " . $hm($trn_activity->time_out) . " (" . $label . ")" . (count($notes) ? " · " . implode(", ", $notes) : ""),
 				"status" => $name,
 				"shift" => $shift,
 				"late_minutes" => $lateness['late'],
@@ -2288,7 +2303,7 @@ class GeneralController extends BaseController
 			&& !isset(app(MassLeaveService::class)->forNik($nik, $date, $date)[$date])) {
 			$merge[] = [
 				"type" => "attendance",
-				"deskripsi" => "--:-- - --:-- · no clock-in recorded",
+				"deskripsi" => "--:-- - --:-- · " . __('domain.day_no_clock_in'),
 				"status" => "No record",
 				"shift" => $shift,
 				"late_minutes" => 0,

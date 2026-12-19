@@ -16,6 +16,7 @@ use App\Services\ApprovalEmailService;
 use App\Services\LeaveSaldoService;
 use App\Services\GoldenTicketService;
 use App\Services\MedicalSaldoService;
+use App\Services\RequestDecisionService;
 use App\Services\TransactionNotificationService;
 use Carbon\Carbon;
 use Exception;
@@ -38,9 +39,11 @@ class MedicalController extends BaseController
         $saldo = app(MedicalSaldoService::class);
         $family = $saldo->family((string)$nik);
         $probation = $saldo->is_probation((string)$nik);
+        ## true = atasan belum diisi (dan tidak punya golden ticket): form menampilkan "hubungi HRD" dan tidak mengirim (U-22)
+        $superior_missing = !app(GoldenTicketService::class)->has_ticket((string)$nik, 'medical') && !app(RequestDecisionService::class)->has_superior((string)$nik);
 
         ## Hanya tipe yang punya saldo aktif dan bisa diklaim sekarang; saldo template memakai aturan baris templatenya
-        $medical_type = $saldo->available($biodata)->map(function ($item) use ($expense, $biodata, $saldo, $family, $probation) {
+        $medical_type = $saldo->available($biodata)->map(function ($item) use ($expense, $biodata, $saldo, $family, $probation, $superior_missing) {
             $patients = $saldo->patients($item, $biodata, $family, $probation);
             $detail = $item["detail"];
             ## Saldo template hanya menanggung expense di whitelist barisnya (kosong = semua expense tipe ini), dengan batasnya
@@ -79,6 +82,7 @@ class MedicalController extends BaseController
                 "butuh_hari" => $item["type"]->is_propotional == 1 || (isset($detail) && (TemplateMedicalDetailModel::butuh_hari($detail) || $detail->batas_biaya_kamar > 0)),
                 ## Form klaim hanya meminta diagnosa untuk rawat jalan dan rawat inap
                 "butuh_diagnosa" => $item["type"]->needs_diagnosis(),
+                "superior_missing" => $superior_missing,
                 ## Saldo per pemegang bila mode_sharing per_person (id_keluarga null = karyawan)
                 "saldo_per_orang" => $detail?->mode_sharing === 'per_person'
                     ? $item["saldo"]->groupBy(fn($s) => (string)$s->id_keluarga)->map(fn($rows) => [
@@ -171,6 +175,11 @@ class MedicalController extends BaseController
 
         ## Golden ticket: tahap atasan dilewati (disetujui pemohon sendiri), OM tetap approve. Tanpa review atasan, klaim di atas sisa plafon ditolak, bukan dipotong
         $ticket = app(GoldenTicketService::class)->has_ticket((string)$nik, 'medical');
+
+        ## Tanpa atasan tidak ada yang menyetujui, klaim menunggu selamanya (U-22, sama dengan cuti)
+        if (!$ticket && !app(RequestDecisionService::class)->has_superior((string)$nik)) {
+            $this->superiorMissing('medical_superior_missing');
+        }
 
         ## Tanggal dokumen tidak boleh di masa depan
         $tgl_dokumen = Carbon::parse($input["tgl_dokumen"])->startOfDay();
@@ -513,6 +522,10 @@ class MedicalController extends BaseController
         ## Sudah di-approve atasan (juga setelah HR): jadi permintaan pembatalan, atasan yang memutuskan. Klaim tetap berlaku dan
         ## saldo belum kembali sampai atasan menyetujui.
         if (isset($trn_medical->approved_superior_at)) {
+            if (!app(RequestDecisionService::class)->has_superior((string)$nik)) {
+                $this->superiorMissing('medical_cancel_superior_missing');
+            }
+
             $reason = $input["reason"] ?? null;
 
             $trn_medical->cancel_requested_at = Carbon::now();

@@ -255,6 +255,7 @@ export const id: Dict = {
   },
 
   notFound: {
+    metaTitle: "Halaman tidak ditemukan",
     title: "Halaman tidak ditemukan.",
     body: "Mungkin lowongannya sudah dipindah atau tautannya salah ketik.",
     cta: "Lihat lowongan yang dibuka",

@@ -367,7 +367,16 @@ class ControllerMedicalForm extends GetxController {
     }
   }
 
+  /// Atasan belum diisi di HRIS: pengajuan ditolak server, jadi dijelaskan lebih dulu (sama dengan form cuti).
+  bool get superiorMissing => types.any((t) => t.superiorMissing);
+
+  static String get superiorMissingText => 'Your superior has not been set, so a medical claim cannot be requested. Please contact HRD to complete your employee data.'.tr;
+
   Future<void> _submit() async {
+    if (superiorMissing) {
+      await ConfirmDialog.info(title: 'Medical claim cannot be requested yet'.tr, message: superiorMissingText, type: ConfirmType.warning, icon: Icons.support_agent_outlined);
+      return;
+    }
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
       jumpToError(errors.values);

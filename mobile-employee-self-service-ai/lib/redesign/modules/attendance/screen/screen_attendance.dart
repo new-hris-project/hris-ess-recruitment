@@ -184,6 +184,7 @@ class ScreenAttendanceForm extends StatelessWidget {
         ),
         bottomBar: EssBottomBar(children: [EssButton(label: 'Submit correction'.tr, onPressed: controller.submit)]),
         children: [
+          if (controller.superiorMissing) EssInfoNote(ControllerAttendanceForm.superiorMissingText, icon: Icons.support_agent_outlined, top: 0, bottom: 6.sp),
           EssPickerRow(
             label: 'Attendance date'.tr,
             required: true,
@@ -210,7 +211,7 @@ class ScreenAttendanceForm extends StatelessWidget {
             error: controller.descriptionError.value,
           ),
           if (controller.quotaNote != null) EssInfoNote(controller.quotaNote!),
-          ApproverNote(suffix: 'Your activity calendar updates once approved.'.tr),
+          if (!controller.superiorMissing) ApproverNote(suffix: 'Your activity calendar updates once approved.'.tr),
         ],
       );
     });

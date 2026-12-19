@@ -800,4 +800,15 @@ class BaseController extends Controller
         }
     }
 
+	/**
+	 * U-22 (keputusan pengguna 19-12-2026): karyawan tanpa atasan tidak bisa mengajukan atau meminta pembatalan apa pun, karena tidak
+	 * ada yang menyetujui. [message] = kunci lang/domain.php yang meminta karyawan menghubungi HRD; code dibaca mobile.
+	 */
+	protected function superiorMissing(string $message)
+	{
+		$this->jsonFalse([
+			"message" => __('domain.' . $message),
+			"code" => "superior_missing"
+		]);
+	}
 }

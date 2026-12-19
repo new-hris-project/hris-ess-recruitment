@@ -179,7 +179,16 @@ class ControllerAttendanceForm extends GetxController {
     return null;
   }
 
+  /// Atasan belum diisi di HRIS: pengajuan ditolak server, jadi dijelaskan lebih dulu (sama dengan form cuti).
+  bool get superiorMissing => setting.value?.superiorMissing ?? false;
+
+  static String get superiorMissingText => 'Your superior has not been set, so an attendance correction cannot be requested. Please contact HRD to complete your employee data.'.tr;
+
   Future<void> submit() async {
+    if (superiorMissing) {
+      await ConfirmDialog.info(title: 'Attendance correction cannot be requested yet'.tr, message: superiorMissingText, type: ConfirmType.warning, icon: Icons.support_agent_outlined);
+      return;
+    }
     if (!_validate()) {
       CustomToast.error('Check the highlighted fields'.tr);
       jumpToError([dateError.value, timeError.value, descriptionError.value]);

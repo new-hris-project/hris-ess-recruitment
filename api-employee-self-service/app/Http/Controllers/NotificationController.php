@@ -8,6 +8,7 @@ use App\Models\PersonalAccessTokenDetailModel;
 use App\Models\NotificationModel;
 use App\Models\NotificationRecipientModel;
 use App\Services\NotificationService;
+use App\Support\NotificationEnglish;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -191,9 +192,9 @@ class NotificationController extends BaseController
 				"type" => (string)($notification->context ?: NotificationService::GENERAL),
 				"id" => $this->null_if_empty($notification->context_id),
 			],
-			"title" => (string)$notification->title,
-			"subtitle" => (string)$notification->subtitle,
-			"description" => $this->null_if_empty($notification->description),
+			"title" => NotificationEnglish::title((string)$notification->title),
+			"subtitle" => NotificationEnglish::subtitle((string)$notification->subtitle),
+			"description" => $this->null_if_empty(NotificationEnglish::description($notification->description)),
 			"image_url" => $this->null_if_empty($notification->image_url),
 			"redirect_route" => $this->null_if_empty($notification->redirect_route),
 			"redirect_params" => $notification->redirect_params,

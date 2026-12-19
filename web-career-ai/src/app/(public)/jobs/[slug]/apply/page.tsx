@@ -7,9 +7,10 @@ import { listProvinces, listSourceInfo } from "@/lib/services/masters";
 import { getI18n } from "@/i18n/server";
 import { ApplyForm } from "./apply-form";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getI18n();
-  return { title: t.apply.metaTitle, robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/jobs/[slug]/apply">): Promise<Metadata> {
+  const [job, { t }] = await Promise.all([getJobBySlug((await params).slug), getI18n()]);
+  // lowongan tidak ada: judul tab ikut halaman 404, bukan "Kirim lamaran"
+  return { title: job ? t.apply.metaTitle : t.notFound.metaTitle, robots: { index: false } };
 }
 
 /** Lamaran tamu (Web A) — tanpa login; data masuk ke daftar kandidat di HRIS. */

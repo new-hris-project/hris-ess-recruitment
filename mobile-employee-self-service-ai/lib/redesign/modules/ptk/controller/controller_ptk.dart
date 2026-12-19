@@ -82,11 +82,16 @@ class ControllerPtk extends GetxController {
     }
   }
 
-  /// Muat ulang akses dan kedua daftar (pull to refresh, ganti chip, setelah approve / cancel).
-  Future<void> load() async {
+  int _requestId = 0;
+
+  /// Muat ulang kedua daftar: "My requests" (scope mine) dan "From your structure" (scope approver) = dua panggilan berbeda.
+  /// [refreshAccess] false = ganti chip: akses tidak berubah, jadi tidak dibaca ulang. Jawaban chip sebelumnya diabaikan.
+  Future<void> load({bool refreshAccess = true}) async {
+    final requestId = ++_requestId;
     isLoading.value = mine.isEmpty && structure.isEmpty;
     error.value = null;
-    await loadAccess();
+    if (refreshAccess || access.value == null) await loadAccess();
+    if (requestId != _requestId) return;
     final a = access.value!;
     // Daftar approver juga diambil saat `/access` belum ada, untuk menebak can_approve.
     final withStructure = a.canApprove || !a.fromServer;
@@ -95,12 +100,15 @@ class ControllerPtk extends GetxController {
         _api.list(PtkScope.mine, state: state.value),
         if (withStructure) _api.list(PtkScope.approver, state: state.value),
       ]);
+      if (requestId != _requestId) return;
       mine.assignAll(r[0]);
       structure.assignAll(withStructure ? r[1] : const <ModelPtk>[]);
       if (structure.isNotEmpty) _seenAsApprover.value = true;
     } on PtkException catch (e) {
+      if (requestId != _requestId) return;
       error.value = e.message;
     } catch (_) {
+      if (requestId != _requestId) return;
       error.value = "Couldn't load PTK. Try again.".tr;
     }
     isLoading.value = false;
@@ -111,7 +119,7 @@ class ControllerPtk extends GetxController {
     state.value = s;
     mine.clear();
     structure.clear();
-    load();
+    load(refreshAccess: false);
   }
 
   /// PTK yang baru dikirim dari form: langsung di atas My requests.
@@ -190,8 +198,7 @@ class ControllerPtk extends GetxController {
       replace(r);
       waitingMine.removeWhere((x) => x.code == r.code);
       CustomToast.success(done);
-      unawaited(load());
-      unawaited(loadAccess());
+      unawaited(load()); // sekaligus membaca ulang akses (angka badge)
       return r;
     } on PtkException catch (e) {
       LoadingDialog.hide();

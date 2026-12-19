@@ -84,6 +84,7 @@ class ModelAttendanceCorrectionSetting {
     this.periodStart,
     this.periodEnd,
     this.usedInPeriod = 0,
+    this.superiorMissing = false,
   });
 
   final int maxDaysBack;
@@ -96,6 +97,9 @@ class ModelAttendanceCorrectionSetting {
   final DateTime? periodEnd;
   final int usedInPeriod;
 
+  /// Atasan belum diisi di HRIS: koreksi tidak bisa diajukan, hubungi HRD.
+  final bool superiorMissing;
+
   factory ModelAttendanceCorrectionSetting.fromJson(Map<String, dynamic> json) => ModelAttendanceCorrectionSetting(
         maxDaysBack: int.tryParse('${json['max_days_back']}') ?? 14,
         maxCorrections: int.tryParse('${json['max_corrections']}'),
@@ -104,5 +108,6 @@ class ModelAttendanceCorrectionSetting {
         periodStart: DateTime.tryParse('${json['period_start']}'),
         periodEnd: DateTime.tryParse('${json['period_end']}'),
         usedInPeriod: int.tryParse('${json['used_in_period']}') ?? 0,
+        superiorMissing: json['superior_missing'] == true,
       );
 }

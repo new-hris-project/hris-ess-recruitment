@@ -3,5 +3,6 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
+    // teks biasa: halaman bawaan Laravel memuat font dari luar
+    return response('API Login', 200, ['Content-Type' => 'text/plain']);
 });

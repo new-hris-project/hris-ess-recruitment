@@ -5,9 +5,9 @@ import { LinkButton } from "@/components/ui";
 import { getJobBySlug } from "@/lib/services/jobs";
 import { getI18n } from "@/i18n/server";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getI18n();
-  return { title: t.apply.sent.metaTitle, robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/jobs/[slug]/apply/sent">): Promise<Metadata> {
+  const [job, { t }] = await Promise.all([getJobBySlug((await params).slug), getI18n()]);
+  return { title: job ? t.apply.sent.metaTitle : t.notFound.metaTitle, robots: { index: false } };
 }
 
 /** Konfirmasi lamaran tamu. Tidak ada tracking di sini — status baru terlihat setelah akses portal dikirim. */

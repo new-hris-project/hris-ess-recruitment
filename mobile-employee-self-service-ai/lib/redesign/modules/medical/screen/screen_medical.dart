@@ -276,6 +276,7 @@ class ScreenMedicalForm extends StatelessWidget {
           if (c.isLoading.value)
             const LoadingView(count: 5, itemHeight: 60)
           else ...[
+            if (c.superiorMissing) EssInfoNote(ControllerMedicalForm.superiorMissingText, icon: Icons.support_agent_outlined, top: 0, bottom: 6.sp),
             EssFormSection('General information'.tr),
             EssPickerRow(
               label: 'Medical type'.tr,
@@ -385,7 +386,7 @@ class ScreenMedicalForm extends StatelessWidget {
             SizedBox(height: 10.sp),
             EssPhotoGrid(images: c.images.toList(), onAdd: _addImage, onRemove: c.removeImage),
             if (c.errors['documents'] != null) Padding(padding: EdgeInsets.only(top: 6.sp), child: Text(c.errors['documents']!, style: AppText.caption.copyWith(color: appDanger))),
-            ApproverNote(then: 'OM (Office Management) checks the receipt and gives final approval'.tr),
+            if (!c.superiorMissing) ApproverNote(then: 'OM (Office Management) checks the receipt and gives final approval'.tr),
           ],
         ],
       );

@@ -179,6 +179,7 @@ class ScreenMyTask extends StatelessWidget {
         onSelected: (i) => c.menteeFilter.value = i,
       ),
       SizedBox(height: 8.sp),
+      if (list.isEmpty) EmptyView(title: 'No mentees'.tr, message: all.isEmpty ? 'People whose IDP you mentor show here.'.tr : 'No mentees in this filter.'.tr, icon: Icons.groups_outlined),
       for (final p in list)
         _MenteeCard(
           program: p,

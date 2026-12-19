@@ -259,6 +259,7 @@ export const en = {
   },
 
   notFound: {
+    metaTitle: "Page not found",
     title: "Page not found.",
     body: "The job may have moved or the link has a typo.",
     cta: "See open jobs",
